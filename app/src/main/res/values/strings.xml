@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quản lý KTX</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_booking">Đặt phòng</string>
+    <string name="nav_profile">Hồ sơ</string>
+
+    <!-- Screen Titles -->
+    <string name="title_management">Quản lý</string>
+    <string name="title_booking">Đặt phòng KTX</string>
+    <string name="title_profile">Hồ sơ sinh viên</string>
+
+    <!-- Screen 1: Management -->
+    <string name="stat_buildings_value">25</string>
+    <string name="stat_buildings_label">Toà nhà</string>
+    <string name="stat_rooms_value">4 238</string>
+    <string name="stat_rooms_label">Phòng</string>
+    <string name="stat_students_value">35 216</string>
+    <string name="stat_students_label">Sinh viên đang ở</string>
+    <string name="stat_beds_value">4 784</string>
+    <string name="stat_beds_label">Giường trống</string>
+
+    <!-- Screen 3: Profile Tabs -->
+    <string name="tab_general">THÔNG TIN CHUNG</string>
+    <string name="tab_contact">THÔNG TIN LIÊN HỆ</string>
+    <string name="tab_other">Thông tin khác</string>
+    <string name="tab_insurance">THÔNG TIN BẢO HIỂM</string>
+    <string name="tab_transactions">LỊCH SỬ GIAO DỊCH TKĐĐ</string>
+
+    <!-- Auth / Login -->
+    <string name="auth_subtitle">Hệ thống quản lý ký túc xá sinh viên</string>
+    <string name="auth_tab_login">Đăng nhập</string>
+    <string name="auth_tab_register">Đăng ký</string>
+    <string name="auth_hint_name">Họ và tên</string>
+    <string name="auth_hint_email">Email sinh viên</string>
+    <string name="auth_hint_password">Mật khẩu</string>
+    <string name="auth_hint_confirm_password">Xác nhận mật khẩu</string>
+    <string name="auth_forgot_password">Quên mật khẩu?</string>
+    <string name="auth_btn_login">Đăng nhập</string>
+    <string name="auth_btn_register">Tạo tài khoản</string>
+    <string name="auth_logout">Đăng xuất</string>
+
+    <!-- Accessibility -->
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_menu">Menu</string>
+    <string name="cd_expand">Mở rộng</string>
+    <string name="cd_student_avatar">Ảnh đại diện sinh viên</string>
+</resources>

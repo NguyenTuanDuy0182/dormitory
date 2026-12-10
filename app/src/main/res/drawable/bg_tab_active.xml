@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Subtle right & left border -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/border_subtle" />
+        </shape>
+    </item>
+    <!-- Top blue accent indicator -->
+    <item android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/primary_blue" />
+        </shape>
+    </item>
+    <!-- White fill leaving 2.5dp blue top bar and 1dp right border -->
+    <item
+        android:right="1dp"
+        android:top="2.5dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/white" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Brand & Primary Accents -->
+    <color name="primary_blue">#1987C4</color>
+    <color name="primary_blue_dark">#136DA0</color>
+    <color name="accent_blue">#108AE5</color>
+    <color name="stat_green">#32B950</color>
+    <color name="stat_yellow">#F5C108</color>
+    <color name="stat_blue">#0E8BE5</color>
+    <color name="stat_red">#E83E3E</color>
+
+    <!-- Action & Status Colors -->
+    <color name="btn_green">#5B8A56</color>
+    <color name="btn_green_pressed">#4A7346</color>
+    <color name="badge_green_bg">#E6F4EA</color>
+    <color name="badge_green_text">#2E7D32</color>
+    <color name="badge_blue_bg">#E8F4FB</color>
+    <color name="error_bg">#FEF2F2</color>
+    <color name="error_border">#FECACA</color>
+    <color name="error_text">#DC2626</color>
+    <color name="dropdown_highlight">#F2C932</color>
+
+    <!-- Neutrals & Surfaces -->
+    <color name="bg_screen">#FAFAFC</color>
+    <color name="bg_surface">#FFFFFF</color>
+    <color name="bg_surface_subtle">#F8FAFC</color>
+    <color name="bg_dashed_box">#FAFBFD</color>
+
+    <!-- Borders & Dividers -->
+    <color name="border_light">#E5E7EB</color>
+    <color name="border_input">#D5DBE1</color>
+    <color name="border_subtle">#EEF1F4</color>
+    <color name="divider_dark">#5E6773</color>
+    <color name="divider_hairline">#F1F3F5</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#1A1D21</color>
+    <color name="text_secondary">#4B5563</color>
+    <color name="text_muted">#6B7280</color>
+    <color name="text_hint">#9CA3AF</color>
+    <color name="nav_inactive">#8E959E</color>
+</resources>
