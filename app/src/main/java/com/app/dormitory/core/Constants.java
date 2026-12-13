@@ -32,4 +32,8 @@ public final class Constants {
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
     public static final String STATUS_RESOLVED = "RESOLVED";
+
+    // Cloudinary (Unsigned Upload)
+    public static final String CLOUDINARY_CLOUD_NAME = "c0csrgzq";
+    public static final String CLOUDINARY_UPLOAD_PRESET = "dormitory_unsigned";
 }
