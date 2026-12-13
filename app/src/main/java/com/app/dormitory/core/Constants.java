@@ -18,11 +18,19 @@ public final class Constants {
     public static final String COLLECTION_STAFF = "staff_members";
     public static final String COLLECTION_HMC_MEMBERS = "hmc_members";
 
-    // Roles
+    // Roles (UPPERCASE matching Firestore users/{uid}.role)
     public static final String ROLE_STUDENT = "STUDENT";
     public static final String ROLE_ADMIN = "ADMIN";
     public static final String ROLE_SUPERVISOR = "SUPERVISOR";
     public static final String ROLE_WARDEN = "WARDEN";
+    public static final String ROLE_MAINTENANCE_STAFF = "MAINTENANCE_STAFF";
+
+    // Auth Error Codes (OPS-01)
+    public static final String ERR_INVALID_INPUT = "INVALID_INPUT";
+    public static final String ERR_INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
+    public static final String ERR_USER_DISABLED = "USER_DISABLED";
+    public static final String ERR_PROFILE_NOT_CONFIGURED = "PROFILE_NOT_CONFIGURED";
+    public static final String ERR_NETWORK = "NETWORK_ERROR";
 
     // Common Statuses
     public static final String STATUS_PAID = "PAID";

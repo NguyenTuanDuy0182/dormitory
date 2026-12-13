@@ -14,7 +14,7 @@
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
-        android:paddingTop="40dp"
+        android:paddingTop="48dp"
         android:paddingBottom="28dp">
 
         <!-- Brand Header -->
@@ -49,7 +49,7 @@
             android:textColor="@color/text_muted"
             android:textSize="13.5sp" />
 
-        <!-- Auth Card -->
+        <!-- Login Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -58,41 +58,21 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <!-- Mode Toggle: Login / Register -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_segment_container"
-                android:baselineAligned="false"
-                android:orientation="horizontal"
-                android:padding="4dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/auth_title_login"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tab_mode_login"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_segment_active"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="@string/auth_tab_login"
-                    android:textColor="@color/primary_blue"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tab_mode_register"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="@string/auth_tab_register"
-                    android:textColor="@color/text_muted"
-                    android:textSize="13.5sp" />
-            </LinearLayout>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/auth_account_notice"
+                android:textColor="@color/text_muted"
+                android:textSize="12.5sp" />
 
             <!-- Inline Error Banner -->
             <TextView
@@ -107,41 +87,13 @@
                 android:textSize="12.5sp"
                 android:visibility="gone" />
 
-            <!-- Full Name Input (Register mode only) -->
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/til_full_name"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:hint="@string/auth_hint_name"
-                android:visibility="gone"
-                app:boxCornerRadiusBottomEnd="8dp"
-                app:boxCornerRadiusBottomStart="8dp"
-                app:boxCornerRadiusTopEnd="8dp"
-                app:boxCornerRadiusTopStart="8dp"
-                app:boxStrokeColor="@color/primary_blue"
-                app:startIconDrawable="@drawable/ic_person_outline"
-                app:startIconTint="@color/text_muted">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_full_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="textPersonName|textCapWords"
-                    android:maxLines="1"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14.5sp" />
-            </com.google.android.material.textfield.TextInputLayout>
-
             <!-- Email Input -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/til_email"
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="16dp"
                 android:hint="@string/auth_hint_email"
                 app:boxCornerRadiusBottomEnd="8dp"
                 app:boxCornerRadiusBottomStart="8dp"
@@ -181,35 +133,6 @@
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/et_password"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:inputType="textPassword"
-                    android:maxLines="1"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14.5sp" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <!-- Confirm Password Input (Register mode only) -->
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/til_confirm_password"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:hint="@string/auth_hint_confirm_password"
-                android:visibility="gone"
-                app:boxCornerRadiusBottomEnd="8dp"
-                app:boxCornerRadiusBottomStart="8dp"
-                app:boxCornerRadiusTopEnd="8dp"
-                app:boxCornerRadiusTopStart="8dp"
-                app:boxStrokeColor="@color/primary_blue"
-                app:endIconMode="password_toggle"
-                app:startIconDrawable="@drawable/ic_lock_outline"
-                app:startIconTint="@color/text_muted">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_confirm_password"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:imeOptions="actionDone"

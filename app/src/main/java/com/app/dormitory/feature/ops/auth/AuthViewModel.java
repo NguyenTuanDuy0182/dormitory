@@ -8,38 +8,34 @@ import androidx.lifecycle.ViewModel;
 
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.ResultCallback;
+import com.app.dormitory.model.UserSession;
 
 public class AuthViewModel extends ViewModel {
 
     private final AuthRepository authRepository;
-    private final MutableLiveData<Resource<String>> authState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<UserSession>> loginState = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> loggedOutEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<String>> resetPasswordState = new MutableLiveData<>();
 
     public AuthViewModel() {
         this.authRepository = new AuthRepository();
     }
 
-    public boolean isLoggedIn() {
-        return authRepository.isLoggedIn();
+    public boolean hasActiveSession() {
+        return authRepository.hasActiveSession();
     }
 
     @Nullable
-    public String getCurrentUserId() {
-        return authRepository.getCurrentUserId();
+    public UserSession getCurrentSession() {
+        return authRepository.getCurrentSession();
     }
 
-    @Nullable
-    public String getCurrentDisplayName() {
-        return authRepository.getCurrentDisplayName();
+    public LiveData<Resource<UserSession>> getLoginState() {
+        return loginState;
     }
 
-    @Nullable
-    public String getCurrentEmail() {
-        return authRepository.getCurrentEmail();
-    }
-
-    public LiveData<Resource<String>> getAuthState() {
-        return authState;
+    public LiveData<Boolean> getLoggedOutEvent() {
+        return loggedOutEvent;
     }
 
     public LiveData<Resource<String>> getResetPasswordState() {
@@ -47,33 +43,38 @@ public class AuthViewModel extends ViewModel {
     }
 
     public void login(@NonNull String email, @NonNull String password) {
-        authState.setValue(Resource.loading());
-        authRepository.login(email, password, new ResultCallback<String>() {
+        loginState.setValue(Resource.loading());
+        authRepository.login(email, password, new ResultCallback<UserSession>() {
             @Override
-            public void onSuccess(@Nullable String message) {
-                authState.setValue(Resource.success(message));
+            public void onSuccess(@Nullable UserSession session) {
+                loginState.setValue(Resource.success(session));
             }
 
             @Override
-            public void onError(@NonNull String errorMessage) {
-                authState.setValue(Resource.error(errorMessage));
+            public void onError(@NonNull String errorCode) {
+                loginState.setValue(Resource.error(errorCode));
             }
         });
     }
 
-    public void register(@NonNull String fullName, @NonNull String email, @NonNull String password) {
-        authState.setValue(Resource.loading());
-        authRepository.register(fullName, email, password, new ResultCallback<String>() {
+    public void logout() {
+        authRepository.logout(new ResultCallback<Boolean>() {
             @Override
-            public void onSuccess(@Nullable String message) {
-                authState.setValue(Resource.success(message));
+            public void onSuccess(@Nullable Boolean loggedOut) {
+                if (Boolean.TRUE.equals(loggedOut)) {
+                    loggedOutEvent.setValue(true);
+                }
             }
 
             @Override
             public void onError(@NonNull String errorMessage) {
-                authState.setValue(Resource.error(errorMessage));
+                loggedOutEvent.setValue(true);
             }
         });
+    }
+
+    public void consumeLoggedOutEvent() {
+        loggedOutEvent.setValue(false);
     }
 
     public void sendPasswordReset(@NonNull String email) {
@@ -85,13 +86,9 @@ public class AuthViewModel extends ViewModel {
             }
 
             @Override
-            public void onError(@NonNull String errorMessage) {
-                resetPasswordState.setValue(Resource.error(errorMessage));
+            public void onError(@NonNull String errorCode) {
+                resetPasswordState.setValue(Resource.error(errorCode));
             }
         });
-    }
-
-    public void signOut() {
-        authRepository.signOut();
     }
 }

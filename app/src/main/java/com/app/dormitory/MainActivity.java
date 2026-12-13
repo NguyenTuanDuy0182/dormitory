@@ -37,7 +37,6 @@ public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
     private AuthViewModel authViewModel;
-    private SessionManager sessionManager;
     private boolean isStaffRole;
     @IdRes
     private int currentItemId;
@@ -45,12 +44,16 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
+        if (!authViewModel.hasActiveSession()) {
+            navigateToLoginClearingBackStack();
+            return;
+        }
+
         WindowCompat.enableEdgeToEdge(getWindow());
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-
-        authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
-        sessionManager = new SessionManager(this);
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.main, (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -58,7 +61,9 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
-        isStaffRole = isStaff(sessionManager.getRole());
+        observeAuthEvents();
+
+        isStaffRole = isStaff(SessionManager.getInstance().getRole());
         binding.bottomNavBar.setItemActiveIndicatorEnabled(false);
         binding.bottomNavBar.inflateMenu(isStaffRole ? R.menu.menu_staff : R.menu.menu_student);
 
@@ -70,6 +75,15 @@ public class MainActivity extends AppCompatActivity {
                 : defaultItemId;
 
         binding.bottomNavBar.setSelectedItemId(initialItemId);
+    }
+
+    private void observeAuthEvents() {
+        authViewModel.getLoggedOutEvent().observe(this, loggedOut -> {
+            if (Boolean.TRUE.equals(loggedOut)) {
+                authViewModel.consumeLoggedOutEvent();
+                navigateToLoginClearingBackStack();
+            }
+        });
     }
 
     @Override
@@ -107,7 +121,6 @@ public class MainActivity extends AppCompatActivity {
             return true;
         }
 
-        // Placeholder tabs for Finance (Member 2) & Facility/Schedule (Member 3)
         Toast.makeText(this, R.string.common_coming_soon, Toast.LENGTH_SHORT).show();
         return false;
     }
@@ -131,14 +144,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean isStaff(String role) {
-        return Constants.ROLE_ADMIN.equalsIgnoreCase(role)
-                || Constants.ROLE_SUPERVISOR.equalsIgnoreCase(role)
-                || Constants.ROLE_WARDEN.equalsIgnoreCase(role);
+        return Constants.ROLE_ADMIN.equals(role)
+                || Constants.ROLE_SUPERVISOR.equals(role)
+                || Constants.ROLE_WARDEN.equals(role);
     }
 
     public void signOutAndGoToLogin() {
-        authViewModel.signOut();
-        sessionManager.clear();
+        authViewModel.logout();
+    }
+
+    private void navigateToLoginClearingBackStack() {
         Intent intent = new Intent(this, LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);

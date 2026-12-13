@@ -2,6 +2,7 @@ package com.app.dormitory.feature.residence.ui;
 
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +22,7 @@ import com.app.dormitory.R;
 import com.app.dormitory.databinding.ResFragmentProfileBinding;
 import com.app.dormitory.databinding.ResItemProfileInfoRowBinding;
 import com.app.dormitory.feature.ops.auth.AuthViewModel;
+import com.app.dormitory.model.UserSession;
 
 import java.util.Arrays;
 import java.util.List;
@@ -78,9 +80,14 @@ public class ProfileFragment extends Fragment {
 
         binding.btnLogoutProfile.setOnClickListener(v -> confirmLogout());
 
-        String displayName = authViewModel.getCurrentDisplayName();
-        if (displayName != null) {
-            binding.tvStudentName.setText(displayName);
+        UserSession session = authViewModel.getCurrentSession();
+        if (session != null) {
+            if (!TextUtils.isEmpty(session.getName())) {
+                binding.tvStudentName.setText(session.getName());
+            }
+            if (!TextUtils.isEmpty(session.getProfileId())) {
+                binding.tvStudentProfileId.setText(session.getProfileId());
+            }
         }
 
         tabViews = new TextView[]{
@@ -155,10 +162,13 @@ public class ProfileFragment extends Fragment {
             tabViews[i].setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
         }
 
-        String currentName = authViewModel.getCurrentDisplayName();
-        String userName = currentName != null ? currentName : "Nguyễn Văn An";
-        String currentEmail = authViewModel.getCurrentEmail();
-        String userEmail = currentEmail != null ? currentEmail : "an.nguyen24@hcmut.edu.vn";
+        UserSession session = authViewModel.getCurrentSession();
+        String userName = (session != null && !TextUtils.isEmpty(session.getName()))
+                ? session.getName()
+                : "Nguyễn Văn An";
+        String userEmail = (session != null && !TextUtils.isEmpty(session.getEmail()))
+                ? session.getEmail()
+                : "an.nguyen24@hcmut.edu.vn";
 
         List<InfoRow> rows;
         switch (selectedIndex) {

@@ -17,10 +17,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Interactive vector campus map of KTX Khu B drawn sharply on Canvas.
- * Supports highlighting the selected building (default D02) and tap-to-select.
- */
+// Interactive campus map of KTX Khu B drawn on Canvas
 public class DormMapView extends View {
 
     public interface OnBuildingSelectedListener {
