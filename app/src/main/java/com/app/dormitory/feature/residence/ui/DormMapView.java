@@ -1,4 +1,4 @@
-package com.app.dormitory;
+package com.app.dormitory.feature.residence.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;

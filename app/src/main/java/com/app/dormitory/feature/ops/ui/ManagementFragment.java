@@ -1,4 +1,7 @@
-package com.app.dormitory;
+package com.app.dormitory.feature.ops.ui;
+
+import com.app.dormitory.MainActivity;
+import com.app.dormitory.R;
 
 import android.content.res.ColorStateList;
 import android.os.Bundle;
@@ -40,7 +43,7 @@ public class ManagementFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_management, container, false);
+        return inflater.inflate(R.layout.ops_fragment_management, container, false);
     }
 
     @Override
@@ -84,7 +87,7 @@ public class ManagementFragment extends Fragment {
 
         LayoutInflater inflater = LayoutInflater.from(requireContext());
         for (AccordionItem item : items) {
-            View sectionView = inflater.inflate(R.layout.item_accordion_section, accordionContainer, false);
+            View sectionView = inflater.inflate(R.layout.ops_item_accordion_section, accordionContainer, false);
             LinearLayout header = sectionView.findViewById(R.id.section_header);
             TextView title = sectionView.findViewById(R.id.section_title);
             ImageView chevron = sectionView.findViewById(R.id.section_chevron);
@@ -93,7 +96,7 @@ public class ManagementFragment extends Fragment {
             title.setText(item.title);
 
             for (String childName : item.children) {
-                View childView = inflater.inflate(R.layout.item_accordion_child, childrenContainer, false);
+                View childView = inflater.inflate(R.layout.ops_item_accordion_child, childrenContainer, false);
                 ImageView childIcon = childView.findViewById(R.id.child_icon);
                 TextView childTitle = childView.findViewById(R.id.child_title);
                 childTitle.setText(childName);

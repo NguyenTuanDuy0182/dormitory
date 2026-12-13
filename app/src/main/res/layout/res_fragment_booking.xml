@@ -222,7 +222,7 @@
             </LinearLayout>
 
             <!-- Interactive Campus Map -->
-            <com.app.dormitory.DormMapView
+            <com.app.dormitory.feature.residence.ui.DormMapView
                 android:id="@+id/dorm_map_view"
                 android:layout_width="match_parent"
                 android:layout_height="228dp"

@@ -1,11 +1,10 @@
-package com.app.dormitory;
+package com.app.dormitory.feature.residence.ui;
 
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -15,9 +14,13 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
+import com.app.dormitory.MainActivity;
+import com.app.dormitory.R;
+import com.app.dormitory.databinding.ResFragmentProfileBinding;
+import com.app.dormitory.databinding.ResItemProfileInfoRowBinding;
+import com.app.dormitory.feature.ops.auth.AuthViewModel;
 
 import java.util.Arrays;
 import java.util.List;
@@ -34,59 +37,58 @@ public class ProfileFragment extends Fragment {
         }
     }
 
+    private ResFragmentProfileBinding binding;
+    private AuthViewModel authViewModel;
     private TextView[] tabViews;
-    private LinearLayout rowsContainer;
-    private View idCardSection;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_profile, container, false);
+        binding = ResFragmentProfileBinding.inflate(inflater, container, false);
+        return binding.getRoot();
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        rowsContainer = view.findViewById(R.id.profile_rows_container);
-        idCardSection = view.findViewById(R.id.id_card_section);
+        authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
 
-        view.findViewById(R.id.btn_back_profile).setOnClickListener(v -> {
+        binding.btnBackProfile.setOnClickListener(v -> {
             if (getActivity() instanceof MainActivity) {
                 ((MainActivity) getActivity()).selectTab(MainActivity.TAB_HOME);
             }
         });
 
-        view.findViewById(R.id.btn_menu_profile).setOnClickListener(this::showQuickMenu);
+        binding.btnMenuProfile.setOnClickListener(this::showQuickMenu);
 
-        view.findViewById(R.id.tv_room_location).setOnClickListener(v -> {
+        binding.tvRoomLocation.setOnClickListener(v -> {
             if (getActivity() instanceof MainActivity) {
                 ((MainActivity) getActivity()).selectTab(MainActivity.TAB_BOOKING);
             }
         });
 
-        view.findViewById(R.id.box_cccd_front).setOnClickListener(v ->
+        binding.boxCccdFront.setOnClickListener(v ->
                 Toast.makeText(requireContext(), "Xem ảnh CCCD mặt trước: 079205012345_F.jpg", Toast.LENGTH_SHORT).show()
         );
-        view.findViewById(R.id.box_cccd_back).setOnClickListener(v ->
+        binding.boxCccdBack.setOnClickListener(v ->
                 Toast.makeText(requireContext(), "Xem ảnh CCCD mặt sau: 079205012345_B.jpg", Toast.LENGTH_SHORT).show()
         );
 
-        view.findViewById(R.id.btn_logout_profile).setOnClickListener(v -> confirmLogout());
+        binding.btnLogoutProfile.setOnClickListener(v -> confirmLogout());
 
-        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
-        TextView tvStudentName = view.findViewById(R.id.tv_student_name);
-        if (currentUser != null && currentUser.getDisplayName() != null && !currentUser.getDisplayName().trim().isEmpty()) {
-            tvStudentName.setText(currentUser.getDisplayName().trim());
+        String displayName = authViewModel.getCurrentDisplayName();
+        if (displayName != null) {
+            binding.tvStudentName.setText(displayName);
         }
 
         tabViews = new TextView[]{
-                view.findViewById(R.id.tab_general),
-                view.findViewById(R.id.tab_contact),
-                view.findViewById(R.id.tab_other),
-                view.findViewById(R.id.tab_insurance),
-                view.findViewById(R.id.tab_transactions)
+                binding.tabGeneral,
+                binding.tabContact,
+                binding.tabOther,
+                binding.tabInsurance,
+                binding.tabTransactions
         };
 
         for (int i = 0; i < tabViews.length; i++) {
@@ -94,8 +96,14 @@ public class ProfileFragment extends Fragment {
             tabViews[i].setOnClickListener(v -> selectProfileTab(index));
         }
 
-        // Default to THÔNG TIN CHUNG matching Figma screen
         selectProfileTab(0);
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        tabViews = null;
+        binding = null;
     }
 
     private void showQuickMenu(View anchor) {
@@ -133,6 +141,10 @@ public class ProfileFragment extends Fragment {
     }
 
     private void selectProfileTab(int selectedIndex) {
+        if (binding == null || tabViews == null) {
+            return;
+        }
+
         int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
         int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
 
@@ -143,13 +155,10 @@ public class ProfileFragment extends Fragment {
             tabViews[i].setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
         }
 
-        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
-        String userName = (currentUser != null && currentUser.getDisplayName() != null && !currentUser.getDisplayName().trim().isEmpty())
-                ? currentUser.getDisplayName().trim()
-                : "Nguyễn Văn An";
-        String userEmail = (currentUser != null && currentUser.getEmail() != null && !currentUser.getEmail().trim().isEmpty())
-                ? currentUser.getEmail().trim()
-                : "an.nguyen24@hcmut.edu.vn";
+        String currentName = authViewModel.getCurrentDisplayName();
+        String userName = currentName != null ? currentName : "Nguyễn Văn An";
+        String currentEmail = authViewModel.getCurrentEmail();
+        String userEmail = currentEmail != null ? currentEmail : "an.nguyen24@hcmut.edu.vn";
 
         List<InfoRow> rows;
         switch (selectedIndex) {
@@ -161,7 +170,7 @@ public class ProfileFragment extends Fragment {
                         new InfoRow("Người thân liên hệ", "Nguyễn Văn Bình (Cha)"),
                         new InfoRow("SĐT người thân", "0908 765 432")
                 );
-                idCardSection.setVisibility(View.GONE);
+                binding.idCardSection.setVisibility(View.GONE);
                 break;
             case 2:
                 rows = Arrays.asList(
@@ -171,7 +180,7 @@ public class ProfileFragment extends Fragment {
                         new InfoRow("Ngày nhận phòng", "01/09/2024"),
                         new InfoRow("Trạng thái hồ sơ", "Đã xác thực")
                 );
-                idCardSection.setVisibility(View.GONE);
+                binding.idCardSection.setVisibility(View.GONE);
                 break;
             case 3:
                 rows = Arrays.asList(
@@ -181,7 +190,7 @@ public class ProfileFragment extends Fragment {
                         new InfoRow("Hiệu lực đến", "31/12/2026"),
                         new InfoRow("Trạng thái thẻ", "Đang có hiệu lực")
                 );
-                idCardSection.setVisibility(View.GONE);
+                binding.idCardSection.setVisibility(View.GONE);
                 break;
             case 4:
                 rows = Arrays.asList(
@@ -190,7 +199,7 @@ public class ProfileFragment extends Fragment {
                         new InfoRow("Nạp tiền TKĐĐ", "+2.000.000 đ • Thành công"),
                         new InfoRow("Số dư TKĐĐ hiện tại", "615.000 đ")
                 );
-                idCardSection.setVisibility(View.GONE);
+                binding.idCardSection.setVisibility(View.GONE);
                 break;
             case 0:
             default:
@@ -203,7 +212,7 @@ public class ProfileFragment extends Fragment {
                         new InfoRow("Khoa / Ngành", "Khoa học Máy tính"),
                         new InfoRow("Dân tộc / Tôn giáo", "Kinh / Không")
                 );
-                idCardSection.setVisibility(View.VISIBLE);
+                binding.idCardSection.setVisibility(View.VISIBLE);
                 break;
         }
 
@@ -211,20 +220,16 @@ public class ProfileFragment extends Fragment {
     }
 
     private void renderInfoRows(List<InfoRow> rows) {
-        rowsContainer.removeAllViews();
+        binding.profileRowsContainer.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(requireContext());
         for (int i = 0; i < rows.size(); i++) {
             InfoRow row = rows.get(i);
-            View rowView = inflater.inflate(R.layout.item_profile_info_row, rowsContainer, false);
-            TextView tvLabel = rowView.findViewById(R.id.tv_row_label);
-            TextView tvValue = rowView.findViewById(R.id.tv_row_value);
-            View divider = rowView.findViewById(R.id.row_divider);
-
-            tvLabel.setText(row.label);
-            tvValue.setText(row.value);
-            divider.setVisibility(i == rows.size() - 1 ? View.GONE : View.VISIBLE);
-
-            rowsContainer.addView(rowView);
+            ResItemProfileInfoRowBinding rowBinding =
+                    ResItemProfileInfoRowBinding.inflate(inflater, binding.profileRowsContainer, false);
+            rowBinding.tvRowLabel.setText(row.label);
+            rowBinding.tvRowValue.setText(row.value);
+            rowBinding.rowDivider.setVisibility(i == rows.size() - 1 ? View.GONE : View.VISIBLE);
+            binding.profileRowsContainer.addView(rowBinding.getRoot());
         }
     }
 }

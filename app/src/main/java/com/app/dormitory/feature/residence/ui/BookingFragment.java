@@ -1,4 +1,7 @@
-package com.app.dormitory;
+package com.app.dormitory.feature.residence.ui;
+
+import com.app.dormitory.MainActivity;
+import com.app.dormitory.R;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -46,7 +49,7 @@ public class BookingFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_booking, container, false);
+        return inflater.inflate(R.layout.res_fragment_booking, container, false);
     }
 
     @Override
@@ -198,7 +201,7 @@ public class BookingFragment extends Fragment {
 
         for (int i = 0; i < rooms.size(); i++) {
             RoomOption room = rooms.get(i);
-            View card = inflater.inflate(R.layout.item_room_card, roomsListContainer, false);
+            View card = inflater.inflate(R.layout.res_item_room_card, roomsListContainer, false);
 
             if (i == rooms.size() - 1) {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) card.getLayoutParams();
