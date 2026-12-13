@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_booking"
+        android:icon="@drawable/ic_building_outline"
+        android:title="@string/nav_booking" />
+    <item
+        android:id="@+id/nav_finance"
+        android:icon="@drawable/ic_finance_outline"
+        android:title="@string/nav_finance" />
+    <item
+        android:id="@+id/nav_facility"
+        android:icon="@drawable/ic_calendar_outline"
+        android:title="@string/nav_facility" />
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_person_filled"
+        android:title="@string/nav_profile" />
+</menu>

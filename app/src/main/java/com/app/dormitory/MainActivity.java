@@ -1,24 +1,21 @@
 package com.app.dormitory;
 
 import android.content.Intent;
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
 import android.os.Bundle;
-import android.widget.ImageView;
-import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.ActivityMainBinding;
 import com.app.dormitory.feature.ops.auth.AuthViewModel;
@@ -33,15 +30,17 @@ public class MainActivity extends AppCompatActivity {
     public static final int TAB_BOOKING = 1;
     public static final int TAB_PROFILE = 2;
 
-    private static final String TAG_HOME = "tab_home";
+    private static final String TAG_MANAGEMENT = "tab_management";
     private static final String TAG_BOOKING = "tab_booking";
     private static final String TAG_PROFILE = "tab_profile";
-    private static final String KEY_SELECTED_TAB = "selected_tab";
+    private static final String KEY_SELECTED_ITEM_ID = "selected_item_id";
 
     private ActivityMainBinding binding;
     private AuthViewModel authViewModel;
     private SessionManager sessionManager;
-    private int currentTab = TAB_HOME;
+    private boolean isStaffRole;
+    @IdRes
+    private int currentItemId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,76 +58,82 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
-        binding.navHome.setOnClickListener(v -> selectTab(TAB_HOME));
-        binding.navBooking.setOnClickListener(v -> selectTab(TAB_BOOKING));
-        binding.navProfile.setOnClickListener(v -> selectTab(TAB_PROFILE));
+        isStaffRole = isStaff(sessionManager.getRole());
+        binding.bottomNavBar.setItemActiveIndicatorEnabled(false);
+        binding.bottomNavBar.inflateMenu(isStaffRole ? R.menu.menu_staff : R.menu.menu_student);
 
-        if (savedInstanceState != null) {
-            currentTab = savedInstanceState.getInt(KEY_SELECTED_TAB, TAB_HOME);
-        }
-        selectTab(currentTab);
+        binding.bottomNavBar.setOnItemSelectedListener(item -> handleNavSelection(item.getItemId()));
+
+        int defaultItemId = isStaffRole ? R.id.nav_management : R.id.nav_booking;
+        int initialItemId = savedInstanceState != null
+                ? savedInstanceState.getInt(KEY_SELECTED_ITEM_ID, defaultItemId)
+                : defaultItemId;
+
+        binding.bottomNavBar.setSelectedItemId(initialItemId);
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putInt(KEY_SELECTED_TAB, currentTab);
+        outState.putInt(KEY_SELECTED_ITEM_ID, currentItemId);
     }
 
     public void selectTab(int tabIndex) {
-        currentTab = tabIndex;
+        int targetItemId;
+        if (tabIndex == TAB_HOME) {
+            targetItemId = isStaffRole ? R.id.nav_management : R.id.nav_booking;
+        } else if (tabIndex == TAB_BOOKING) {
+            targetItemId = R.id.nav_booking;
+        } else {
+            targetItemId = R.id.nav_profile;
+        }
+        binding.bottomNavBar.setSelectedItemId(targetItemId);
+    }
 
-        Fragment homeFragment = getSupportFragmentManager().findFragmentByTag(TAG_HOME);
-        Fragment bookingFragment = getSupportFragmentManager().findFragmentByTag(TAG_BOOKING);
-        Fragment profileFragment = getSupportFragmentManager().findFragmentByTag(TAG_PROFILE);
+    private boolean handleNavSelection(@IdRes int itemId) {
+        if (itemId == R.id.nav_management) {
+            showFragment(TAG_MANAGEMENT, ManagementFragment.class);
+            currentItemId = itemId;
+            return true;
+        }
+        if (itemId == R.id.nav_booking) {
+            showFragment(TAG_BOOKING, BookingFragment.class);
+            currentItemId = itemId;
+            return true;
+        }
+        if (itemId == R.id.nav_profile) {
+            showFragment(TAG_PROFILE, ProfileFragment.class);
+            currentItemId = itemId;
+            return true;
+        }
 
+        // Placeholder tabs for Finance (Member 2) & Facility/Schedule (Member 3)
+        Toast.makeText(this, R.string.common_coming_soon, Toast.LENGTH_SHORT).show();
+        return false;
+    }
+
+    private void showFragment(String targetTag, Class<? extends Fragment> fragmentClass) {
         FragmentTransaction tx = getSupportFragmentManager().beginTransaction();
 
-        if (homeFragment != null) tx.hide(homeFragment);
-        if (bookingFragment != null) tx.hide(bookingFragment);
-        if (profileFragment != null) tx.hide(profileFragment);
-
-        if (tabIndex == TAB_HOME) {
-            if (homeFragment == null) {
-                homeFragment = new ManagementFragment();
-                tx.add(R.id.fragment_container, homeFragment, TAG_HOME);
-            } else {
-                tx.show(homeFragment);
-            }
-        } else if (tabIndex == TAB_BOOKING) {
-            if (bookingFragment == null) {
-                bookingFragment = new BookingFragment();
-                tx.add(R.id.fragment_container, bookingFragment, TAG_BOOKING);
-            } else {
-                tx.show(bookingFragment);
-            }
-        } else {
-            if (profileFragment == null) {
-                profileFragment = new ProfileFragment();
-                tx.add(R.id.fragment_container, profileFragment, TAG_PROFILE);
-            } else {
-                tx.show(profileFragment);
+        for (Fragment existing : getSupportFragmentManager().getFragments()) {
+            if (existing != null && existing.isAdded() && !targetTag.equals(existing.getTag())) {
+                tx.hide(existing);
             }
         }
 
+        Fragment target = getSupportFragmentManager().findFragmentByTag(targetTag);
+        if (target == null) {
+            tx.add(R.id.fragment_container, fragmentClass, null, targetTag);
+        } else {
+            tx.show(target);
+        }
         tx.commit();
-        updateBottomNavUI(tabIndex);
     }
 
-    private void updateBottomNavUI(int tabIndex) {
-        int activeColor = ContextCompat.getColor(this, R.color.primary_blue);
-        int inactiveColor = ContextCompat.getColor(this, R.color.nav_inactive);
-
-        applyNavItemStyle(binding.iconNavHome, binding.labelNavHome, tabIndex == TAB_HOME, activeColor, inactiveColor);
-        applyNavItemStyle(binding.iconNavBooking, binding.labelNavBooking, tabIndex == TAB_BOOKING, activeColor, inactiveColor);
-        applyNavItemStyle(binding.iconNavProfile, binding.labelNavProfile, tabIndex == TAB_PROFILE, activeColor, inactiveColor);
-    }
-
-    private void applyNavItemStyle(ImageView icon, TextView label, boolean active, int activeColor, int inactiveColor) {
-        int color = active ? activeColor : inactiveColor;
-        ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(color));
-        label.setTextColor(color);
-        label.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+    private boolean isStaff(String role) {
+        return Constants.ROLE_ADMIN.equalsIgnoreCase(role)
+                || Constants.ROLE_SUPERVISOR.equalsIgnoreCase(role)
+                || Constants.ROLE_WARDEN.equalsIgnoreCase(role);
     }
 
     public void signOutAndGoToLogin() {

@@ -23,6 +23,18 @@
     <color name="error_text">#DC2626</color>
     <color name="dropdown_highlight">#F2C932</color>
 
+    <!-- Shared Entity Status Colors -->
+    <color name="status_paid_bg">#E6F4EA</color>
+    <color name="status_paid_text">#2E7D32</color>
+    <color name="status_approved_bg">#E6F4EA</color>
+    <color name="status_approved_text">#2E7D32</color>
+    <color name="status_pending_bg">#FFF3E0</color>
+    <color name="status_pending_text">#FFA500</color>
+    <color name="status_unpaid_bg">#FEF2F2</color>
+    <color name="status_unpaid_text">#DC2626</color>
+    <color name="status_rejected_bg">#FEF2F2</color>
+    <color name="status_rejected_text">#DC2626</color>
+
     <!-- Neutrals & Surfaces -->
     <color name="bg_screen">#FAFAFC</color>
     <color name="bg_surface">#FFFFFF</color>

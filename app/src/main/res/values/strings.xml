@@ -4,8 +4,25 @@
 
     <!-- Bottom Navigation -->
     <string name="nav_home">Trang chủ</string>
+    <string name="nav_management">Quản lý</string>
     <string name="nav_booking">Đặt phòng</string>
+    <string name="nav_residence">Cư trú</string>
+    <string name="nav_finance">Tài chính</string>
+    <string name="nav_facility">Tiện ích</string>
+    <string name="nav_schedule">Đặt lịch</string>
     <string name="nav_profile">Hồ sơ</string>
+
+    <!-- Common Actions & Status Labels -->
+    <string name="common_save">Lưu</string>
+    <string name="common_cancel">Huỷ</string>
+    <string name="common_retry">Thử lại</string>
+    <string name="common_error_network">Không có kết nối mạng. Vui lòng thử lại.</string>
+    <string name="common_coming_soon">Chức năng đang được phát triển</string>
+    <string name="status_paid">Đã thanh toán</string>
+    <string name="status_pending">Chờ duyệt</string>
+    <string name="status_unpaid">Chưa thanh toán</string>
+    <string name="status_approved">Đã duyệt</string>
+    <string name="status_rejected">Từ chối</string>
 
     <!-- Screen Titles -->
     <string name="title_management">Quản lý</string>
