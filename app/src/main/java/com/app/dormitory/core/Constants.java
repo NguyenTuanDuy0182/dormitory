@@ -25,11 +25,12 @@ public final class Constants {
     public static final String ROLE_WARDEN = "WARDEN";
     public static final String ROLE_MAINTENANCE_STAFF = "MAINTENANCE_STAFF";
 
-    // Auth Error Codes (OPS-01)
+    // Auth Error Codes (OPS-01 / OPS-03)
     public static final String ERR_INVALID_INPUT = "INVALID_INPUT";
     public static final String ERR_INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String ERR_USER_DISABLED = "USER_DISABLED";
     public static final String ERR_PROFILE_NOT_CONFIGURED = "PROFILE_NOT_CONFIGURED";
+    public static final String ERR_UNAUTHENTICATED = "UNAUTHENTICATED";
     public static final String ERR_NETWORK = "NETWORK_ERROR";
 
     // Common Statuses

@@ -16,7 +16,9 @@ import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
 
 import java.util.Locale;
 
@@ -73,35 +75,12 @@ public class AuthRepository {
                             .document(uid)
                             .get()
                             .addOnSuccessListener(doc -> {
-                                if (!doc.exists()) {
+                                UserSession session = parseUserSession(doc, currentUser);
+                                if (session == null) {
                                     firebaseAuth.signOut();
                                     cb.onError(Constants.ERR_PROFILE_NOT_CONFIGURED);
                                     return;
                                 }
-
-                                UserSession session;
-                                try {
-                                    session = doc.toObject(UserSession.class);
-                                } catch (RuntimeException ex) {
-                                    Log.e(TAG, "Failed to parse users/" + uid, ex);
-                                    firebaseAuth.signOut();
-                                    cb.onError(Constants.ERR_PROFILE_NOT_CONFIGURED);
-                                    return;
-                                }
-                                if (session == null || TextUtils.isEmpty(session.getRole())) {
-                                    firebaseAuth.signOut();
-                                    cb.onError(Constants.ERR_PROFILE_NOT_CONFIGURED);
-                                    return;
-                                }
-
-                                if (TextUtils.isEmpty(session.getUid())) {
-                                    session.setUid(uid);
-                                }
-                                if (TextUtils.isEmpty(session.getEmail())) {
-                                    session.setEmail(currentUser.getEmail());
-                                }
-                                session.setRole(session.getRole().trim().toUpperCase(Locale.ROOT));
-
                                 SessionManager.getInstance().save(session);
                                 cb.onSuccess(session);
                             })
@@ -120,6 +99,45 @@ public class AuthRepository {
         cb.onSuccess(true);
     }
 
+    // OPS-03: Refresh current user session on startup with offline cache fallback
+    public void getCurrentUserSession(@NonNull ResultCallback<UserSession> cb) {
+        FirebaseUser currentUser = firebaseAuth.getCurrentUser();
+        if (currentUser == null) {
+            SessionManager.getInstance().clear();
+            cb.onError(Constants.ERR_UNAUTHENTICATED);
+            return;
+        }
+
+        String uid = currentUser.getUid();
+        firestore.collection(Constants.COLLECTION_USERS)
+                .document(uid)
+                .get()
+                .addOnSuccessListener(doc -> {
+                    UserSession session = parseUserSession(doc, currentUser);
+                    if (session == null) {
+                        SessionManager.getInstance().clear();
+                        firebaseAuth.signOut();
+                        cb.onError(Constants.ERR_UNAUTHENTICATED);
+                        return;
+                    }
+                    SessionManager.getInstance().save(session);
+                    cb.onSuccess(session);
+                })
+                .addOnFailureListener(ex -> {
+                    Log.e(TAG, "Failed to refresh users/" + uid, ex);
+                    if (isNetworkError(ex)) {
+                        UserSession cached = SessionManager.getInstance().getSession();
+                        if (cached != null && uid.equals(cached.getUid())) {
+                            cb.onSuccess(cached);
+                            return;
+                        }
+                        cb.onError(Constants.ERR_NETWORK);
+                        return;
+                    }
+                    cb.onError(mapAuthErrorCode(ex));
+                });
+    }
+
     public void sendPasswordReset(@NonNull String email, @NonNull ResultCallback<String> cb) {
         String trimmedEmail = email.trim();
         if (TextUtils.isEmpty(trimmedEmail) || !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
@@ -135,9 +153,46 @@ public class AuthRepository {
                 });
     }
 
+    @Nullable
+    private UserSession parseUserSession(@NonNull DocumentSnapshot doc, @NonNull FirebaseUser user) {
+        if (!doc.exists()) {
+            return null;
+        }
+        UserSession session;
+        try {
+            session = doc.toObject(UserSession.class);
+        } catch (RuntimeException ex) {
+            Log.e(TAG, "Failed to parse users/" + user.getUid(), ex);
+            return null;
+        }
+        if (session == null || TextUtils.isEmpty(session.getRole())) {
+            return null;
+        }
+        if (TextUtils.isEmpty(session.getUid())) {
+            session.setUid(user.getUid());
+        }
+        if (TextUtils.isEmpty(session.getEmail())) {
+            session.setEmail(user.getEmail());
+        }
+        session.setRole(session.getRole().trim().toUpperCase(Locale.ROOT));
+        return session;
+    }
+
+    private boolean isNetworkError(@Nullable Exception exception) {
+        if (exception instanceof FirebaseNetworkException) {
+            return true;
+        }
+        if (exception instanceof FirebaseFirestoreException) {
+            FirebaseFirestoreException.Code code = ((FirebaseFirestoreException) exception).getCode();
+            return code == FirebaseFirestoreException.Code.UNAVAILABLE
+                    || code == FirebaseFirestoreException.Code.DEADLINE_EXCEEDED;
+        }
+        return false;
+    }
+
     @NonNull
     private String mapAuthErrorCode(@Nullable Exception exception) {
-        if (exception instanceof FirebaseNetworkException) {
+        if (isNetworkError(exception)) {
             return Constants.ERR_NETWORK;
         }
         if (exception instanceof FirebaseAuthException) {

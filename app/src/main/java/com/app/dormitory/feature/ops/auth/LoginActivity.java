@@ -37,11 +37,6 @@ public class LoginActivity extends AppCompatActivity {
 
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
 
-        if (authViewModel.hasActiveSession()) {
-            openMainActivity();
-            return;
-        }
-
         WindowCompat.enableEdgeToEdge(getWindow());
         binding = OpsActivityLoginBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());

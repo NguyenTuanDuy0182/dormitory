@@ -14,6 +14,7 @@ public class AuthViewModel extends ViewModel {
 
     private final AuthRepository authRepository;
     private final MutableLiveData<Resource<UserSession>> loginState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<UserSession>> sessionState = new MutableLiveData<>();
     private final MutableLiveData<Boolean> loggedOutEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<String>> resetPasswordState = new MutableLiveData<>();
 
@@ -34,12 +35,31 @@ public class AuthViewModel extends ViewModel {
         return loginState;
     }
 
+    public LiveData<Resource<UserSession>> getSessionState() {
+        return sessionState;
+    }
+
     public LiveData<Boolean> getLoggedOutEvent() {
         return loggedOutEvent;
     }
 
     public LiveData<Resource<String>> getResetPasswordState() {
         return resetPasswordState;
+    }
+
+    public void checkSession() {
+        sessionState.setValue(Resource.loading());
+        authRepository.getCurrentUserSession(new ResultCallback<UserSession>() {
+            @Override
+            public void onSuccess(@Nullable UserSession session) {
+                sessionState.setValue(Resource.success(session));
+            }
+
+            @Override
+            public void onError(@NonNull String errorCode) {
+                sessionState.setValue(Resource.error(errorCode));
+            }
+        });
     }
 
     public void login(@NonNull String email, @NonNull String password) {
