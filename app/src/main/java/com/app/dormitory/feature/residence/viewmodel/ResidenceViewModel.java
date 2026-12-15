@@ -1,0 +1,231 @@
+package com.app.dormitory.feature.residence.viewmodel;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+
+import com.app.dormitory.core.Resource;
+import com.app.dormitory.core.ResultCallback;
+import com.app.dormitory.feature.residence.data.ResidenceRepository;
+import com.app.dormitory.model.Room;
+import com.app.dormitory.model.Student;
+import com.app.dormitory.model.StudentDetail;
+import com.app.dormitory.model.Vehicle;
+import com.google.firebase.firestore.ListenerRegistration;
+
+import java.util.List;
+import java.util.Map;
+
+public class ResidenceViewModel extends ViewModel {
+
+    private final ResidenceRepository repository = new ResidenceRepository();
+
+    private final MutableLiveData<Resource<List<Student>>> studentsState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<StudentDetail>> studentDetailState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> saveStudentEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> updateStudentEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<List<Room>>> roomsState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> createRoomEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> allocateRoomEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> vehicleSaveEvent = new MutableLiveData<>();
+
+    @Nullable
+    private ListenerRegistration studentsListener;
+    @Nullable
+    private ListenerRegistration roomsListener;
+
+    public LiveData<Resource<List<Student>>> getStudentsState() {
+        return studentsState;
+    }
+
+    public LiveData<Resource<StudentDetail>> getStudentDetailState() {
+        return studentDetailState;
+    }
+
+    public LiveData<Resource<Void>> getSaveStudentEvent() {
+        return saveStudentEvent;
+    }
+
+    public LiveData<Resource<Void>> getUpdateStudentEvent() {
+        return updateStudentEvent;
+    }
+
+    public LiveData<Resource<List<Room>>> getRoomsState() {
+        return roomsState;
+    }
+
+    public LiveData<Resource<Void>> getCreateRoomEvent() {
+        return createRoomEvent;
+    }
+
+    public LiveData<Resource<Void>> getAllocateRoomEvent() {
+        return allocateRoomEvent;
+    }
+
+    public LiveData<Resource<Void>> getVehicleSaveEvent() {
+        return vehicleSaveEvent;
+    }
+
+    public void loadStudents(@Nullable String roomId, @Nullable String keyword) {
+        if (studentsListener != null) {
+            studentsListener.remove();
+            studentsListener = null;
+        }
+        studentsState.setValue(Resource.loading());
+        studentsListener = repository.observeStudents(roomId, keyword, new ResultCallback<List<Student>>() {
+            @Override
+            public void onSuccess(List<Student> data) {
+                studentsState.postValue(Resource.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                studentsState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void createStudent(@NonNull Student student) {
+        saveStudentEvent.setValue(Resource.loading());
+        repository.createStudent(student, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                saveStudentEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                saveStudentEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void loadStudentDetail(@NonNull String studentId) {
+        studentDetailState.setValue(Resource.loading());
+        repository.getStudentDetail(studentId, new ResultCallback<StudentDetail>() {
+            @Override
+            public void onSuccess(StudentDetail data) {
+                studentDetailState.postValue(Resource.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                studentDetailState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void updateStudent(@NonNull String studentId, @NonNull Map<String, Object> fields) {
+        updateStudentEvent.setValue(Resource.loading());
+        repository.updateStudent(studentId, fields, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                updateStudentEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                updateStudentEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void loadRooms(@Nullable String wing, @Nullable String type, boolean availableOnly) {
+        if (roomsListener != null) {
+            roomsListener.remove();
+            roomsListener = null;
+        }
+        roomsState.setValue(Resource.loading());
+        roomsListener = repository.observeRooms(wing, type, availableOnly, new ResultCallback<List<Room>>() {
+            @Override
+            public void onSuccess(List<Room> data) {
+                roomsState.postValue(Resource.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                roomsState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void createRoom(@NonNull Room room) {
+        createRoomEvent.setValue(Resource.loading());
+        repository.createRoom(room, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                createRoomEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                createRoomEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void allocateRoom(@NonNull String studentId, @NonNull String newRoomId) {
+        allocateRoomEvent.setValue(Resource.loading());
+        repository.allocateRoom(studentId, newRoomId, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                allocateRoomEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                allocateRoomEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void saveVehicle(@NonNull String studentId, @NonNull Vehicle vehicle) {
+        vehicleSaveEvent.setValue(Resource.loading());
+        repository.upsertVehicle(studentId, vehicle, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                vehicleSaveEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                vehicleSaveEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void consumeSaveStudentEvent() {
+        saveStudentEvent.setValue(null);
+    }
+
+    public void consumeUpdateStudentEvent() {
+        updateStudentEvent.setValue(null);
+    }
+
+    public void consumeCreateRoomEvent() {
+        createRoomEvent.setValue(null);
+    }
+
+    public void consumeAllocateRoomEvent() {
+        allocateRoomEvent.setValue(null);
+    }
+
+    public void consumeVehicleSaveEvent() {
+        vehicleSaveEvent.setValue(null);
+    }
+
+    @Override
+    protected void onCleared() {
+        super.onCleared();
+        if (studentsListener != null) {
+            studentsListener.remove();
+            studentsListener = null;
+        }
+        if (roomsListener != null) {
+            roomsListener.remove();
+            roomsListener = null;
+        }
+    }
+}

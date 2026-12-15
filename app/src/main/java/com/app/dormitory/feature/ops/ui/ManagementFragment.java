@@ -18,6 +18,7 @@ import com.app.dormitory.R;
 import com.app.dormitory.databinding.OpsFragmentManagementBinding;
 import com.app.dormitory.databinding.OpsItemAccordionChildBinding;
 import com.app.dormitory.databinding.OpsItemAccordionSectionBinding;
+import com.app.dormitory.feature.finance.ui.FinanceHubFragment;
 
 import java.util.Arrays;
 import java.util.List;
@@ -107,11 +108,34 @@ public class ManagementFragment extends Fragment {
                 }
 
                 childBinding.getRoot().setOnClickListener(v -> {
-                    if (item.showHomeIcon) {
-                        Toast.makeText(requireContext(), "Cụm nhà " + childName + " — Khu B", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(requireContext(), item.title + " • " + childName, Toast.LENGTH_SHORT).show();
+                    if (getActivity() instanceof MainActivity) {
+                        MainActivity host = (MainActivity) getActivity();
+                        if ("Cụm/Nhà/Phòng".equals(item.title)) {
+                            host.openRooms();
+                            return;
+                        }
+                        if ("Người dùng".equals(item.title)) {
+                            host.openStaffDirectory();
+                            return;
+                        }
+                        if ("Sinh viên".equals(item.title)) {
+                            host.openStudents();
+                            return;
+                        }
+                        if ("Hoá đơn".equals(item.title)) {
+                            host.openFinance(FinanceHubFragment.TAB_FEES);
+                            return;
+                        }
+                        if ("Điểm rèn luyện".equals(item.title)) {
+                            host.openFinance(FinanceHubFragment.TAB_PENALTIES);
+                            return;
+                        }
+                        if ("Yêu cầu sửa chữa".equals(item.title)) {
+                            host.openComplaints();
+                            return;
+                        }
                     }
+                    Toast.makeText(requireContext(), item.title + " • " + childName, Toast.LENGTH_SHORT).show();
                 });
                 sectionBinding.sectionChildrenContainer.addView(childBinding.getRoot());
             }

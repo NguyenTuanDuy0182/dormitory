@@ -1,4 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Member 2 (Finance: Fees & Penalties) - mọi key bắt đầu bằng fin_ -->
+    <!-- Member 2 (Finance: Fees & Penalties) - prefix fin_ -->
+    <string name="fin_title_hub">Tài chính KTX</string>
+    <string name="fin_tab_fees">Hóa đơn phí</string>
+    <string name="fin_tab_penalties">Khoản phạt</string>
+
+    <string name="fin_title_fee_detail">Chi tiết hóa đơn phí</string>
+    <string name="fin_title_create_fee">Tạo hóa đơn mới</string>
+    <string name="fin_title_pay_fee">Xác nhận chuyển khoản</string>
+    <string name="fin_title_penalty_detail">Chi tiết khoản phạt</string>
+    <string name="fin_title_create_penalty">Lập biên bản phạt</string>
+    <string name="fin_title_edit_penalty">Điều chỉnh / Miễn phạt</string>
+
+    <string name="fin_filter_all">Tất cả</string>
+    <string name="fin_filter_unpaid">Chưa nộp</string>
+    <string name="fin_filter_overdue">Quá hạn</string>
+    <string name="fin_filter_pending_verify">Chờ duyệt</string>
+    <string name="fin_filter_paid">Đã nộp</string>
+    <string name="fin_filter_waived">Miễn phạt</string>
+
+    <string name="fin_status_unpaid">Chưa nộp</string>
+    <string name="fin_status_pending_verify">Chờ xác nhận</string>
+    <string name="fin_status_paid">Đã thanh toán</string>
+    <string name="fin_status_waived">Đã miễn</string>
+    <string name="fin_badge_overdue">Quá hạn</string>
+
+    <string name="fin_hint_student_id">Mã sinh viên (MSSV hoặc UID)</string>
+    <string name="fin_hint_amount">Số tiền (VNĐ)</string>
+    <string name="fin_hint_due_date">Hạn thanh toán (YYYY-MM-DD)</string>
+    <string name="fin_hint_payment_method">Phương thức thanh toán</string>
+    <string name="fin_hint_tx_ref">Mã giao dịch (tối thiểu 4 ký tự)</string>
+    <string name="fin_hint_collect_note">Ghi chú đối soát (không bắt buộc)</string>
+    <string name="fin_hint_penalty_desc">Nội dung vi phạm (tối thiểu 5 ký tự)</string>
+    <string name="fin_hint_receipt_no">Số biên lai (không bắt buộc)</string>
+    <string name="fin_hint_penalty_status">Trạng thái mới</string>
+    <string name="fin_hint_edit_reason">Lý do điều chỉnh / miễn giảm</string>
+
+    <string name="fin_btn_create_fee">Tạo hóa đơn</string>
+    <string name="fin_btn_submit_payment">Gửi thanh toán</string>
+    <string name="fin_btn_confirm_collect">Xác nhận đã thu</string>
+    <string name="fin_btn_create_penalty">Lập phạt</string>
+    <string name="fin_btn_collect_penalty">Xác nhận thu phạt</string>
+    <string name="fin_btn_edit_waive">Điều chỉnh / Miễn</string>
+    <string name="fin_btn_save_penalty">Lưu thay đổi</string>
+
+    <string name="fin_empty_fees">Chưa có hóa đơn phí nào.</string>
+    <string name="fin_empty_penalties">Chưa có khoản phạt nào.</string>
+    <string name="fin_paid_notice">Khoản mục này đã được thanh toán hoàn tất.</string>
+    <string name="fin_waived_notice">Khoản phạt này đã được miễn giảm.</string>
 </resources>

@@ -1,4 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Member 3 (Booking: Shared Facility & Guest Room) - mọi key bắt đầu bằng bkg_ -->
+    <!-- Member 3 (Booking: Shared_Facility & Guest_Room) - prefix bkg_ -->
+    <string name="bkg_title_hub">Tiện ích &amp; Đặt lịch</string>
+    <string name="bkg_tab_facilities">Tiện ích</string>
+    <string name="bkg_tab_approve_facilities">Duyệt lịch</string>
+    <string name="bkg_tab_guest_rooms">Phòng khách</string>
+    <string name="bkg_tab_complaints">Báo hỏng</string>
+
+    <string name="bkg_title_book_facility">Đặt lịch tiện ích chung</string>
+    <string name="bkg_title_book_guest">Đặt phòng khách KTX</string>
+    <string name="bkg_title_approve_guest">Duyệt đơn phòng khách</string>
+    <string name="bkg_title_allocate_guest">Cấp phòng khách trống</string>
+
+    <string name="bkg_filter_all">Tất cả</string>
+    <string name="bkg_filter_my_bookings">Lịch của tôi</string>
+    <string name="bkg_hint_filter_date">Lọc ngày (YYYY-MM-DD)</string>
+    <string name="bkg_btn_clear_date">Xóa ngày</string>
+
+    <string name="bkg_type_gym">Phòng Gym</string>
+    <string name="bkg_type_laundry">Phòng Giặt</string>
+    <string name="bkg_type_study_hall">Phòng Tự học</string>
+    <string name="bkg_type_sports">Sân Thể thao</string>
+
+    <string name="bkg_status_pending">Chờ duyệt</string>
+    <string name="bkg_status_approved">Đã duyệt</string>
+    <string name="bkg_status_rejected">Từ chối</string>
+    <string name="bkg_status_allocated">Đã cấp phòng</string>
+
+    <string name="bkg_hint_facility_type">Loại tiện ích</string>
+    <string name="bkg_hint_date">Ngày sử dụng (YYYY-MM-DD)</string>
+    <string name="bkg_hint_time">Giờ bắt đầu (HH:mm)</string>
+    <string name="bkg_hint_duration_min">Thời lượng (30 - 240 phút)</string>
+    <string name="bkg_hint_guest_date">Ngày nhận phòng (YYYY-MM-DD)</string>
+    <string name="bkg_hint_guest_duration">Số ngày lưu trú (1 - 14 ngày)</string>
+    <string name="bkg_hint_requested_room">Phòng khách mong muốn (tùy chọn)</string>
+    <string name="bkg_hint_select_guest_room">Chọn phòng khách đang trống</string>
+    <string name="bkg_hint_reject_reason">Lý do từ chối (nếu có)</string>
+
+    <string name="bkg_btn_book_facility">Đặt tiện ích</string>
+    <string name="bkg_btn_submit_facility">Xác nhận đặt lịch</string>
+    <string name="bkg_btn_book_guest">Đặt phòng khách</string>
+    <string name="bkg_btn_submit_guest">Gửi đơn đặt phòng</string>
+    <string name="bkg_btn_approve">Duyệt</string>
+    <string name="bkg_btn_reject">Từ chối</string>
+    <string name="bkg_btn_cancel_booking">Hủy lịch</string>
+    <string name="bkg_btn_allocate_room">Cấp phòng</string>
+    <string name="bkg_btn_confirm_allocate">Xác nhận cấp phòng</string>
+
+    <string name="bkg_empty_facilities">Chưa có lịch đặt tiện ích nào.</string>
+    <string name="bkg_empty_pending_facilities">Không có lịch tiện ích nào chờ duyệt.</string>
+    <string name="bkg_empty_guest_rooms">Chưa có đơn đặt phòng khách nào.</string>
+    <string name="bkg_confirm_cancel_title">Xác nhận hủy lịch</string>
+    <string name="bkg_confirm_cancel_message">Bạn có chắc muốn hủy lịch tiện ích đang chờ duyệt này không?</string>
 </resources>

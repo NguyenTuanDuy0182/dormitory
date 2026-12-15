@@ -76,8 +76,8 @@ public class BookingFragment extends Fragment {
 
         setupDropdown(binding.dropdownRoomType, binding.tvRoomType, new String[]{
                 "Phòng 6 sinh viên",
-                "Phòng 4 sinh viên",
-                "Phòng 8 sinh viên"
+                "Phòng 8 sinh viên",
+                "Phòng dịch vụ 4 sinh viên"
         }, chosen -> {
             selectedRoomType = chosen;
             renderRooms();
@@ -136,12 +136,12 @@ public class BookingFragment extends Fragment {
 
     private void showQuickMenu(View anchor) {
         PopupMenu popup = new PopupMenu(requireContext(), anchor);
-        popup.getMenu().add(0, 0, 0, "Tổng quan Quản lý");
+        popup.getMenu().add(0, 0, 0, "Danh sách phòng (Firestore)");
         popup.getMenu().add(0, 1, 1, "Hồ sơ sinh viên");
         popup.getMenu().add(0, 2, 2, "Hướng dẫn đặt phòng");
         popup.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 0 && getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).selectTab(MainActivity.TAB_HOME);
+                ((MainActivity) getActivity()).openRooms();
             } else if (item.getItemId() == 1 && getActivity() instanceof MainActivity) {
                 ((MainActivity) getActivity()).selectTab(MainActivity.TAB_PROFILE);
             } else {
