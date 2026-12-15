@@ -26,7 +26,6 @@ public final class Constants {
     public static final String ROLE_WARDEN = "WARDEN";
     public static final String ROLE_MAINTENANCE_STAFF = "MAINTENANCE_STAFF";
 
-    // Auth Error Codes
     // Auth Error Codes (OPS-01 / OPS-03)
     public static final String ERR_INVALID_INPUT = "INVALID_INPUT";
     public static final String ERR_INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
@@ -36,7 +35,6 @@ public final class Constants {
     public static final String ERR_CCCD_ALREADY_IN_USE = "CCCD_ALREADY_IN_USE";
     public static final String ERR_EMAIL_ALREADY_IN_USE = "EMAIL_ALREADY_IN_USE";
     public static final String ERR_WEAK_PASSWORD = "WEAK_PASSWORD";
-    public static final String ERR_UNAUTHENTICATED = "UNAUTHENTICATED";
     public static final String ERR_NETWORK = "NETWORK_ERROR";
 
     // Common Statuses
