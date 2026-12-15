@@ -46,14 +46,26 @@
     <string name="tab_insurance">THÔNG TIN BẢO HIỂM</string>
     <string name="tab_transactions">LỊCH SỬ GIAO DỊCH TKĐĐ</string>
 
-    <!-- Auth / Login -->
+    <!-- Auth / Login & Register -->
     <string name="auth_subtitle">Hệ thống quản lý ký túc xá sinh viên</string>
-    <string name="auth_title_login">Đăng nhập</string>
-    <string name="auth_account_notice">Tài khoản do Ban quản lý KTX cấp phát</string>
-    <string name="auth_hint_email">Email đăng nhập</string>
+    <string name="auth_tab_login">Đăng nhập</string>
+    <string name="auth_tab_register">Đăng ký</string>
+    <string name="auth_hint_cccd">Số CCCD (12 chữ số)</string>
+    <string name="auth_hint_name">Họ và tên</string>
+    <string name="auth_hint_mssv">MSSV</string>
+    <string name="auth_hint_gender">Giới tính</string>
+    <string name="auth_hint_dob">Ngày sinh (dd/MM/yyyy)</string>
+    <string name="auth_hint_academic_year">Khóa học</string>
+    <string name="auth_hint_school">Tên trường</string>
+    <string name="auth_hint_major">Khoa / Ngành</string>
+    <string name="auth_hint_phone">Số điện thoại</string>
+    <string name="auth_hint_address">Địa chỉ trên CCCD</string>
+    <string name="auth_hint_email">Email đăng ký</string>
     <string name="auth_hint_password">Mật khẩu</string>
+    <string name="auth_hint_confirm_password">Xác nhận mật khẩu</string>
     <string name="auth_forgot_password">Quên mật khẩu?</string>
     <string name="auth_btn_login">Đăng nhập</string>
+    <string name="auth_btn_register">Đăng ký tài khoản</string>
     <string name="auth_logout">Đăng xuất</string>
 
     <!-- Accessibility -->

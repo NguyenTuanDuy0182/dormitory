@@ -5,8 +5,9 @@ public final class Constants {
     private Constants() {
     }
 
-    // Firestore Collections (11 collections)
+    // Firestore Collections (11 core collections + cccd_lookup)
     public static final String COLLECTION_USERS = "users";
+    public static final String COLLECTION_CCCD_LOOKUP = "cccd_lookup";
     public static final String COLLECTION_STUDENTS = "students";
     public static final String COLLECTION_ROOMS = "rooms";
     public static final String COLLECTION_VEHICLES = "vehicles";
@@ -25,11 +26,15 @@ public final class Constants {
     public static final String ROLE_WARDEN = "WARDEN";
     public static final String ROLE_MAINTENANCE_STAFF = "MAINTENANCE_STAFF";
 
-    // Auth Error Codes (OPS-01)
+    // Auth Error Codes
     public static final String ERR_INVALID_INPUT = "INVALID_INPUT";
     public static final String ERR_INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String ERR_USER_DISABLED = "USER_DISABLED";
     public static final String ERR_PROFILE_NOT_CONFIGURED = "PROFILE_NOT_CONFIGURED";
+    public static final String ERR_UNAUTHENTICATED = "UNAUTHENTICATED";
+    public static final String ERR_CCCD_ALREADY_IN_USE = "CCCD_ALREADY_IN_USE";
+    public static final String ERR_EMAIL_ALREADY_IN_USE = "EMAIL_ALREADY_IN_USE";
+    public static final String ERR_WEAK_PASSWORD = "WEAK_PASSWORD";
     public static final String ERR_NETWORK = "NETWORK_ERROR";
 
     // Common Statuses

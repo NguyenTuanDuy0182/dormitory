@@ -88,6 +88,9 @@ public class ProfileFragment extends Fragment {
             if (!TextUtils.isEmpty(session.getProfileId())) {
                 binding.tvStudentProfileId.setText(session.getProfileId());
             }
+            if (!TextUtils.isEmpty(session.getAcademicYear()) && !TextUtils.isEmpty(session.getMajor())) {
+                binding.tvStudentSubtitle.setText("Khóa " + session.getAcademicYear() + " • " + session.getMajor());
+            }
         }
 
         tabViews = new TextView[]{
@@ -163,20 +166,24 @@ public class ProfileFragment extends Fragment {
         }
 
         UserSession session = authViewModel.getCurrentSession();
-        String userName = (session != null && !TextUtils.isEmpty(session.getName()))
-                ? session.getName()
-                : "Nguyễn Văn An";
-        String userEmail = (session != null && !TextUtils.isEmpty(session.getEmail()))
-                ? session.getEmail()
-                : "an.nguyen24@hcmut.edu.vn";
+        String userName = valueOrDefault(session != null ? session.getName() : null, "Nguyễn Văn An");
+        String userEmail = valueOrDefault(session != null ? session.getEmail() : null, "an.nguyen24@hcmut.edu.vn");
+        String userCccd = valueOrDefault(session != null ? session.getCccd() : null, "079205012345");
+        String userDob = valueOrDefault(session != null ? session.getDob() : null, "15/08/2005");
+        String userGender = valueOrDefault(session != null ? session.getGender() : null, "Nam");
+        String userSchool = valueOrDefault(session != null ? session.getSchool() : null, "ĐH Bách Khoa TP.HCM");
+        String userMajor = valueOrDefault(session != null ? session.getMajor() : null, "Khoa học Máy tính");
+        String userYear = valueOrDefault(session != null ? session.getAcademicYear() : null, "2024 - 2028");
+        String userPhone = valueOrDefault(session != null ? session.getPhone() : null, "0912 345 678");
+        String userAddress = valueOrDefault(session != null ? session.getAddress() : null, "TP. Thủ Đức, TP.HCM");
 
         List<InfoRow> rows;
         switch (selectedIndex) {
             case 1:
                 rows = Arrays.asList(
-                        new InfoRow("Số điện thoại", "0912 345 678"),
+                        new InfoRow("Số điện thoại", userPhone),
                         new InfoRow("Email sinh viên", userEmail),
-                        new InfoRow("Địa chỉ thường trú", "TP. Thủ Đức, TP.HCM"),
+                        new InfoRow("Địa chỉ trên CCCD", userAddress),
                         new InfoRow("Người thân liên hệ", "Nguyễn Văn Bình (Cha)"),
                         new InfoRow("SĐT người thân", "0908 765 432")
                 );
@@ -184,7 +191,7 @@ public class ProfileFragment extends Fragment {
                 break;
             case 2:
                 rows = Arrays.asList(
-                        new InfoRow("Niên khóa", "2024 - 2028"),
+                        new InfoRow("Niên khóa", userYear),
                         new InfoRow("Hệ đào tạo", "Đại học Chính quy"),
                         new InfoRow("Đối tượng ưu tiên", "Không"),
                         new InfoRow("Ngày nhận phòng", "01/09/2024"),
@@ -215,11 +222,11 @@ public class ProfileFragment extends Fragment {
             default:
                 rows = Arrays.asList(
                         new InfoRow("Họ và tên", userName),
-                        new InfoRow("Ngày sinh", "15/08/2005"),
-                        new InfoRow("Giới tính", "Nam"),
-                        new InfoRow("Số CCCD", "079205012345"),
-                        new InfoRow("Trường học", "ĐH Bách Khoa TP.HCM"),
-                        new InfoRow("Khoa / Ngành", "Khoa học Máy tính"),
+                        new InfoRow("Ngày sinh", userDob),
+                        new InfoRow("Giới tính", userGender),
+                        new InfoRow("Số CCCD", userCccd),
+                        new InfoRow("Trường học", userSchool),
+                        new InfoRow("Khoa / Ngành", userMajor),
                         new InfoRow("Dân tộc / Tôn giáo", "Kinh / Không")
                 );
                 binding.idCardSection.setVisibility(View.VISIBLE);
@@ -241,5 +248,9 @@ public class ProfileFragment extends Fragment {
             rowBinding.rowDivider.setVisibility(i == rows.size() - 1 ? View.GONE : View.VISIBLE);
             binding.profileRowsContainer.addView(rowBinding.getRoot());
         }
+    }
+
+    private String valueOrDefault(@Nullable String value, @NonNull String fallback) {
+        return TextUtils.isEmpty(value) ? fallback : value;
     }
 }

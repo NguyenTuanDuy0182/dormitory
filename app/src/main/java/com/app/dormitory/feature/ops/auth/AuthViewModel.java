@@ -14,6 +14,8 @@ public class AuthViewModel extends ViewModel {
 
     private final AuthRepository authRepository;
     private final MutableLiveData<Resource<UserSession>> loginState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<UserSession>> registerState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<UserSession>> sessionState = new MutableLiveData<>();
     private final MutableLiveData<Boolean> loggedOutEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<String>> resetPasswordState = new MutableLiveData<>();
 
@@ -34,6 +36,14 @@ public class AuthViewModel extends ViewModel {
         return loginState;
     }
 
+    public LiveData<Resource<UserSession>> getRegisterState() {
+        return registerState;
+    }
+
+    public LiveData<Resource<UserSession>> getSessionState() {
+        return sessionState;
+    }
+
     public LiveData<Boolean> getLoggedOutEvent() {
         return loggedOutEvent;
     }
@@ -42,9 +52,24 @@ public class AuthViewModel extends ViewModel {
         return resetPasswordState;
     }
 
-    public void login(@NonNull String email, @NonNull String password) {
+    public void checkSession() {
+        sessionState.setValue(Resource.loading());
+        authRepository.getCurrentUserSession(new ResultCallback<UserSession>() {
+            @Override
+            public void onSuccess(@Nullable UserSession session) {
+                sessionState.setValue(Resource.success(session));
+            }
+
+            @Override
+            public void onError(@NonNull String errorCode) {
+                sessionState.setValue(Resource.error(errorCode));
+            }
+        });
+    }
+
+    public void login(@NonNull String identifier, @NonNull String password) {
         loginState.setValue(Resource.loading());
-        authRepository.login(email, password, new ResultCallback<UserSession>() {
+        authRepository.login(identifier, password, new ResultCallback<UserSession>() {
             @Override
             public void onSuccess(@Nullable UserSession session) {
                 loginState.setValue(Resource.success(session));
@@ -53,6 +78,21 @@ public class AuthViewModel extends ViewModel {
             @Override
             public void onError(@NonNull String errorCode) {
                 loginState.setValue(Resource.error(errorCode));
+            }
+        });
+    }
+
+    public void register(@NonNull RegisterRequest request) {
+        registerState.setValue(Resource.loading());
+        authRepository.register(request, new ResultCallback<UserSession>() {
+            @Override
+            public void onSuccess(@Nullable UserSession session) {
+                registerState.setValue(Resource.success(session));
+            }
+
+            @Override
+            public void onError(@NonNull String errorCode) {
+                registerState.setValue(Resource.error(errorCode));
             }
         });
     }
@@ -77,9 +117,9 @@ public class AuthViewModel extends ViewModel {
         loggedOutEvent.setValue(false);
     }
 
-    public void sendPasswordReset(@NonNull String email) {
+    public void sendPasswordReset(@NonNull String identifier) {
         resetPasswordState.setValue(Resource.loading());
-        authRepository.sendPasswordReset(email, new ResultCallback<String>() {
+        authRepository.sendPasswordReset(identifier, new ResultCallback<String>() {
             @Override
             public void onSuccess(@Nullable String message) {
                 resetPasswordState.setValue(Resource.success(message));
