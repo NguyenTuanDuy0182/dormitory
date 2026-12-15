@@ -1,4 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Member 4 (Ops: Auth, Complaints, Staff & HMC) - mọi key bắt đầu bằng ops_ -->
+    <string name="ops_title_complaints">Yêu cầu sửa chữa</string>
+    <string name="ops_title_create_complaint">Gửi báo hỏng</string>
+    <string name="ops_title_complaint_detail">Chi tiết khiếu nại</string>
+    <string name="ops_title_staff_directory">Danh bạ nhân sự &amp; HMC</string>
+    <string name="ops_title_add_staff">Thêm nhân sự / HMC</string>
+
+    <string name="ops_filter_all">Tất cả</string>
+    <string name="ops_status_open">Mới tạo</string>
+    <string name="ops_status_assigned">Đã phân công</string>
+    <string name="ops_status_in_progress">Đang xử lý</string>
+    <string name="ops_status_resolved">Đã khắc phục</string>
+    <string name="ops_status_closed">Đã đóng</string>
+
+    <string name="ops_btn_raise_complaint">Báo hỏng</string>
+    <string name="ops_btn_submit_complaint">Gửi yêu cầu</string>
+    <string name="ops_btn_pick_evidence">Đính kèm ảnh minh chứng</string>
+    <string name="ops_btn_remove_evidence">Xóa ảnh</string>
+    <string name="ops_btn_update_complaint">Cập nhật trạng thái</string>
+    <string name="ops_btn_add_staff">Thêm mới</string>
+    <string name="ops_btn_save_staff">Lưu nhân sự</string>
+    <string name="ops_btn_staff_directory">Danh bạ</string>
+
+    <string name="ops_hint_complaint_type">Loại sự cố</string>
+    <string name="ops_hint_complaint_desc">Mô tả chi tiết sự cố (tối thiểu 10 ký tự)</string>
+    <string name="ops_hint_resolution_note">Ghi chú kết quả sửa chữa (không bắt buộc)</string>
+    <string name="ops_hint_assign_staff">Phân công nhân viên bảo trì</string>
+    <string name="ops_hint_new_status">Trạng thái mới</string>
+
+    <string name="ops_hint_target_role">Vai trò</string>
+    <string name="ops_hint_staff_name">Họ và tên</string>
+    <string name="ops_hint_staff_contact">Số điện thoại liên hệ</string>
+    <string name="ops_hint_staff_email">Email</string>
+    <string name="ops_hint_staff_salary">Mức lương (VNĐ)</string>
+    <string name="ops_hint_dormitory_assigned">Khu KTX phụ trách (VD: Khu B)</string>
+    <string name="ops_hint_manager_id">Mã quản lý trực tiếp (ID trong staff)</string>
+    <string name="ops_hint_shift">Ca trực</string>
+    <string name="ops_hint_specialty">Chuyên môn (VD: Điện / Nước)</string>
+    <string name="ops_hint_hmc_student_id">MSSV hoặc UID sinh viên</string>
+    <string name="ops_hint_hmc_wing">Cánh / Tòa (VD: D02)</string>
+    <string name="ops_hint_hmc_floor">Tầng phụ trách (VD: Tầng 3)</string>
+    <string name="ops_hint_area_filter">Lọc theo khu / tòa…</string>
+
+    <string name="ops_empty_complaints">Chưa có yêu cầu sửa chữa nào.</string>
+    <string name="ops_empty_staff">Chưa có nhân sự trong mục này.</string>
+    <string name="ops_closed_notice">Khiếu nại đã đóng và không thể chỉnh sửa.</string>
 </resources>

@@ -107,7 +107,11 @@ public class ManagementFragment extends Fragment {
                 }
 
                 childBinding.getRoot().setOnClickListener(v -> {
-                    if (item.showHomeIcon) {
+                    if ("Người dùng".equals(item.title) && getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).openStaffDirectory();
+                    } else if ("Yêu cầu sửa chữa".equals(item.title) && getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).openComplaints();
+                    } else if (item.showHomeIcon) {
                         Toast.makeText(requireContext(), "Cụm nhà " + childName + " — Khu B", Toast.LENGTH_SHORT).show();
                     } else {
                         Toast.makeText(requireContext(), item.title + " • " + childName, Toast.LENGTH_SHORT).show();

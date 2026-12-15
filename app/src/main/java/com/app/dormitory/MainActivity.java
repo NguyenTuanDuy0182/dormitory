@@ -20,7 +20,9 @@ import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.ActivityMainBinding;
 import com.app.dormitory.feature.ops.auth.AuthViewModel;
 import com.app.dormitory.feature.ops.auth.LoginActivity;
+import com.app.dormitory.feature.ops.ui.ComplaintListFragment;
 import com.app.dormitory.feature.ops.ui.ManagementFragment;
+import com.app.dormitory.feature.ops.ui.StaffDirectoryFragment;
 import com.app.dormitory.feature.residence.ui.BookingFragment;
 import com.app.dormitory.feature.residence.ui.ProfileFragment;
 
@@ -32,12 +34,15 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG_MANAGEMENT = "tab_management";
     private static final String TAG_BOOKING = "tab_booking";
+    private static final String TAG_COMPLAINTS = "tab_complaints";
+    private static final String TAG_STAFF = "tab_staff";
     private static final String TAG_PROFILE = "tab_profile";
     private static final String KEY_SELECTED_ITEM_ID = "selected_item_id";
 
     private ActivityMainBinding binding;
     private AuthViewModel authViewModel;
     private boolean isStaffRole;
+    private boolean isMaintenanceRole;
     @IdRes
     private int currentItemId;
 
@@ -63,13 +68,16 @@ public class MainActivity extends AppCompatActivity {
 
         observeAuthEvents();
 
-        isStaffRole = isStaff(SessionManager.getInstance().getRole());
+        String role = SessionManager.getInstance().getRole();
+        isMaintenanceRole = Constants.ROLE_MAINTENANCE.equals(role);
+        isStaffRole = isStaff(role);
         binding.bottomNavBar.setItemActiveIndicatorEnabled(false);
         binding.bottomNavBar.inflateMenu(isStaffRole ? R.menu.menu_staff : R.menu.menu_student);
 
         binding.bottomNavBar.setOnItemSelectedListener(item -> handleNavSelection(item.getItemId()));
+        binding.bottomNavBar.setOnItemReselectedListener(item -> handleNavSelection(item.getItemId()));
 
-        int defaultItemId = isStaffRole ? R.id.nav_management : R.id.nav_booking;
+        int defaultItemId = getHomeItemId();
         int initialItemId = savedInstanceState != null
                 ? savedInstanceState.getInt(KEY_SELECTED_ITEM_ID, defaultItemId)
                 : defaultItemId;
@@ -95,13 +103,34 @@ public class MainActivity extends AppCompatActivity {
     public void selectTab(int tabIndex) {
         int targetItemId;
         if (tabIndex == TAB_HOME) {
-            targetItemId = isStaffRole ? R.id.nav_management : R.id.nav_booking;
+            targetItemId = getHomeItemId();
         } else if (tabIndex == TAB_BOOKING) {
             targetItemId = R.id.nav_booking;
         } else {
             targetItemId = R.id.nav_profile;
         }
-        binding.bottomNavBar.setSelectedItemId(targetItemId);
+        if (binding.bottomNavBar.getSelectedItemId() == targetItemId) {
+            handleNavSelection(targetItemId);
+        } else {
+            binding.bottomNavBar.setSelectedItemId(targetItemId);
+        }
+    }
+
+    // Mo danh sach khieu nai / yeu cau sua chua
+    public void openComplaints() {
+        showFragment(TAG_COMPLAINTS, ComplaintListFragment.class);
+    }
+
+    // Mo danh ba nhan su & HMC
+    public void openStaffDirectory() {
+        showFragment(TAG_STAFF, StaffDirectoryFragment.class);
+    }
+
+    private int getHomeItemId() {
+        if (isMaintenanceRole) {
+            return R.id.nav_schedule;
+        }
+        return isStaffRole ? R.id.nav_management : R.id.nav_booking;
     }
 
     private boolean handleNavSelection(@IdRes int itemId) {
@@ -112,6 +141,11 @@ public class MainActivity extends AppCompatActivity {
         }
         if (itemId == R.id.nav_booking) {
             showFragment(TAG_BOOKING, BookingFragment.class);
+            currentItemId = itemId;
+            return true;
+        }
+        if (itemId == R.id.nav_facility || itemId == R.id.nav_schedule) {
+            showFragment(TAG_COMPLAINTS, ComplaintListFragment.class);
             currentItemId = itemId;
             return true;
         }
@@ -146,7 +180,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean isStaff(String role) {
         return Constants.ROLE_ADMIN.equals(role)
                 || Constants.ROLE_SUPERVISOR.equals(role)
-                || Constants.ROLE_WARDEN.equals(role);
+                || Constants.ROLE_WARDEN.equals(role)
+                || Constants.ROLE_MAINTENANCE.equals(role);
     }
 
     public void signOutAndGoToLogin() {

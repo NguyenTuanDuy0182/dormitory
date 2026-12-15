@@ -16,17 +16,38 @@ public final class Constants {
     public static final String COLLECTION_FACILITY_APPOINTMENTS = "facility_appointments";
     public static final String COLLECTION_GUEST_ROOM_BOOKINGS = "guest_room_bookings";
     public static final String COLLECTION_COMPLAINTS = "complaints";
-    public static final String COLLECTION_STAFF = "staff_members";
+    public static final String COLLECTION_STAFF = "staff";
     public static final String COLLECTION_HMC_MEMBERS = "hmc_members";
 
-    // Roles (UPPERCASE matching Firestore users/{uid}.role)
+    // Roles (UPPERCASE matching Firestore users/{uid}.role & staff.role)
     public static final String ROLE_STUDENT = "STUDENT";
     public static final String ROLE_ADMIN = "ADMIN";
     public static final String ROLE_SUPERVISOR = "SUPERVISOR";
     public static final String ROLE_WARDEN = "WARDEN";
-    public static final String ROLE_MAINTENANCE_STAFF = "MAINTENANCE_STAFF";
+    public static final String ROLE_MAINTENANCE = "MAINTENANCE";
+    public static final String ROLE_HMC = "HMC";
 
-    // Auth Error Codes
+    // Complaint Statuses
+    public static final String COMPLAINT_STATUS_OPEN = "OPEN";
+    public static final String COMPLAINT_STATUS_ASSIGNED = "ASSIGNED";
+    public static final String COMPLAINT_STATUS_IN_PROGRESS = "IN_PROGRESS";
+    public static final String COMPLAINT_STATUS_RESOLVED = "RESOLVED";
+    public static final String COMPLAINT_STATUS_CLOSED = "CLOSED";
+
+    // Complaint Types
+    public static final String COMPLAINT_TYPE_ELECTRICAL = "ELECTRICAL";
+    public static final String COMPLAINT_TYPE_PLUMBING = "PLUMBING";
+    public static final String COMPLAINT_TYPE_FURNITURE = "FURNITURE";
+    public static final String COMPLAINT_TYPE_CLEANING = "CLEANING";
+    public static final String COMPLAINT_TYPE_WIFI = "WIFI";
+    public static final String COMPLAINT_TYPE_OTHER = "OTHER";
+
+    // Maintenance Shifts
+    public static final String SHIFT_MORNING = "MORNING";
+    public static final String SHIFT_AFTERNOON = "AFTERNOON";
+    public static final String SHIFT_NIGHT = "NIGHT";
+
+    // Error Codes
     public static final String ERR_INVALID_INPUT = "INVALID_INPUT";
     public static final String ERR_INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String ERR_USER_DISABLED = "USER_DISABLED";
@@ -36,6 +57,14 @@ public final class Constants {
     public static final String ERR_EMAIL_ALREADY_IN_USE = "EMAIL_ALREADY_IN_USE";
     public static final String ERR_WEAK_PASSWORD = "WEAK_PASSWORD";
     public static final String ERR_NETWORK = "NETWORK_ERROR";
+    public static final String ERR_VALIDATION = "VALIDATION_ERROR";
+    public static final String ERR_PERMISSION_DENIED = "PERMISSION_DENIED";
+    public static final String ERR_FAILED_PRECONDITION = "FAILED_PRECONDITION";
+    public static final String ERR_ALREADY_CLOSED = "ALREADY_CLOSED";
+    public static final String ERR_STAFF_NOT_FOUND = "STAFF_NOT_FOUND";
+    public static final String ERR_INVALID_ROLE_FILTER = "INVALID_ROLE_FILTER";
+    public static final String ERR_MANAGER_NOT_FOUND = "MANAGER_NOT_FOUND";
+    public static final String ERR_STUDENT_NOT_FOUND = "STUDENT_NOT_FOUND";
 
     // Common Statuses
     public static final String STATUS_PAID = "PAID";
