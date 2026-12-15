@@ -65,15 +65,28 @@ public final class Constants {
     public static final String ERR_INVALID_ROLE_FILTER = "INVALID_ROLE_FILTER";
     public static final String ERR_MANAGER_NOT_FOUND = "MANAGER_NOT_FOUND";
     public static final String ERR_STUDENT_NOT_FOUND = "STUDENT_NOT_FOUND";
+    public static final String ERR_FEE_NOT_FOUND = "FEE_NOT_FOUND";
+    public static final String ERR_NOT_FOUND = "NOT_FOUND";
+    public static final String ERR_ALREADY_PAID = "ALREADY_PAID";
+    public static final String ERR_ALREADY_SETTLED = "ALREADY_SETTLED";
+    public static final String ERR_INVALID_AMOUNT = "INVALID_AMOUNT";
+    public static final String ERR_CANNOT_EDIT_PAID_PENALTY = "CANNOT_EDIT_PAID_PENALTY";
+    public static final String ERR_INVALID_STATUS = "INVALID_STATUS";
 
     // Common Statuses
     public static final String STATUS_PAID = "PAID";
     public static final String STATUS_UNPAID = "UNPAID";
+    public static final String STATUS_WAIVED = "WAIVED";
     public static final String STATUS_PENDING = "PENDING";
     public static final String STATUS_PENDING_VERIFY = "PENDING_VERIFY";
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
     public static final String STATUS_RESOLVED = "RESOLVED";
+
+    // Payment Methods (Finance)
+    public static final String PAYMENT_METHOD_BANK_TRANSFER = "BANK_TRANSFER";
+    public static final String PAYMENT_METHOD_MOMO = "MOMO";
+    public static final String PAYMENT_METHOD_CASH = "CASH";
 
     // Cloudinary (Unsigned Upload)
     public static final String CLOUDINARY_CLOUD_NAME = "c0csrgzq";
