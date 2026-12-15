@@ -2,7 +2,6 @@ package com.app.dormitory;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.widget.Toast;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -18,6 +17,8 @@ import androidx.lifecycle.ViewModelProvider;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.ActivityMainBinding;
+import com.app.dormitory.feature.booking.ui.UtilityHubFragment;
+import com.app.dormitory.feature.finance.ui.FinanceHubFragment;
 import com.app.dormitory.feature.ops.auth.AuthViewModel;
 import com.app.dormitory.feature.ops.auth.LoginActivity;
 import com.app.dormitory.feature.ops.ui.ComplaintListFragment;
@@ -25,6 +26,8 @@ import com.app.dormitory.feature.ops.ui.ManagementFragment;
 import com.app.dormitory.feature.ops.ui.StaffDirectoryFragment;
 import com.app.dormitory.feature.residence.ui.BookingFragment;
 import com.app.dormitory.feature.residence.ui.ProfileFragment;
+import com.app.dormitory.feature.residence.ui.ResidenceHubFragment;
+import com.app.dormitory.feature.residence.ui.RoomListFragment;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -34,6 +37,10 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG_MANAGEMENT = "tab_management";
     private static final String TAG_BOOKING = "tab_booking";
+    private static final String TAG_RESIDENCE_HUB = "tab_residence_hub";
+    private static final String TAG_ROOM_LIST = "tab_room_list";
+    private static final String TAG_FINANCE_HUB = "tab_finance_hub";
+    private static final String TAG_UTILITY_HUB = "tab_utility_hub";
     private static final String TAG_COMPLAINTS = "tab_complaints";
     private static final String TAG_STAFF = "tab_staff";
     private static final String TAG_PROFILE = "tab_profile";
@@ -116,6 +123,45 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // Mo danh sach sinh vien trong Hub Cu tru
+    public void openStudents() {
+        showFragment(TAG_RESIDENCE_HUB, ResidenceHubFragment.class);
+        getSupportFragmentManager().executePendingTransactions();
+        Fragment frag = getSupportFragmentManager().findFragmentByTag(TAG_RESIDENCE_HUB);
+        if (frag instanceof ResidenceHubFragment) {
+            ((ResidenceHubFragment) frag).selectChildTab(ResidenceHubFragment.TAB_STUDENTS);
+        }
+    }
+
+    // Mo danh sach phong KTX (Staff mo Hub tab Phong, Student mo danh sach Phong Firestore)
+    public void openRooms() {
+        if (isStaffRole) {
+            showFragment(TAG_RESIDENCE_HUB, ResidenceHubFragment.class);
+            getSupportFragmentManager().executePendingTransactions();
+            Fragment frag = getSupportFragmentManager().findFragmentByTag(TAG_RESIDENCE_HUB);
+            if (frag instanceof ResidenceHubFragment) {
+                ((ResidenceHubFragment) frag).selectChildTab(ResidenceHubFragment.TAB_ROOMS);
+            }
+        } else {
+            showFragment(TAG_ROOM_LIST, RoomListFragment.class);
+        }
+    }
+
+    // Mo man ban do dat phong KTX
+    public void openDormMap() {
+        showFragment(TAG_BOOKING, BookingFragment.class);
+    }
+
+    // Mo phan he Tai chinh tai tab Hoa don hoac Khoan phat
+    public void openFinance(int childTab) {
+        showFragment(TAG_FINANCE_HUB, FinanceHubFragment.class);
+        getSupportFragmentManager().executePendingTransactions();
+        Fragment frag = getSupportFragmentManager().findFragmentByTag(TAG_FINANCE_HUB);
+        if (frag instanceof FinanceHubFragment) {
+            ((FinanceHubFragment) frag).selectChildTab(childTab);
+        }
+    }
+
     // Mo danh sach khieu nai / yeu cau sua chua
     public void openComplaints() {
         showFragment(TAG_COMPLAINTS, ComplaintListFragment.class);
@@ -140,12 +186,21 @@ public class MainActivity extends AppCompatActivity {
             return true;
         }
         if (itemId == R.id.nav_booking) {
-            showFragment(TAG_BOOKING, BookingFragment.class);
+            if (isStaffRole) {
+                showFragment(TAG_RESIDENCE_HUB, ResidenceHubFragment.class);
+            } else {
+                showFragment(TAG_BOOKING, BookingFragment.class);
+            }
+            currentItemId = itemId;
+            return true;
+        }
+        if (itemId == R.id.nav_finance) {
+            showFragment(TAG_FINANCE_HUB, FinanceHubFragment.class);
             currentItemId = itemId;
             return true;
         }
         if (itemId == R.id.nav_facility || itemId == R.id.nav_schedule) {
-            showFragment(TAG_COMPLAINTS, ComplaintListFragment.class);
+            showFragment(TAG_UTILITY_HUB, UtilityHubFragment.class);
             currentItemId = itemId;
             return true;
         }
@@ -154,8 +209,6 @@ public class MainActivity extends AppCompatActivity {
             currentItemId = itemId;
             return true;
         }
-
-        Toast.makeText(this, R.string.common_coming_soon, Toast.LENGTH_SHORT).show();
         return false;
     }
 

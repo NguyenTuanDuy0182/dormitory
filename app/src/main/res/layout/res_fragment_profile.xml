@@ -26,6 +26,7 @@
             android:src="@drawable/ic_back" />
 
         <TextView
+            android:id="@+id/tv_profile_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
@@ -67,7 +68,7 @@
             android:paddingTop="16dp"
             android:paddingBottom="24dp">
 
-            <!-- Student Summary Card -->
+            <!-- Profile Summary Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -108,21 +109,23 @@
 
                         <TextView
                             android:id="@+id/tv_student_name"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="Nguyễn Văn An"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:textColor="@color/text_primary"
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
+                            android:id="@+id/tv_profile_status_badge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:background="@drawable/bg_badge_active"
                             android:paddingHorizontal="9dp"
                             android:paddingVertical="3dp"
-                            android:text="Đang nội trú"
                             android:textColor="@color/badge_green_text"
                             android:textSize="10.5sp"
                             android:textStyle="bold" />
@@ -135,6 +138,7 @@
                         android:orientation="horizontal">
 
                         <TextView
+                            android:id="@+id/tv_profile_id_label"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="MSSV: "
@@ -145,7 +149,6 @@
                             android:id="@+id/tv_student_profile_id"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="24119099"
                             android:textColor="@color/text_primary"
                             android:textSize="12.5sp"
                             android:textStyle="bold" />
@@ -156,7 +159,6 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="Sinh viên năm 2 • Khoa CNTT"
                         android:textColor="@color/text_muted"
                         android:textSize="12.5sp" />
 
@@ -167,7 +169,6 @@
                         android:layout_marginTop="3dp"
                         android:clickable="true"
                         android:focusable="true"
-                        android:text="Khu B • Tòa D02 • P.302"
                         android:textColor="@color/primary_blue"
                         android:textSize="12.5sp"
                         android:textStyle="bold" />
@@ -231,8 +232,9 @@
                             android:background="@drawable/bg_tab_inactive" />
                     </LinearLayout>
 
-                    <!-- Tab Row 2 -->
+                    <!-- Tab Row 2 (Student only) -->
                     <LinearLayout
+                        android:id="@+id/tab_row_2"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:background="#FCFDFF"
@@ -271,8 +273,9 @@
                             android:background="@drawable/bg_tab_inactive" />
                     </LinearLayout>
 
-                    <!-- Tab Row 3 -->
+                    <!-- Tab Row 3 (Student only) -->
                     <LinearLayout
+                        android:id="@+id/tab_row_3"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:background="#FCFDFF"
@@ -313,13 +316,14 @@
                             android:layout_height="wrap_content"
                             android:orientation="vertical" />
 
-                        <!-- Stored ID Card Photos Section (shown in General tab) -->
+                        <!-- Stored ID Card Photos Section (Student only with CCCD) -->
                         <LinearLayout
                             android:id="@+id/id_card_section"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="14dp"
-                            android:orientation="vertical">
+                            android:orientation="vertical"
+                            android:visibility="gone">
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -358,12 +362,12 @@
                                         android:textStyle="bold" />
 
                                     <TextView
+                                        android:id="@+id/tv_cccd_front_name"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:layout_marginTop="3dp"
                                         android:ellipsize="middle"
                                         android:maxLines="1"
-                                        android:text="079205012345_F.jpg"
                                         android:textColor="@color/text_hint"
                                         android:textSize="10.5sp" />
                                 </LinearLayout>
@@ -390,12 +394,12 @@
                                         android:textStyle="bold" />
 
                                     <TextView
+                                        android:id="@+id/tv_cccd_back_name"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:layout_marginTop="3dp"
                                         android:ellipsize="middle"
                                         android:maxLines="1"
-                                        android:text="079205012345_B.jpg"
                                         android:textColor="@color/text_hint"
                                         android:textSize="10.5sp" />
                                 </LinearLayout>

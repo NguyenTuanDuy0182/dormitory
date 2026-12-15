@@ -13,8 +13,8 @@ public final class Constants {
     public static final String COLLECTION_VEHICLES = "vehicles";
     public static final String COLLECTION_FEES = "fees";
     public static final String COLLECTION_PENALTIES = "penalties";
-    public static final String COLLECTION_FACILITY_APPOINTMENTS = "facility_appointments";
-    public static final String COLLECTION_GUEST_ROOM_BOOKINGS = "guest_room_bookings";
+    public static final String COLLECTION_SHARED_FACILITIES = "shared_facilities";
+    public static final String COLLECTION_GUEST_ROOMS = "guest_rooms";
     public static final String COLLECTION_COMPLAINTS = "complaints";
     public static final String COLLECTION_STAFF = "staff";
     public static final String COLLECTION_HMC_MEMBERS = "hmc_members";
@@ -26,6 +26,31 @@ public final class Constants {
     public static final String ROLE_WARDEN = "WARDEN";
     public static final String ROLE_MAINTENANCE = "MAINTENANCE";
     public static final String ROLE_HMC = "HMC";
+
+    // Room Types & Occupancy Statuses
+    public static final String ROOM_TYPE_6_STUDENTS = "ROOM_6";
+    public static final String ROOM_TYPE_8_STUDENTS = "ROOM_8";
+    public static final String ROOM_TYPE_SERVICE_4 = "SERVICE_4";
+    public static final String ROOM_TYPE_GUEST = "GUEST";
+
+    public static final String ROOM_STATUS_VACANT = "VACANT";
+    public static final String ROOM_STATUS_PARTIAL = "PARTIAL";
+    public static final String ROOM_STATUS_FULL = "FULL";
+    public static final String ROOM_STATUS_MAINTENANCE = "MAINTENANCE";
+
+    // Payment Methods & Penalty Statuses
+    public static final String PAYMENT_BANK_TRANSFER = "BANK_TRANSFER";
+    public static final String PAYMENT_MOMO = "MOMO";
+    public static final String PAYMENT_CASH = "CASH";
+
+    public static final String STATUS_WAIVED = "WAIVED";
+    public static final String STATUS_ALLOCATED = "ALLOCATED";
+
+    // Shared Facility Types
+    public static final String FACILITY_GYM = "GYM";
+    public static final String FACILITY_LAUNDRY = "LAUNDRY";
+    public static final String FACILITY_STUDY_HALL = "STUDY_HALL";
+    public static final String FACILITY_SPORTS = "SPORTS";
 
     // Complaint Statuses
     public static final String COMPLAINT_STATUS_OPEN = "OPEN";
@@ -47,7 +72,16 @@ public final class Constants {
     public static final String SHIFT_AFTERNOON = "AFTERNOON";
     public static final String SHIFT_NIGHT = "NIGHT";
 
-    // Error Codes
+    // Common Statuses
+    public static final String STATUS_PAID = "PAID";
+    public static final String STATUS_UNPAID = "UNPAID";
+    public static final String STATUS_PENDING = "PENDING";
+    public static final String STATUS_PENDING_VERIFY = "PENDING_VERIFY";
+    public static final String STATUS_APPROVED = "APPROVED";
+    public static final String STATUS_REJECTED = "REJECTED";
+    public static final String STATUS_RESOLVED = "RESOLVED";
+
+    // Error Codes (Auth + Ops)
     public static final String ERR_INVALID_INPUT = "INVALID_INPUT";
     public static final String ERR_INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String ERR_USER_DISABLED = "USER_DISABLED";
@@ -60,20 +94,39 @@ public final class Constants {
     public static final String ERR_VALIDATION = "VALIDATION_ERROR";
     public static final String ERR_PERMISSION_DENIED = "PERMISSION_DENIED";
     public static final String ERR_FAILED_PRECONDITION = "FAILED_PRECONDITION";
+    public static final String ERR_NOT_FOUND = "NOT_FOUND";
     public static final String ERR_ALREADY_CLOSED = "ALREADY_CLOSED";
     public static final String ERR_STAFF_NOT_FOUND = "STAFF_NOT_FOUND";
     public static final String ERR_INVALID_ROLE_FILTER = "INVALID_ROLE_FILTER";
     public static final String ERR_MANAGER_NOT_FOUND = "MANAGER_NOT_FOUND";
     public static final String ERR_STUDENT_NOT_FOUND = "STUDENT_NOT_FOUND";
 
-    // Common Statuses
-    public static final String STATUS_PAID = "PAID";
-    public static final String STATUS_UNPAID = "UNPAID";
-    public static final String STATUS_PENDING = "PENDING";
-    public static final String STATUS_PENDING_VERIFY = "PENDING_VERIFY";
-    public static final String STATUS_APPROVED = "APPROVED";
-    public static final String STATUS_REJECTED = "REJECTED";
-    public static final String STATUS_RESOLVED = "RESOLVED";
+    // Error Codes (Residence)
+    public static final String ERR_DUPLICATE_STUDENT_ID = "DUPLICATE_STUDENT_ID";
+    public static final String ERR_EMPTY_UPDATE = "EMPTY_UPDATE";
+    public static final String ERR_DUPLICATE_ROOM_ID = "DUPLICATE_ROOM_ID";
+    public static final String ERR_INVALID_CAPACITY = "INVALID_CAPACITY";
+    public static final String ERR_ROOM_FULL = "ROOM_FULL";
+    public static final String ERR_SAME_ROOM = "SAME_ROOM";
+    public static final String ERR_DUPLICATE_PLATE = "DUPLICATE_PLATE";
+
+    // Error Codes (Finance)
+    public static final String ERR_INVALID_AMOUNT = "INVALID_AMOUNT";
+    public static final String ERR_FEE_NOT_FOUND = "FEE_NOT_FOUND";
+    public static final String ERR_ALREADY_PAID = "ALREADY_PAID";
+    public static final String ERR_ALREADY_SETTLED = "ALREADY_SETTLED";
+    public static final String ERR_CANNOT_EDIT_PAID_PENALTY = "CANNOT_EDIT_PAID_PENALTY";
+    public static final String ERR_INVALID_STATUS = "INVALID_STATUS";
+
+    // Error Codes (Booking)
+    public static final String ERR_SLOT_CONFLICT = "SLOT_CONFLICT";
+    public static final String ERR_INVALID_DURATION = "INVALID_DURATION";
+    public static final String ERR_PAST_DATE = "PAST_DATE";
+    public static final String ERR_ALREADY_REVIEWED = "ALREADY_REVIEWED";
+    public static final String ERR_CANNOT_CANCEL_APPROVED = "CANNOT_CANCEL_APPROVED";
+    public static final String ERR_INVALID_STATE = "INVALID_STATE";
+    public static final String ERR_BOOKING_NOT_APPROVED = "BOOKING_NOT_APPROVED";
+    public static final String ERR_GUEST_ROOM_UNAVAILABLE = "GUEST_ROOM_UNAVAILABLE";
 
     // Cloudinary (Unsigned Upload)
     public static final String CLOUDINARY_CLOUD_NAME = "c0csrgzq";

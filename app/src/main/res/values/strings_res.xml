@@ -1,4 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Member 1 (Residence: Students, Rooms, Vehicle) - mọi key bắt đầu bằng res_ -->
+    <!-- Member 1 (Residence: Students, Rooms, Vehicle) - prefix res_ -->
+    <string name="res_title_hub">Quản lý Cư trú</string>
+    <string name="res_tab_students">Sinh viên</string>
+    <string name="res_tab_rooms">Phòng KTX</string>
+    <string name="res_btn_open_map">Bản đồ</string>
+    <string name="res_btn_open_rooms">DS Phòng</string>
+
+    <string name="res_title_students">Danh sách sinh viên</string>
+    <string name="res_title_student_detail">Chi tiết sinh viên</string>
+    <string name="res_title_add_student">Thêm sinh viên</string>
+    <string name="res_title_edit_student">Cập nhật sinh viên</string>
+    <string name="res_title_edit_profile">Chỉnh sửa thông tin liên hệ</string>
+    <string name="res_title_rooms">Danh sách phòng KTX</string>
+    <string name="res_title_add_room">Thêm phòng mới</string>
+    <string name="res_title_assign_room">Xếp / Chuyển phòng</string>
+    <string name="res_title_my_vehicle">Phương tiện của tôi</string>
+
+    <string name="res_hint_search_student">Tìm theo tên hoặc MSSV…</string>
+    <string name="res_hint_filter_room">Lọc theo phòng (VD: A-101)</string>
+    <string name="res_hint_student_id">Mã sinh viên (VD: STU-001)</string>
+    <string name="res_hint_name">Họ và tên</string>
+    <string name="res_hint_gender">Giới tính</string>
+    <string name="res_hint_program">Ngành / Chương trình học</string>
+    <string name="res_hint_entry_year">Năm nhập học (VD: 2024)</string>
+    <string name="res_hint_graduation_year">Năm kết thúc khóa (VD: 2028)</string>
+    <string name="res_hint_study_year">Năm học (1 - 6)</string>
+    <string name="res_hint_contact">Số điện thoại liên hệ</string>
+    <string name="res_hint_address">Địa chỉ thường trú</string>
+
+    <string name="res_hint_room_id">Mã phòng (VD: A-101)</string>
+    <string name="res_hint_wing">Dãy nhà / Tòa (VD: A, D02)</string>
+    <string name="res_hint_room_type">Loại phòng</string>
+    <string name="res_hint_capacity">Sức chứa (1 - 8)</string>
+    <string name="res_room_type_6">Phòng 6 sinh viên</string>
+    <string name="res_room_type_8">Phòng 8 sinh viên</string>
+    <string name="res_room_type_service_4">Phòng dịch vụ 4 sinh viên</string>
+    <string name="res_room_type_guest">Phòng khách</string>
+    <string name="res_hint_select_room">Chọn phòng còn chỗ</string>
+    <string name="res_filter_available_only">Chỉ phòng còn chỗ</string>
+    <string name="res_filter_all">Tất cả</string>
+
+    <string name="res_hint_vehicle_license">Số giấy phép lái xe</string>
+    <string name="res_hint_vehicle_plate">Biển số xe (VD: 59X1-123.45)</string>
+    <string name="res_hint_vehicle_insurance">Số bảo hiểm xe</string>
+    <string name="res_hint_vehicle_puc">Mã kiểm định khí thải (PUC)</string>
+    <string name="res_hint_vehicle_reg_date">Ngày đăng ký (YYYY-MM-DD)</string>
+
+    <string name="res_btn_add_student">Thêm SV</string>
+    <string name="res_btn_add_room">Thêm phòng</string>
+    <string name="res_btn_edit_student">Chỉnh sửa</string>
+    <string name="res_btn_assign_room">Xếp phòng</string>
+    <string name="res_btn_manage_vehicle">Quản lý xe</string>
+    <string name="res_btn_confirm_assign">Xác nhận xếp phòng</string>
+    <string name="res_btn_save_vehicle">Lưu thông tin xe</string>
+    <string name="res_btn_save_student">Lưu hồ sơ</string>
+
+    <string name="res_status_vacant">Trống</string>
+    <string name="res_status_partial">Còn chỗ</string>
+    <string name="res_status_full">Đã đầy</string>
+    <string name="res_status_maintenance">Bảo trì</string>
+
+    <string name="res_empty_students">Chưa có sinh viên nào phù hợp.</string>
+    <string name="res_empty_rooms">Chưa có phòng nào phù hợp.</string>
+    <string name="res_no_room_assigned">Chưa được xếp phòng</string>
+    <string name="res_no_vehicle_registered">Chưa đăng ký phương tiện</string>
+    <string name="res_section_student_info">Thông tin sinh viên</string>
+    <string name="res_section_room_info">Thông tin phòng ở</string>
+    <string name="res_section_vehicle_info">Thông tin phương tiện (1:1)</string>
 </resources>

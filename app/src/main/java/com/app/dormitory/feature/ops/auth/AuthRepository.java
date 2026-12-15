@@ -7,6 +7,7 @@ import android.util.Patterns;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.app.dormitory.core.AcademicCohortUtils;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.FirebaseProvider;
 import com.app.dormitory.core.ResultCallback;
@@ -158,6 +159,11 @@ public class AuthRepository {
                     lookupData.put("email", req.email);
                     lookupData.put("uid", uid);
 
+                    AcademicCohortUtils.CohortInfo cohort = AcademicCohortUtils.parseRange(req.academicYear);
+                    if (cohort == null) {
+                        cohort = AcademicCohortUtils.fromStudyYear(1);
+                    }
+
                     Map<String, Object> studentData = new HashMap<>();
                     studentData.put("uid", uid);
                     studentData.put("studentId", req.profileId);
@@ -167,7 +173,10 @@ public class AuthRepository {
                     studentData.put("gender", req.gender);
                     studentData.put("school", req.school);
                     studentData.put("program", req.major);
-                    studentData.put("year", req.academicYear);
+                    studentData.put("year", cohort.studyYear);
+                    studentData.put("entryYear", cohort.entryYear);
+                    studentData.put("graduationYear", cohort.graduationYear);
+                    studentData.put("academicYear", cohort.academicYear);
                     studentData.put("contact", req.phone);
                     studentData.put("address", req.address);
                     studentData.put("email", req.email);

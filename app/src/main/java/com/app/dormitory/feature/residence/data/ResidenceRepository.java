@@ -1,0 +1,812 @@
+package com.app.dormitory.feature.residence.data;
+
+import android.text.TextUtils;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.app.dormitory.core.AcademicCohortUtils;
+import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FirebaseProvider;
+import com.app.dormitory.core.ResultCallback;
+import com.app.dormitory.core.SessionManager;
+import com.app.dormitory.model.Room;
+import com.app.dormitory.model.Student;
+import com.app.dormitory.model.StudentDetail;
+import com.app.dormitory.model.Vehicle;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.SetOptions;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+public class ResidenceRepository {
+
+    private static final String TAG = "ResidenceRepository";
+    private static final String STUDENT_ID_REGEX = "^[A-Z0-9-]+$";
+    private static final String DATE_REGEX = "^\\d{4}-\\d{2}-\\d{2}$";
+    private static final Set<String> ALLOWED_STUDENT_SELF_FIELDS =
+            new HashSet<>(Arrays.asList("contact", "address"));
+    private static final Set<String> VALID_ROOM_TYPES = new HashSet<>(Arrays.asList(
+            Constants.ROOM_TYPE_6_STUDENTS,
+            Constants.ROOM_TYPE_8_STUDENTS,
+            Constants.ROOM_TYPE_SERVICE_4,
+            Constants.ROOM_TYPE_GUEST
+    ));
+
+    private final FirebaseFirestore firestore;
+
+    public ResidenceRepository() {
+        this.firestore = FirebaseProvider.getInstance().getFirestore();
+    }
+
+    // RES-01: Theo doi danh sach sinh vien realtime + loc roomId & keyword
+    public ListenerRegistration observeStudents(@Nullable String roomId,
+                                                @Nullable String keyword,
+                                                @NonNull ResultCallback<List<Student>> cb) {
+        String role = SessionManager.getInstance().getRole();
+        if (Constants.ROLE_STUDENT.equals(role)) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return () -> {
+            };
+        }
+
+        Query query = firestore.collection(Constants.COLLECTION_STUDENTS).orderBy("name");
+        if (!TextUtils.isEmpty(roomId)) {
+            query = query.whereEqualTo("roomId", roomId.trim());
+        }
+
+        String normalizedKeyword = keyword != null ? keyword.trim().toLowerCase(Locale.ROOT) : "";
+
+        return query.addSnapshotListener((snap, e) -> {
+            if (e != null) {
+                Log.e(TAG, "observeStudents failed", e);
+                cb.onError(mapFirestoreError(e));
+                return;
+            }
+            List<Student> result = new ArrayList<>();
+            if (snap != null) {
+                for (DocumentSnapshot doc : snap.getDocuments()) {
+                    Student student = parseStudent(doc);
+                    if (student == null) {
+                        continue;
+                    }
+                    if (!normalizedKeyword.isEmpty()) {
+                        String name = student.getName() != null ? student.getName().toLowerCase(Locale.ROOT) : "";
+                        String id = student.getStudentId() != null ? student.getStudentId().toLowerCase(Locale.ROOT) : "";
+                        if (!name.contains(normalizedKeyword) && !id.contains(normalizedKeyword)) {
+                            continue;
+                        }
+                    }
+                    result.add(student);
+                }
+            }
+            cb.onSuccess(result);
+        });
+    }
+
+    // RES-02: Tao ho so sinh vien moi (chi ADMIN)
+    public void createStudent(@NonNull Student student, @NonNull ResultCallback<Void> cb) {
+        if (!Constants.ROLE_ADMIN.equals(SessionManager.getInstance().getRole())) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+
+        String studentId = student.getStudentId() != null
+                ? student.getStudentId().trim().toUpperCase(Locale.ROOT) : "";
+        if (studentId.isEmpty() || !studentId.matches(STUDENT_ID_REGEX)
+                || TextUtils.isEmpty(trimOrEmpty(student.getName()))
+                || TextUtils.isEmpty(trimOrEmpty(student.getGender()))
+                || TextUtils.isEmpty(trimOrEmpty(student.getProgram()))
+                || TextUtils.isEmpty(trimOrEmpty(student.getContact()))
+                || TextUtils.isEmpty(trimOrEmpty(student.getAddress()))) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+
+        // Thong nhat nam nhap hoc, nam ket thuc khoa va nam hoc so (1..6)
+        int entryYear = student.getEntryYear();
+        int graduationYear = student.getGraduationYear();
+        int studyYear = student.getYear();
+
+        if (entryYear > 0 || graduationYear > 0) {
+            if (!AcademicCohortUtils.isValidCohort(entryYear, graduationYear)) {
+                cb.onError(Constants.ERR_VALIDATION);
+                return;
+            }
+            AcademicCohortUtils.CohortInfo info =
+                    AcademicCohortUtils.fromEntryAndGraduation(entryYear, graduationYear);
+            student.setEntryYear(info.entryYear);
+            student.setGraduationYear(info.graduationYear);
+            student.setAcademicYear(info.academicYear);
+            if (studyYear < 1 || studyYear > 6) {
+                studyYear = info.studyYear;
+            }
+        } else {
+            if (studyYear < 1 || studyYear > 6) {
+                cb.onError(Constants.ERR_VALIDATION);
+                return;
+            }
+            AcademicCohortUtils.CohortInfo info = AcademicCohortUtils.fromStudyYear(studyYear);
+            student.setEntryYear(info.entryYear);
+            student.setGraduationYear(info.graduationYear);
+            student.setAcademicYear(info.academicYear);
+        }
+
+        if (studyYear < 1 || studyYear > 6) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+
+        student.setStudentId(studentId);
+        student.setName(student.getName().trim());
+        student.setGender(student.getGender().trim());
+        student.setProgram(student.getProgram().trim());
+        student.setContact(student.getContact().trim());
+        student.setAddress(student.getAddress().trim());
+        student.setYear(studyYear);
+        student.setRoomId(null);
+
+        DocumentReference docRef = firestore.collection(Constants.COLLECTION_STUDENTS).document(studentId);
+        docRef.get()
+                .addOnSuccessListener(doc -> {
+                    if (doc.exists()) {
+                        cb.onError(Constants.ERR_DUPLICATE_STUDENT_ID);
+                        return;
+                    }
+                    docRef.set(student)
+                            .addOnSuccessListener(unused -> cb.onSuccess(null))
+                            .addOnFailureListener(ex -> {
+                                Log.e(TAG, "createStudent write failed", ex);
+                                cb.onError(mapFirestoreError(ex));
+                            });
+                })
+                .addOnFailureListener(ex -> {
+                    Log.e(TAG, "createStudent lookup failed", ex);
+                    cb.onError(mapFirestoreError(ex));
+                });
+    }
+
+    // RES-03: Doc chi tiet sinh vien + ghep song song Room & Vehicle
+    public void getStudentDetail(@NonNull String studentId, @NonNull ResultCallback<StudentDetail> cb) {
+        if (TextUtils.isEmpty(studentId)) {
+            cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
+            return;
+        }
+
+        resolveStudentDocument(studentId.trim(), new ResultCallback<DocumentSnapshot>() {
+            @Override
+            public void onSuccess(DocumentSnapshot doc) {
+                Student student = parseStudent(doc);
+                if (student == null) {
+                    cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
+                    return;
+                }
+                if (!canAccessStudent(student)) {
+                    cb.onError(Constants.ERR_PERMISSION_DENIED);
+                    return;
+                }
+
+                String docId = doc.getId();
+                String altVehicleId = !TextUtils.isEmpty(student.getStudentId())
+                        ? student.getStudentId() : docId;
+
+                Task<DocumentSnapshot> tVehPrimary = firestore
+                        .collection(Constants.COLLECTION_VEHICLES)
+                        .document(docId)
+                        .get();
+                Task<DocumentSnapshot> tVehAlt = !altVehicleId.equals(docId)
+                        ? firestore.collection(Constants.COLLECTION_VEHICLES).document(altVehicleId).get()
+                        : Tasks.forResult(null);
+                Task<DocumentSnapshot> tRoom = !TextUtils.isEmpty(student.getRoomId())
+                        ? firestore.collection(Constants.COLLECTION_ROOMS).document(student.getRoomId()).get()
+                        : Tasks.forResult(null);
+
+                Tasks.whenAllSuccess(tVehPrimary, tVehAlt, tRoom)
+                        .addOnSuccessListener(results -> {
+                            Vehicle vehicle = parseVehicle((DocumentSnapshot) results.get(0));
+                            if (vehicle == null) {
+                                vehicle = parseVehicle((DocumentSnapshot) results.get(1));
+                            }
+                            Room room = parseRoom((DocumentSnapshot) results.get(2));
+                            cb.onSuccess(new StudentDetail(student, room, vehicle));
+                        })
+                        .addOnFailureListener(ex -> {
+                            Log.e(TAG, "getStudentDetail whenAll failed", ex);
+                            cb.onError(Constants.ERR_NETWORK);
+                        });
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(errorMessage);
+            }
+        });
+    }
+
+    // RES-04: Cap nhat thong tin sinh vien (Student chi sua contact/address)
+    public void updateStudent(@NonNull String studentId,
+                              @NonNull Map<String, Object> fields,
+                              @NonNull ResultCallback<Void> cb) {
+        if (TextUtils.isEmpty(studentId)) {
+            cb.onError(Constants.ERR_NOT_FOUND);
+            return;
+        }
+        if (fields.isEmpty()) {
+            cb.onError(Constants.ERR_EMPTY_UPDATE);
+            return;
+        }
+        if (fields.containsKey("studentId") || fields.containsKey("roomId")) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+
+        String role = SessionManager.getInstance().getRole();
+        boolean isAdmin = Constants.ROLE_ADMIN.equals(role);
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        if (!isAdmin && !isStudent) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+        if (isStudent) {
+            for (String key : fields.keySet()) {
+                if (!ALLOWED_STUDENT_SELF_FIELDS.contains(key)) {
+                    cb.onError(Constants.ERR_PERMISSION_DENIED);
+                    return;
+                }
+            }
+        }
+
+        Map<String, Object> safeFields = new HashMap<>(fields);
+        if (safeFields.containsKey("entryYear") && safeFields.containsKey("graduationYear")) {
+            int entry = toInt(safeFields.get("entryYear"), 0);
+            int grad = toInt(safeFields.get("graduationYear"), 0);
+            if (!AcademicCohortUtils.isValidCohort(entry, grad)) {
+                cb.onError(Constants.ERR_VALIDATION);
+                return;
+            }
+            AcademicCohortUtils.CohortInfo info =
+                    AcademicCohortUtils.fromEntryAndGraduation(entry, grad);
+            safeFields.put("academicYear", info.academicYear);
+            if (!safeFields.containsKey("year")) {
+                safeFields.put("year", info.studyYear);
+            }
+        }
+        if (safeFields.containsKey("year")) {
+            int studyYear = toInt(safeFields.get("year"), -1);
+            if (studyYear < 1 || studyYear > 6) {
+                cb.onError(Constants.ERR_VALIDATION);
+                return;
+            }
+            safeFields.put("year", studyYear);
+        }
+
+        resolveStudentDocument(studentId.trim(), new ResultCallback<DocumentSnapshot>() {
+            @Override
+            public void onSuccess(DocumentSnapshot doc) {
+                Student existing = parseStudent(doc);
+                if (existing == null) {
+                    cb.onError(Constants.ERR_NOT_FOUND);
+                    return;
+                }
+                if (isStudent && !isOwnStudent(existing)) {
+                    cb.onError(Constants.ERR_PERMISSION_DENIED);
+                    return;
+                }
+                doc.getReference().update(safeFields)
+                        .addOnSuccessListener(unused -> cb.onSuccess(null))
+                        .addOnFailureListener(ex -> {
+                            Log.e(TAG, "updateStudent failed", ex);
+                            cb.onError(mapFirestoreError(ex));
+                        });
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(Constants.ERR_STUDENT_NOT_FOUND.equals(errorMessage)
+                        ? Constants.ERR_NOT_FOUND : errorMessage);
+            }
+        });
+    }
+
+    // RES-05: Theo doi danh sach phong KTX realtime
+    public ListenerRegistration observeRooms(@Nullable String wing,
+                                             @Nullable String type,
+                                             boolean availableOnly,
+                                             @NonNull ResultCallback<List<Room>> cb) {
+        Query query = firestore.collection(Constants.COLLECTION_ROOMS).orderBy("roomId");
+        if (!TextUtils.isEmpty(wing)) {
+            query = query.whereEqualTo("wing", wing.trim());
+        }
+        if (!TextUtils.isEmpty(type)) {
+            query = query.whereEqualTo("type", type.trim().toUpperCase(Locale.ROOT));
+        }
+
+        return query.addSnapshotListener((snap, e) -> {
+            if (e != null) {
+                Log.e(TAG, "observeRooms failed", e);
+                cb.onError(mapFirestoreError(e));
+                return;
+            }
+            List<Room> rooms = new ArrayList<>();
+            if (snap != null) {
+                for (DocumentSnapshot doc : snap.getDocuments()) {
+                    Room room = parseRoom(doc);
+                    if (room == null) {
+                        continue;
+                    }
+                    if (availableOnly) {
+                        boolean hasSlot = room.getCurrentCount() < room.getCapacity()
+                                && !Constants.ROOM_STATUS_MAINTENANCE.equals(room.getOccupancyStatus());
+                        if (!hasSlot) {
+                            continue;
+                        }
+                    }
+                    rooms.add(room);
+                }
+            }
+            cb.onSuccess(rooms);
+        });
+    }
+
+    // RES-06: Tao phong KTX moi (chi ADMIN)
+    public void createRoom(@NonNull Room room, @NonNull ResultCallback<Void> cb) {
+        if (!Constants.ROLE_ADMIN.equals(SessionManager.getInstance().getRole())) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+
+        String roomId = room.getRoomId() != null ? room.getRoomId().trim().toUpperCase(Locale.ROOT) : "";
+        String wing = room.getWing() != null ? room.getWing().trim().toUpperCase(Locale.ROOT) : "";
+        String type = room.getType() != null ? room.getType().trim().toUpperCase(Locale.ROOT) : "";
+
+        if (roomId.isEmpty() || wing.isEmpty() || !VALID_ROOM_TYPES.contains(type)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+        if (room.getCapacity() < 1 || room.getCapacity() > 8) {
+            cb.onError(Constants.ERR_INVALID_CAPACITY);
+            return;
+        }
+
+        room.setRoomId(roomId);
+        room.setWing(wing);
+        room.setType(type);
+        room.setCurrentCount(0);
+        room.setOccupancyStatus(Constants.ROOM_STATUS_VACANT);
+
+        DocumentReference ref = firestore.collection(Constants.COLLECTION_ROOMS).document(roomId);
+        ref.get()
+                .addOnSuccessListener(doc -> {
+                    if (doc.exists()) {
+                        cb.onError(Constants.ERR_DUPLICATE_ROOM_ID);
+                        return;
+                    }
+                    ref.set(room)
+                            .addOnSuccessListener(unused -> cb.onSuccess(null))
+                            .addOnFailureListener(ex -> {
+                                Log.e(TAG, "createRoom write failed", ex);
+                                cb.onError(mapFirestoreError(ex));
+                            });
+                })
+                .addOnFailureListener(ex -> {
+                    Log.e(TAG, "createRoom check failed", ex);
+                    cb.onError(mapFirestoreError(ex));
+                });
+    }
+
+    // RES-07: Xep / Chuyen phong nguyen tu bang Transaction
+    public void allocateRoom(@NonNull String studentId,
+                             @NonNull String newRoomId,
+                             @NonNull ResultCallback<Void> cb) {
+        String role = SessionManager.getInstance().getRole();
+        boolean canAllocate = Constants.ROLE_ADMIN.equals(role)
+                || Constants.ROLE_SUPERVISOR.equals(role)
+                || Constants.ROLE_WARDEN.equals(role);
+        if (!canAllocate) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+        if (TextUtils.isEmpty(studentId) || TextUtils.isEmpty(newRoomId)) {
+            cb.onError(Constants.ERR_NOT_FOUND);
+            return;
+        }
+
+        String targetRoomId = newRoomId.trim();
+        resolveStudentDocument(studentId.trim(), new ResultCallback<DocumentSnapshot>() {
+            @Override
+            public void onSuccess(DocumentSnapshot resolvedStudent) {
+                DocumentReference studentRef = resolvedStudent.getReference();
+                DocumentReference newRoomRef = firestore
+                        .collection(Constants.COLLECTION_ROOMS)
+                        .document(targetRoomId);
+
+                firestore.runTransaction(tx -> {
+                    DocumentSnapshot studentSnap = tx.get(studentRef);
+                    DocumentSnapshot newRoomSnap = tx.get(newRoomRef);
+
+                    if (!studentSnap.exists() || !newRoomSnap.exists()) {
+                        throw new IllegalStateException(Constants.ERR_NOT_FOUND);
+                    }
+
+                    Room newRoom = parseRoom(newRoomSnap);
+                    if (newRoom == null
+                            || Constants.ROOM_TYPE_GUEST.equals(newRoom.getType())
+                            || Constants.ROOM_STATUS_MAINTENANCE.equals(newRoom.getOccupancyStatus())
+                            || newRoom.getCurrentCount() >= newRoom.getCapacity()) {
+                        throw new IllegalStateException(Constants.ERR_ROOM_FULL);
+                    }
+
+                    String oldRoomId = studentSnap.getString("roomId");
+                    if (targetRoomId.equals(oldRoomId)) {
+                        throw new IllegalStateException(Constants.ERR_SAME_ROOM);
+                    }
+
+                    // Doc phong cu truoc moi thao tac ghi trong transaction
+                    DocumentReference oldRoomRef = null;
+                    Room oldRoom = null;
+                    if (!TextUtils.isEmpty(oldRoomId)) {
+                        oldRoomRef = firestore.collection(Constants.COLLECTION_ROOMS).document(oldRoomId);
+                        DocumentSnapshot oldRoomSnap = tx.get(oldRoomRef);
+                        if (oldRoomSnap.exists()) {
+                            oldRoom = parseRoom(oldRoomSnap);
+                        }
+                    }
+
+                    if (oldRoomRef != null && oldRoom != null) {
+                        int oldCount = Math.max(0, oldRoom.getCurrentCount() - 1);
+                        String oldStatus = oldCount == 0
+                                ? Constants.ROOM_STATUS_VACANT : Constants.ROOM_STATUS_PARTIAL;
+                        tx.update(oldRoomRef,
+                                "currentCount", oldCount,
+                                "occupancyStatus", oldStatus);
+                    }
+
+                    int newCount = newRoom.getCurrentCount() + 1;
+                    String newStatus = newCount >= newRoom.getCapacity()
+                            ? Constants.ROOM_STATUS_FULL : Constants.ROOM_STATUS_PARTIAL;
+                    tx.update(newRoomRef,
+                            "currentCount", newCount,
+                            "occupancyStatus", newStatus);
+                    tx.update(studentRef, "roomId", targetRoomId);
+                    return null;
+                }).addOnSuccessListener(unused -> cb.onSuccess(null))
+                        .addOnFailureListener(ex -> {
+                            Log.e(TAG, "allocateRoom transaction failed", ex);
+                            cb.onError(extractTransactionError(ex));
+                        });
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(Constants.ERR_STUDENT_NOT_FOUND.equals(errorMessage)
+                        ? Constants.ERR_NOT_FOUND : errorMessage);
+            }
+        });
+    }
+
+    // RES-08: Dang ky / Cap nhat phuong tien 1:1 cho sinh vien
+    public void upsertVehicle(@NonNull String studentId,
+                              @NonNull Vehicle vehicle,
+                              @NonNull ResultCallback<Void> cb) {
+        if (TextUtils.isEmpty(studentId)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+        String license = trimOrEmpty(vehicle.getLicense());
+        String plate = trimOrEmpty(vehicle.getRegistrationNo()).toUpperCase(Locale.ROOT);
+        String insurance = trimOrEmpty(vehicle.getInsurance());
+        String puc = trimOrEmpty(vehicle.getPuc());
+        String regDate = trimOrEmpty(vehicle.getRegistrationDate());
+
+        if (license.isEmpty() || plate.isEmpty() || insurance.isEmpty()
+                || puc.isEmpty() || !regDate.matches(DATE_REGEX)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+
+        String role = SessionManager.getInstance().getRole();
+        boolean isManager = Constants.ROLE_ADMIN.equals(role) || Constants.ROLE_WARDEN.equals(role);
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        if (!isManager && !isStudent) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+
+        resolveStudentDocument(studentId.trim(), new ResultCallback<DocumentSnapshot>() {
+            @Override
+            public void onSuccess(DocumentSnapshot studentDoc) {
+                Student student = parseStudent(studentDoc);
+                if (student == null) {
+                    cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
+                    return;
+                }
+                if (isStudent && !isOwnStudent(student)) {
+                    cb.onError(Constants.ERR_PERMISSION_DENIED);
+                    return;
+                }
+
+                String docKey = studentDoc.getId();
+                firestore.collection(Constants.COLLECTION_VEHICLES)
+                        .whereEqualTo("registrationNo", plate)
+                        .get()
+                        .addOnSuccessListener(snap -> {
+                            for (DocumentSnapshot existing : snap.getDocuments()) {
+                                if (!docKey.equals(existing.getId())) {
+                                    cb.onError(Constants.ERR_DUPLICATE_PLATE);
+                                    return;
+                                }
+                            }
+                            vehicle.setStudentId(docKey);
+                            vehicle.setVehicleId("VEH-" + docKey);
+                            vehicle.setStudentName(student.getName());
+                            vehicle.setLicense(license);
+                            vehicle.setRegistrationNo(plate);
+                            vehicle.setInsurance(insurance);
+                            vehicle.setPuc(puc);
+                            vehicle.setRegistrationDate(regDate);
+
+                            firestore.collection(Constants.COLLECTION_VEHICLES)
+                                    .document(docKey)
+                                    .set(vehicle, SetOptions.merge())
+                                    .addOnSuccessListener(unused -> cb.onSuccess(null))
+                                    .addOnFailureListener(ex -> {
+                                        Log.e(TAG, "upsertVehicle write failed", ex);
+                                        cb.onError(mapFirestoreError(ex));
+                                    });
+                        })
+                        .addOnFailureListener(ex -> {
+                            Log.e(TAG, "upsertVehicle plate check failed", ex);
+                            cb.onError(mapFirestoreError(ex));
+                        });
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(errorMessage);
+            }
+        });
+    }
+
+    // Ho tro tra cuu sinh vien theo docId, studentId (MSSV) hoac uid
+    private void resolveStudentDocument(@NonNull String identifier,
+                                        @NonNull ResultCallback<DocumentSnapshot> cb) {
+        firestore.collection(Constants.COLLECTION_STUDENTS)
+                .document(identifier)
+                .get()
+                .addOnSuccessListener(doc -> {
+                    if (doc.exists()) {
+                        cb.onSuccess(doc);
+                        return;
+                    }
+                    firestore.collection(Constants.COLLECTION_STUDENTS)
+                            .whereEqualTo("studentId", identifier)
+                            .limit(1)
+                            .get()
+                            .addOnSuccessListener(snap -> {
+                                if (!snap.isEmpty()) {
+                                    cb.onSuccess(snap.getDocuments().get(0));
+                                    return;
+                                }
+                                firestore.collection(Constants.COLLECTION_STUDENTS)
+                                        .whereEqualTo("uid", identifier)
+                                        .limit(1)
+                                        .get()
+                                        .addOnSuccessListener(uidSnap -> {
+                                            if (!uidSnap.isEmpty()) {
+                                                cb.onSuccess(uidSnap.getDocuments().get(0));
+                                            } else {
+                                                cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
+                                            }
+                                        })
+                                        .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+                            })
+                            .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+                })
+                .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+    }
+
+    // Parse Student an toan voi ca du lieu year dang so (1..6) va du lieu cu dang chuoi ("2024 - 2028")
+    @Nullable
+    public static Student parseStudent(@Nullable DocumentSnapshot doc) {
+        if (doc == null || !doc.exists()) {
+            return null;
+        }
+        Student s = new Student();
+        s.setDocId(doc.getId());
+        String sid = doc.getString("studentId");
+        s.setStudentId(!TextUtils.isEmpty(sid) ? sid : doc.getId());
+        s.setUid(doc.getString("uid"));
+        s.setName(doc.getString("name"));
+        s.setGender(doc.getString("gender"));
+        s.setProgram(doc.getString("program"));
+        s.setContact(doc.getString("contact"));
+        s.setAddress(doc.getString("address"));
+        s.setRoomId(doc.getString("roomId"));
+        s.setCccd(doc.getString("cccd"));
+        s.setEmail(doc.getString("email"));
+        s.setSchool(doc.getString("school"));
+        s.setDob(doc.getString("dob"));
+
+        int entryYear = toInt(doc.get("entryYear"), 0);
+        int gradYear = toInt(doc.get("graduationYear"), 0);
+        String academicYear = doc.getString("academicYear");
+        Object rawYear = doc.get("year");
+        int studyYear = 0;
+
+        if (rawYear instanceof Number) {
+            studyYear = ((Number) rawYear).intValue();
+        } else if (rawYear instanceof String) {
+            String rawStr = ((String) rawYear).trim();
+            AcademicCohortUtils.CohortInfo parsed = AcademicCohortUtils.parseRange(rawStr);
+            if (parsed != null) {
+                if (entryYear == 0) {
+                    entryYear = parsed.entryYear;
+                }
+                if (gradYear == 0) {
+                    gradYear = parsed.graduationYear;
+                }
+                if (TextUtils.isEmpty(academicYear)) {
+                    academicYear = parsed.academicYear;
+                }
+                studyYear = parsed.studyYear;
+            } else {
+                studyYear = toInt(rawStr, 0);
+            }
+        }
+
+        if (entryYear == 0 && !TextUtils.isEmpty(academicYear)) {
+            AcademicCohortUtils.CohortInfo parsed = AcademicCohortUtils.parseRange(academicYear);
+            if (parsed != null) {
+                entryYear = parsed.entryYear;
+                gradYear = parsed.graduationYear;
+                academicYear = parsed.academicYear;
+                if (studyYear == 0) {
+                    studyYear = parsed.studyYear;
+                }
+            }
+        }
+        if (entryYear > 0 && gradYear > entryYear) {
+            if (TextUtils.isEmpty(academicYear)) {
+                academicYear = AcademicCohortUtils.formatRange(entryYear, gradYear);
+            }
+            if (studyYear < 1 || studyYear > 6) {
+                studyYear = AcademicCohortUtils.computeStudyYear(entryYear, gradYear);
+            }
+        } else if (studyYear >= 1 && studyYear <= 6 && TextUtils.isEmpty(academicYear)) {
+            AcademicCohortUtils.CohortInfo derived = AcademicCohortUtils.fromStudyYear(studyYear);
+            entryYear = derived.entryYear;
+            gradYear = derived.graduationYear;
+            academicYear = derived.academicYear;
+        }
+
+        s.setEntryYear(entryYear);
+        s.setGraduationYear(gradYear);
+        s.setAcademicYear(academicYear);
+        s.setYear(studyYear);
+        return s;
+    }
+
+    @Nullable
+    private Room parseRoom(@Nullable DocumentSnapshot doc) {
+        if (doc == null || !doc.exists()) {
+            return null;
+        }
+        try {
+            Room room = doc.toObject(Room.class);
+            if (room != null && TextUtils.isEmpty(room.getRoomId())) {
+                room.setRoomId(doc.getId());
+            }
+            return room;
+        } catch (RuntimeException ex) {
+            Log.e(TAG, "Failed to parse room " + doc.getId(), ex);
+            return null;
+        }
+    }
+
+    @Nullable
+    private Vehicle parseVehicle(@Nullable DocumentSnapshot doc) {
+        if (doc == null || !doc.exists()) {
+            return null;
+        }
+        try {
+            Vehicle vehicle = doc.toObject(Vehicle.class);
+            if (vehicle != null && TextUtils.isEmpty(vehicle.getStudentId())) {
+                vehicle.setStudentId(doc.getId());
+            }
+            return vehicle;
+        } catch (RuntimeException ex) {
+            Log.e(TAG, "Failed to parse vehicle " + doc.getId(), ex);
+            return null;
+        }
+    }
+
+    private boolean canAccessStudent(@NonNull Student student) {
+        String role = SessionManager.getInstance().getRole();
+        if (!Constants.ROLE_STUDENT.equals(role)) {
+            return true;
+        }
+        return isOwnStudent(student);
+    }
+
+    private boolean isOwnStudent(@NonNull Student student) {
+        SessionManager session = SessionManager.getInstance();
+        String uid = session.getUid();
+        String profileId = session.getProfileId();
+        return (!TextUtils.isEmpty(uid) && (uid.equals(student.getUid()) || uid.equals(student.getDocId())))
+                || (!TextUtils.isEmpty(profileId) && (profileId.equals(student.getStudentId())
+                || profileId.equals(student.getDocId())));
+    }
+
+    private static int toInt(@Nullable Object value, int fallback) {
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        if (value instanceof String) {
+            try {
+                return Integer.parseInt(((String) value).trim());
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    @NonNull
+    private static String trimOrEmpty(@Nullable String value) {
+        return value != null ? value.trim() : "";
+    }
+
+    @NonNull
+    private String extractTransactionError(@Nullable Exception ex) {
+        if (ex != null && ex.getMessage() != null) {
+            String msg = ex.getMessage();
+            if (msg.contains(Constants.ERR_ROOM_FULL)) {
+                return Constants.ERR_ROOM_FULL;
+            }
+            if (msg.contains(Constants.ERR_SAME_ROOM)) {
+                return Constants.ERR_SAME_ROOM;
+            }
+            if (msg.contains(Constants.ERR_NOT_FOUND)) {
+                return Constants.ERR_NOT_FOUND;
+            }
+        }
+        return mapFirestoreError(ex);
+    }
+
+    @NonNull
+    private String mapFirestoreError(@Nullable Exception ex) {
+        if (ex instanceof FirebaseFirestoreException) {
+            FirebaseFirestoreException.Code code = ((FirebaseFirestoreException) ex).getCode();
+            if (code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                return Constants.ERR_PERMISSION_DENIED;
+            }
+            if (code == FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
+                return Constants.ERR_FAILED_PRECONDITION;
+            }
+            if (code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                return Constants.ERR_NOT_FOUND;
+            }
+            if (code == FirebaseFirestoreException.Code.UNAVAILABLE
+                    || code == FirebaseFirestoreException.Code.DEADLINE_EXCEEDED) {
+                return Constants.ERR_NETWORK;
+            }
+        }
+        return ex != null && ex.getLocalizedMessage() != null
+                ? ex.getLocalizedMessage() : Constants.ERR_NETWORK;
+    }
+}

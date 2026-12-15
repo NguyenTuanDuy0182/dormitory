@@ -28,12 +28,22 @@ import java.util.List;
 
 public class ComplaintListFragment extends Fragment {
 
+    private static final String ARG_EMBEDDED = "arg_embedded";
+
     private OpsFragmentComplaintListBinding binding;
     private OpsViewModel opsViewModel;
     private ComplaintAdapter adapter;
 
     @Nullable
     private String selectedStatus = null;
+
+    public static ComplaintListFragment newInstance(boolean embedded) {
+        ComplaintListFragment fragment = new ComplaintListFragment();
+        Bundle args = new Bundle();
+        args.putBoolean(ARG_EMBEDDED, embedded);
+        fragment.setArguments(args);
+        return fragment;
+    }
 
     @Nullable
     @Override
@@ -48,6 +58,9 @@ public class ComplaintListFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         opsViewModel = new ViewModelProvider(this).get(OpsViewModel.class);
+
+        boolean embedded = getArguments() != null && getArguments().getBoolean(ARG_EMBEDDED, false);
+        binding.layoutComplaintsHeader.setVisibility(embedded ? View.GONE : View.VISIBLE);
 
         binding.btnBackComplaints.setOnClickListener(v -> {
             if (getActivity() instanceof MainActivity) {

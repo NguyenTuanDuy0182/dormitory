@@ -12,6 +12,7 @@
 
         <!-- Top App Bar -->
         <LinearLayout
+            android:id="@+id/layout_complaints_header"
             android:layout_width="match_parent"
             android:layout_height="60dp"
             android:background="@color/white"
