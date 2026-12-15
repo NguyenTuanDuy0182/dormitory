@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_card_rounded"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <!-- Top Row: Facility Type + Status Pill -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_facility_type"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            tools:text="Phòng Gym" />
+
+        <TextView
+            android:id="@+id/tv_facility_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_bkg_status_pill"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            tools:text="Chờ duyệt"
+            tools:textColor="@color/status_pending_text" />
+    </LinearLayout>
+
+    <!-- Date, Time & Duration -->
+    <TextView
+        android:id="@+id/tv_facility_schedule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="@color/primary_blue_dark"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        tools:text="2026-12-16 • 17:00 (60 phút)" />
+
+    <!-- Student Info -->
+    <TextView
+        android:id="@+id/tv_facility_student"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        tools:text="Nguyễn Văn A (STU-001)" />
+
+    <!-- Optional Review Reason -->
+    <TextView
+        android:id="@+id/tv_facility_reason"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@color/bg_surface_subtle"
+        android:padding="8dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="12.5sp"
+        android:visibility="gone"
+        tools:text="Ghi chú duyệt: Bảo trì thiết bị"
+        tools:visibility="visible" />
+
+    <!-- Action Buttons Row -->
+    <LinearLayout
+        android:id="@+id/layout_facility_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="end"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_cancel_facility"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:text="@string/bkg_btn_cancel_booking"
+            android:textColor="@color/error_text"
+            android:textSize="12.5sp"
+            android:visibility="gone"
+            app:strokeColor="@color/error_border"
+            tools:visibility="visible" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_reject_facility"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:text="@string/bkg_btn_reject"
+            android:textColor="@color/error_text"
+            android:textSize="12.5sp"
+            android:visibility="gone"
+            app:strokeColor="@color/error_border" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_approve_facility"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="16dp"
+            android:text="@string/bkg_btn_approve"
+            android:textColor="@color/white"
+            android:textSize="12.5sp"
+            android:visibility="gone"
+            app:backgroundTint="@color/btn_green" />
+    </LinearLayout>
+
+</LinearLayout>
