@@ -111,6 +111,8 @@ public class ManagementFragment extends Fragment {
                         ((MainActivity) getActivity()).openStaffDirectory();
                     } else if ("Yêu cầu sửa chữa".equals(item.title) && getActivity() instanceof MainActivity) {
                         ((MainActivity) getActivity()).openComplaints();
+                    } else if ("Hoá đơn".equals(item.title) && getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).openFinance();
                     } else if (item.showHomeIcon) {
                         Toast.makeText(requireContext(), "Cụm nhà " + childName + " — Khu B", Toast.LENGTH_SHORT).show();
                     } else {

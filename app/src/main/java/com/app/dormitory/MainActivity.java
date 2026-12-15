@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.ActivityMainBinding;
+import com.app.dormitory.feature.finance.ui.FinanceFragment;
 import com.app.dormitory.feature.ops.auth.AuthViewModel;
 import com.app.dormitory.feature.ops.auth.LoginActivity;
 import com.app.dormitory.feature.ops.ui.ComplaintListFragment;
@@ -34,6 +35,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG_MANAGEMENT = "tab_management";
     private static final String TAG_BOOKING = "tab_booking";
+    private static final String TAG_FINANCE = "tab_finance";
     private static final String TAG_COMPLAINTS = "tab_complaints";
     private static final String TAG_STAFF = "tab_staff";
     private static final String TAG_PROFILE = "tab_profile";
@@ -126,6 +128,15 @@ public class MainActivity extends AppCompatActivity {
         showFragment(TAG_STAFF, StaffDirectoryFragment.class);
     }
 
+    // Mo man hinh tai chinh (Hoa don & Khoan phat)
+    public void openFinance() {
+        if (binding.bottomNavBar.getSelectedItemId() == R.id.nav_finance) {
+            handleNavSelection(R.id.nav_finance);
+        } else {
+            binding.bottomNavBar.setSelectedItemId(R.id.nav_finance);
+        }
+    }
+
     private int getHomeItemId() {
         if (isMaintenanceRole) {
             return R.id.nav_schedule;
@@ -141,6 +152,11 @@ public class MainActivity extends AppCompatActivity {
         }
         if (itemId == R.id.nav_booking) {
             showFragment(TAG_BOOKING, BookingFragment.class);
+            currentItemId = itemId;
+            return true;
+        }
+        if (itemId == R.id.nav_finance) {
+            showFragment(TAG_FINANCE, FinanceFragment.class);
             currentItemId = itemId;
             return true;
         }
