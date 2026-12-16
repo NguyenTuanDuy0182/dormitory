@@ -1,10 +1,10 @@
 package com.app.dormitory.feature.finance.ui;
 
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -13,7 +13,6 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
-import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.FinActivityCreatePenaltyBinding;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
@@ -55,12 +54,19 @@ public class CreatePenaltyActivity extends AppCompatActivity {
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 setLoading(false);
                 viewModel.consumeImposePenaltyEvent();
-                Toast.makeText(this, mapError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                binding.tvCreatePenaltyError.setText(
+                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Không thể lập biên bản phạt."));
+                binding.tvCreatePenaltyError.setVisibility(View.VISIBLE);
             }
         });
     }
 
     private void submitPenalty() {
+        binding.tvCreatePenaltyError.setVisibility(View.GONE);
+        binding.tilPenaltyStudentId.setError(null);
+        binding.tilPenaltyAmount.setError(null);
+        binding.tilPenaltyDesc.setError(null);
+
         String studentId = binding.etPenaltyStudentId.getText() != null
                 ? binding.etPenaltyStudentId.getText().toString().trim() : "";
         String amountStr = binding.etPenaltyAmount.getText() != null
@@ -68,11 +74,33 @@ public class CreatePenaltyActivity extends AppCompatActivity {
         String desc = binding.etPenaltyDesc.getText() != null
                 ? binding.etPenaltyDesc.getText().toString().trim() : "";
 
-        double amount;
-        try {
-            amount = Double.parseDouble(amountStr);
-        } catch (NumberFormatException ex) {
-            amount = 0;
+        boolean valid = true;
+        if (TextUtils.isEmpty(studentId)) {
+            binding.tilPenaltyStudentId.setError("Vui lòng nhập MSSV hoặc UID sinh viên");
+            valid = false;
+        }
+        double amount = 0;
+        if (TextUtils.isEmpty(amountStr)) {
+            binding.tilPenaltyAmount.setError("Vui lòng nhập số tiền phạt");
+            valid = false;
+        } else {
+            try {
+                amount = Double.parseDouble(amountStr);
+                if (amount <= 0) {
+                    binding.tilPenaltyAmount.setError("Số tiền phải lớn hơn 0");
+                    valid = false;
+                }
+            } catch (NumberFormatException ex) {
+                binding.tilPenaltyAmount.setError("Số tiền không hợp lệ");
+                valid = false;
+            }
+        }
+        if (desc.length() < 5) {
+            binding.tilPenaltyDesc.setError("Nội dung vi phạm tối thiểu 5 ký tự");
+            valid = false;
+        }
+        if (!valid) {
+            return;
         }
 
         Penalty penalty = new Penalty();
@@ -85,19 +113,5 @@ public class CreatePenaltyActivity extends AppCompatActivity {
     private void setLoading(boolean loading) {
         binding.pbCreatePenalty.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnSubmitCreatePenalty.setEnabled(!loading);
-    }
-
-    @NonNull
-    private String mapError(@Nullable String code) {
-        if (Constants.ERR_STUDENT_NOT_FOUND.equals(code)) {
-            return "Không tìm thấy sinh viên với mã này.";
-        }
-        if (Constants.ERR_VALIDATION.equals(code)) {
-            return "Số tiền phải > 0 và mô tả tối thiểu 5 ký tự.";
-        }
-        if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
-            return "Bạn không có quyền lập biên bản phạt.";
-        }
-        return code != null ? code : "Không thể lập biên bản phạt.";
     }
 }
