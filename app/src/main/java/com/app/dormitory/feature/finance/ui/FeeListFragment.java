@@ -2,7 +2,9 @@ package com.app.dormitory.feature.finance.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -26,6 +28,7 @@ import com.app.dormitory.model.Fee;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class FeeListFragment extends Fragment {
 
@@ -36,6 +39,9 @@ public class FeeListFragment extends Fragment {
     @Nullable
     private String selectedStatus = null;
     private boolean filterOverdueOnly = false;
+    private String searchKeyword = "";
+    @NonNull
+    private List<Fee> latestFees = Collections.emptyList();
 
     @Nullable
     @Override
@@ -59,13 +65,33 @@ public class FeeListFragment extends Fragment {
         binding.rvFees.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvFees.setAdapter(adapter);
 
-        if (Constants.ROLE_ADMIN.equals(SessionManager.getInstance().getRole())) {
+        String role = SessionManager.getInstance().getRole();
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        binding.containerFeeSearch.setVisibility(isStudent ? View.GONE : View.VISIBLE);
+
+        if (Constants.ROLE_ADMIN.equals(role)) {
             binding.fabCreateFee.setVisibility(View.VISIBLE);
             binding.fabCreateFee.setOnClickListener(v ->
                     startActivity(new Intent(requireContext(), CreateFeeActivity.class)));
         } else {
             binding.fabCreateFee.setVisibility(View.GONE);
         }
+
+        binding.etSearchFee.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                searchKeyword = s != null ? s.toString().trim().toLowerCase(Locale.ROOT) : "";
+                applyFiltersAndRender();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
 
         binding.chipGroupFeeStatus.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
@@ -112,27 +138,67 @@ public class FeeListFragment extends Fragment {
                 binding.tvFeesEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 binding.pbFeesLoading.setVisibility(View.GONE);
-                List<Fee> raw = resource.getData() != null
+                latestFees = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
-                List<Fee> display = raw;
-                if (filterOverdueOnly) {
-                    display = new ArrayList<>();
-                    for (Fee fee : raw) {
-                        if (fee.isOverdue()) {
-                            display.add(fee);
-                        }
-                    }
-                }
-                adapter.submitList(display);
-                binding.tvFeesEmpty.setVisibility(display.isEmpty() ? View.VISIBLE : View.GONE);
+                applyFiltersAndRender();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbFeesLoading.setVisibility(View.GONE);
-                String msg = Constants.ERR_FAILED_PRECONDITION.equals(resource.getMessage())
-                        ? "Thiếu Composite Index Firestore (studentId + status + dueDate)."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Lỗi tải danh sách phí.");
+                String msg = FinanceUiHelper.mapFinanceError(
+                        resource.getMessage(), "Lỗi tải danh sách phí.");
                 Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    private void applyFiltersAndRender() {
+        if (binding == null) {
+            return;
+        }
+        List<Fee> filtered = new ArrayList<>();
+        double unpaidSum = 0;
+        int unpaidCount = 0;
+        double paidSum = 0;
+        int paidCount = 0;
+
+        for (Fee fee : latestFees) {
+            if (filterOverdueOnly && !fee.isOverdue()) {
+                continue;
+            }
+            if (!matchesKeyword(fee)) {
+                continue;
+            }
+            filtered.add(fee);
+            if (Constants.STATUS_PAID.equals(fee.getStatus())) {
+                paidSum += fee.getAmount();
+                paidCount++;
+            } else {
+                unpaidSum += fee.getAmount();
+                unpaidCount++;
+            }
+        }
+
+        binding.tvFeeStatUnpaidAmount.setText(FinanceUiHelper.formatCompactCurrency(unpaidSum));
+        binding.tvFeeStatUnpaidCount.setText(
+                getString(R.string.fin_stat_unpaid_label) + " (" + unpaidCount + ")");
+        binding.tvFeeStatPaidAmount.setText(FinanceUiHelper.formatCompactCurrency(paidSum));
+        binding.tvFeeStatPaidCount.setText(
+                getString(R.string.fin_stat_paid_label) + " (" + paidCount + ")");
+
+        adapter.submitList(filtered);
+        binding.tvFeesEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean matchesKeyword(@NonNull Fee fee) {
+        if (TextUtils.isEmpty(searchKeyword)) {
+            return true;
+        }
+        return containsLower(fee.getStudentName(), searchKeyword)
+                || containsLower(fee.getStudentId(), searchKeyword)
+                || containsLower(fee.getTxRef(), searchKeyword);
+    }
+
+    private boolean containsLower(@Nullable String value, @NonNull String query) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 
     @Override
