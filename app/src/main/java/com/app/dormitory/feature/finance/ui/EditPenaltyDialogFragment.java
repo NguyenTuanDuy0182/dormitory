@@ -25,13 +25,14 @@ public class EditPenaltyDialogFragment extends DialogFragment {
     private static final String ARG_AMOUNT = "arg_amount";
     private static final String ARG_STATUS = "arg_status";
     private static final String ARG_DESC = "arg_desc";
-    private static final String[] EDIT_STATUSES = {
+    private static final String[] STATUS_CODES = {
             Constants.STATUS_UNPAID,
             Constants.STATUS_WAIVED
     };
 
     private FinDialogEditPenaltyBinding binding;
     private FinanceViewModel viewModel;
+    private int selectedStatusIndex = 0;
 
     public static EditPenaltyDialogFragment newInstance(@NonNull String penaltyId,
                                                         double amount,
@@ -59,19 +60,26 @@ public class EditPenaltyDialogFragment extends DialogFragment {
         String status = args.getString(ARG_STATUS, Constants.STATUS_UNPAID);
         String desc = args.getString(ARG_DESC, "");
 
+        String[] statusLabels = {
+                getString(R.string.fin_status_unpaid),
+                getString(R.string.fin_status_waived)
+        };
+
+        selectedStatusIndex = Constants.STATUS_WAIVED.equals(status) ? 1 : 0;
         ArrayAdapter<String> statusAdapter = new ArrayAdapter<>(
-                requireContext(), android.R.layout.simple_dropdown_item_1line, EDIT_STATUSES);
+                requireContext(), android.R.layout.simple_dropdown_item_1line, statusLabels);
         binding.actvEditPenaltyStatus.setAdapter(statusAdapter);
-        binding.actvEditPenaltyStatus.setText(
-                Constants.STATUS_WAIVED.equals(status) ? Constants.STATUS_WAIVED : Constants.STATUS_UNPAID,
-                false);
+        binding.actvEditPenaltyStatus.setText(statusLabels[selectedStatusIndex], false);
         binding.etEditPenaltyAmount.setText(String.valueOf(Math.round(amount)));
+        binding.etEditPenaltyAmount.setEnabled(selectedStatusIndex == 0);
         binding.etEditPenaltyDesc.setText(desc);
 
         binding.actvEditPenaltyStatus.setOnItemClickListener((parent, view, position, id) -> {
-            if (Constants.STATUS_WAIVED.equals(EDIT_STATUSES[position])) {
+            selectedStatusIndex = position;
+            if (Constants.STATUS_WAIVED.equals(STATUS_CODES[position])) {
                 binding.etEditPenaltyAmount.setText("0");
                 binding.etEditPenaltyAmount.setEnabled(false);
+                binding.tilEditPenaltyAmount.setError(null);
             } else {
                 binding.etEditPenaltyAmount.setEnabled(true);
             }
@@ -86,18 +94,33 @@ public class EditPenaltyDialogFragment extends DialogFragment {
 
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
-                    String chosenStatus = binding.actvEditPenaltyStatus.getText() != null
-                            ? binding.actvEditPenaltyStatus.getText().toString().trim() : "";
+                    binding.tvEditPenaltyError.setVisibility(View.GONE);
+                    binding.tilEditPenaltyAmount.setError(null);
+                    binding.tilEditPenaltyDesc.setError(null);
+
+                    String chosenStatus = STATUS_CODES[selectedStatusIndex];
+                    boolean waiving = Constants.STATUS_WAIVED.equals(chosenStatus);
                     String amountText = binding.etEditPenaltyAmount.getText() != null
                             ? binding.etEditPenaltyAmount.getText().toString().trim() : "0";
                     String newDesc = binding.etEditPenaltyDesc.getText() != null
                             ? binding.etEditPenaltyDesc.getText().toString().trim() : "";
 
-                    double newAmount;
-                    try {
-                        newAmount = Double.parseDouble(amountText);
-                    } catch (NumberFormatException ex) {
-                        newAmount = 0;
+                    double newAmount = 0;
+                    if (!waiving) {
+                        try {
+                            newAmount = Double.parseDouble(amountText);
+                            if (newAmount <= 0) {
+                                binding.tilEditPenaltyAmount.setError("Số tiền phải lớn hơn 0");
+                                return;
+                            }
+                        } catch (NumberFormatException ex) {
+                            binding.tilEditPenaltyAmount.setError("Số tiền không hợp lệ");
+                            return;
+                        }
+                    }
+                    if (newDesc.length() < 5) {
+                        binding.tilEditPenaltyDesc.setError("Lý do tối thiểu 5 ký tự");
+                        return;
                     }
                     viewModel.updatePenalty(penaltyId, newAmount, chosenStatus, newDesc);
                 }));
@@ -117,25 +140,13 @@ public class EditPenaltyDialogFragment extends DialogFragment {
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbEditPenalty.setVisibility(View.GONE);
                 viewModel.consumeUpdatePenaltyEvent();
-                Toast.makeText(requireContext(), mapError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                binding.tvEditPenaltyError.setText(
+                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Không thể cập nhật khoản phạt."));
+                binding.tvEditPenaltyError.setVisibility(View.VISIBLE);
             }
         });
 
         return dialog;
-    }
-
-    @NonNull
-    private String mapError(@Nullable String code) {
-        if (Constants.ERR_CANNOT_EDIT_PAID_PENALTY.equals(code)) {
-            return "Không thể sửa khoản phạt đã thu tiền.";
-        }
-        if (Constants.ERR_INVALID_STATUS.equals(code)) {
-            return "Trạng thái chỉ được là UNPAID hoặc WAIVED.";
-        }
-        if (Constants.ERR_VALIDATION.equals(code)) {
-            return "Kiểm tra lại số tiền và lý do (>= 5 ký tự).";
-        }
-        return code != null ? code : "Không thể cập nhật khoản phạt.";
     }
 
     @Override
