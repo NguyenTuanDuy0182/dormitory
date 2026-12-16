@@ -22,7 +22,7 @@ public class FeePayDialogFragment extends DialogFragment {
 
     public static final String REQUEST_KEY = "fee_pay_result";
     private static final String ARG_FEE_ID = "arg_fee_id";
-    private static final String[] PAYMENT_METHODS = {
+    private static final String[] METHOD_CODES = {
             Constants.PAYMENT_BANK_TRANSFER,
             Constants.PAYMENT_MOMO,
             Constants.PAYMENT_CASH
@@ -30,6 +30,7 @@ public class FeePayDialogFragment extends DialogFragment {
 
     private FinDialogFeePayBinding binding;
     private FinanceViewModel viewModel;
+    private int selectedMethodIndex = 0;
 
     public static FeePayDialogFragment newInstance(@NonNull String feeId) {
         FeePayDialogFragment fragment = new FeePayDialogFragment();
@@ -45,12 +46,19 @@ public class FeePayDialogFragment extends DialogFragment {
         binding = FinDialogFeePayBinding.inflate(getLayoutInflater());
         viewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
 
-        String feeId = getArguments() != null ? getArguments().getString(ARG_FEE_ID) : "";
+        String feeId = getArguments() != null ? getArguments().getString(ARG_FEE_ID, "") : "";
+        String[] methodLabels = {
+                FinanceUiHelper.formatPaymentMethod(Constants.PAYMENT_BANK_TRANSFER),
+                FinanceUiHelper.formatPaymentMethod(Constants.PAYMENT_MOMO),
+                FinanceUiHelper.formatPaymentMethod(Constants.PAYMENT_CASH)
+        };
 
         ArrayAdapter<String> methodAdapter = new ArrayAdapter<>(
-                requireContext(), android.R.layout.simple_dropdown_item_1line, PAYMENT_METHODS);
+                requireContext(), android.R.layout.simple_dropdown_item_1line, methodLabels);
         binding.actvPaymentMethod.setAdapter(methodAdapter);
-        binding.actvPaymentMethod.setText(PAYMENT_METHODS[0], false);
+        binding.actvPaymentMethod.setText(methodLabels[0], false);
+        binding.actvPaymentMethod.setOnItemClickListener((parent, view, position, id) ->
+                selectedMethodIndex = position);
 
         AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.fin_title_pay_fee)
@@ -61,10 +69,16 @@ public class FeePayDialogFragment extends DialogFragment {
 
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
-                    String method = binding.actvPaymentMethod.getText() != null
-                            ? binding.actvPaymentMethod.getText().toString().trim() : "";
+                    binding.tvFeePayError.setVisibility(View.GONE);
+                    binding.tilTxRef.setError(null);
+
                     String txRef = binding.etTxRef.getText() != null
                             ? binding.etTxRef.getText().toString().trim() : "";
+                    if (txRef.length() < 4) {
+                        binding.tilTxRef.setError("Mã giao dịch tối thiểu 4 ký tự");
+                        return;
+                    }
+                    String method = METHOD_CODES[selectedMethodIndex];
                     viewModel.submitPayment(feeId, method, txRef);
                 }));
 
@@ -83,25 +97,13 @@ public class FeePayDialogFragment extends DialogFragment {
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbFeePay.setVisibility(View.GONE);
                 viewModel.consumePayFeeEvent();
-                Toast.makeText(requireContext(), mapError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                binding.tvFeePayError.setText(
+                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Không thể gửi thanh toán."));
+                binding.tvFeePayError.setVisibility(View.VISIBLE);
             }
         });
 
         return dialog;
-    }
-
-    @NonNull
-    private String mapError(@Nullable String code) {
-        if (Constants.ERR_ALREADY_PAID.equals(code)) {
-            return "Hóa đơn đã được xác nhận thanh toán trước đó.";
-        }
-        if (Constants.ERR_VALIDATION.equals(code)) {
-            return "Mã giao dịch cần tối thiểu 4 ký tự.";
-        }
-        if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
-            return "Bạn chỉ có thể thanh toán hóa đơn của chính mình.";
-        }
-        return code != null ? code : "Không thể gửi thanh toán.";
     }
 
     @Override
