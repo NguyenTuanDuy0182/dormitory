@@ -35,6 +35,7 @@ public class ResidenceViewModel extends ViewModel {
     private ListenerRegistration studentsListener;
     @Nullable
     private ListenerRegistration roomsListener;
+    private int roomRequest;
 
     public LiveData<Resource<List<Student>>> getStudentsState() {
         return studentsState;
@@ -133,20 +134,22 @@ public class ResidenceViewModel extends ViewModel {
     }
 
     public void loadRooms(@Nullable String wing, @Nullable String type, boolean availableOnly) {
-        if (roomsListener != null) {
-            roomsListener.remove();
-            roomsListener = null;
-        }
+        stopRooms();
+        int request = roomRequest;
         roomsState.setValue(Resource.loading());
         roomsListener = repository.observeRooms(wing, type, availableOnly, new ResultCallback<List<Room>>() {
             @Override
             public void onSuccess(List<Room> data) {
-                roomsState.postValue(Resource.success(data));
+                if (request == roomRequest) {
+                    roomsState.setValue(Resource.success(data));
+                }
             }
 
             @Override
             public void onError(@NonNull String errorMessage) {
-                roomsState.postValue(Resource.error(errorMessage));
+                if (request == roomRequest) {
+                    roomsState.setValue(Resource.error(errorMessage));
+                }
             }
         });
     }
@@ -223,6 +226,11 @@ public class ResidenceViewModel extends ViewModel {
             studentsListener.remove();
             studentsListener = null;
         }
+        stopRooms();
+    }
+
+    public void stopRooms() {
+        roomRequest++;
         if (roomsListener != null) {
             roomsListener.remove();
             roomsListener = null;
