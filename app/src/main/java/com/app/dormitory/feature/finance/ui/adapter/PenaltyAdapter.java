@@ -1,26 +1,19 @@
 package com.app.dormitory.feature.finance.ui.adapter;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.app.dormitory.R;
-import com.app.dormitory.core.Constants;
 import com.app.dormitory.databinding.FinItemPenaltyBinding;
+import com.app.dormitory.feature.finance.ui.FinanceUiHelper;
 import com.app.dormitory.model.Penalty;
 
-import java.text.NumberFormat;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
 import java.util.Objects;
 
 public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyViewHolder> {
@@ -51,11 +44,6 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
 
     static class PenaltyViewHolder extends RecyclerView.ViewHolder {
 
-        private static final SimpleDateFormat DATE_FORMAT =
-                new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
-        private static final NumberFormat CURRENCY_FORMAT =
-                NumberFormat.getInstance(new Locale("vi", "VN"));
-
         private final FinItemPenaltyBinding binding;
 
         PenaltyViewHolder(@NonNull FinItemPenaltyBinding binding) {
@@ -65,40 +53,25 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
 
         void bind(@NonNull Penalty item, @NonNull OnPenaltyClickListener listener) {
             Context ctx = binding.getRoot().getContext();
-            binding.tvPenaltyAmount.setText(CURRENCY_FORMAT.format(Math.round(item.getAmount())) + " đ");
+            binding.tvPenaltyAmount.setText(FinanceUiHelper.formatCurrency(item.getAmount()));
+
+            String student = !TextUtils.isEmpty(item.getStudentName())
+                    ? item.getStudentName() + " • " + item.getStudentId()
+                    : item.getStudentId();
+            binding.tvPenaltyStudent.setText(!TextUtils.isEmpty(student) ? student : "—");
+
             binding.tvPenaltyDesc.setText(!TextUtils.isEmpty(item.getDescription())
                     ? item.getDescription() : "—");
 
-            String student = !TextUtils.isEmpty(item.getStudentName())
-                    ? item.getStudentName() + " (" + item.getStudentId() + ")"
-                    : item.getStudentId();
+            String receiptText = !TextUtils.isEmpty(item.getReceiptNo())
+                    ? "Biên lai: " + item.getReceiptNo()
+                    : "Chưa có biên lai";
+            binding.tvPenaltyReceipt.setText(receiptText);
+
             long dateMillis = item.getDateTimeMillis();
-            String dateStr = dateMillis > 0 ? DATE_FORMAT.format(new Date(dateMillis)) : "";
-            binding.tvPenaltyMeta.setText(dateStr.isEmpty() ? student : student + " • " + dateStr);
+            binding.tvPenaltyMeta.setText(dateMillis > 0 ? FinanceUiHelper.formatDate(dateMillis) : "");
 
-            String status = item.getStatus();
-            int bgColor;
-            int textColor;
-            int labelRes;
-            if (Constants.STATUS_PAID.equals(status)) {
-                bgColor = R.color.status_paid_bg;
-                textColor = R.color.status_paid_text;
-                labelRes = R.string.fin_status_paid;
-            } else if (Constants.STATUS_WAIVED.equals(status)) {
-                bgColor = R.color.status_closed_bg;
-                textColor = R.color.status_closed_text;
-                labelRes = R.string.fin_status_waived;
-            } else {
-                bgColor = R.color.status_unpaid_bg;
-                textColor = R.color.status_unpaid_text;
-                labelRes = R.string.fin_status_unpaid;
-            }
-
-            binding.tvPenaltyStatus.setText(labelRes);
-            binding.tvPenaltyStatus.setBackgroundTintList(
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, bgColor)));
-            binding.tvPenaltyStatus.setTextColor(ContextCompat.getColor(ctx, textColor));
-
+            FinanceUiHelper.applyPenaltyStatusBadge(ctx, binding.tvPenaltyStatus, item.getStatus());
             binding.getRoot().setOnClickListener(v -> listener.onPenaltyClick(item));
         }
     }
@@ -115,6 +88,8 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
                     return Double.compare(oldItem.getAmount(), newItem.getAmount()) == 0
                             && Objects.equals(oldItem.getStatus(), newItem.getStatus())
                             && Objects.equals(oldItem.getDescription(), newItem.getDescription())
+                            && Objects.equals(oldItem.getReceiptNo(), newItem.getReceiptNo())
+                            && Objects.equals(oldItem.getStudentName(), newItem.getStudentName())
                             && oldItem.getDateTimeMillis() == newItem.getDateTimeMillis();
                 }
             };
