@@ -12,6 +12,16 @@
     <string name="fin_title_create_penalty">Lập biên bản phạt</string>
     <string name="fin_title_edit_penalty">Điều chỉnh / Miễn phạt</string>
 
+    <string name="fin_section_fee_info">THÔNG TIN HÓA ĐƠN</string>
+    <string name="fin_section_fee_payment">THANH TOÁN CỦA SINH VIÊN</string>
+    <string name="fin_section_fee_collect">XÁC NHẬN THU PHÍ</string>
+    <string name="fin_section_penalty_info">THÔNG TIN KHOẢN PHẠT</string>
+    <string name="fin_section_penalty_actions">XỬ LÝ KHOẢN PHẠT</string>
+
+    <string name="fin_stat_unpaid_label">Chưa thu</string>
+    <string name="fin_stat_paid_label">Đã thu</string>
+    <string name="fin_stat_settled_label">Đã thu / Miễn</string>
+
     <string name="fin_filter_all">Tất cả</string>
     <string name="fin_filter_unpaid">Chưa nộp</string>
     <string name="fin_filter_overdue">Quá hạn</string>
@@ -25,6 +35,8 @@
     <string name="fin_status_waived">Đã miễn</string>
     <string name="fin_badge_overdue">Quá hạn</string>
 
+    <string name="fin_hint_search">Tìm theo tên, MSSV hoặc mã GD…</string>
+    <string name="fin_hint_search_penalty">Tìm theo tên, MSSV hoặc nội dung…</string>
     <string name="fin_hint_student_id">Mã sinh viên (MSSV hoặc UID)</string>
     <string name="fin_hint_amount">Số tiền (VNĐ)</string>
     <string name="fin_hint_due_date">Hạn thanh toán (YYYY-MM-DD)</string>
@@ -37,11 +49,11 @@
     <string name="fin_hint_edit_reason">Lý do điều chỉnh / miễn giảm</string>
 
     <string name="fin_btn_create_fee">Tạo hóa đơn</string>
-    <string name="fin_btn_submit_payment">Gửi thanh toán</string>
+    <string name="fin_btn_submit_payment">Gửi xác nhận thanh toán</string>
     <string name="fin_btn_confirm_collect">Xác nhận đã thu</string>
     <string name="fin_btn_create_penalty">Lập phạt</string>
     <string name="fin_btn_collect_penalty">Xác nhận thu phạt</string>
-    <string name="fin_btn_edit_waive">Điều chỉnh / Miễn</string>
+    <string name="fin_btn_edit_waive">Điều chỉnh / Miễn phạt</string>
     <string name="fin_btn_save_penalty">Lưu thay đổi</string>
 
     <string name="fin_empty_fees">Chưa có hóa đơn phí nào.</string>
