@@ -2,7 +2,9 @@ package com.app.dormitory.feature.finance.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,8 +25,10 @@ import com.app.dormitory.feature.finance.ui.adapter.PenaltyAdapter;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
 import com.app.dormitory.model.Penalty;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class PenaltyListFragment extends Fragment {
 
@@ -34,6 +38,9 @@ public class PenaltyListFragment extends Fragment {
 
     @Nullable
     private String selectedStatus = null;
+    private String searchKeyword = "";
+    @NonNull
+    private List<Penalty> latestPenalties = Collections.emptyList();
 
     @Nullable
     @Override
@@ -58,6 +65,9 @@ public class PenaltyListFragment extends Fragment {
         binding.rvPenalties.setAdapter(adapter);
 
         String role = SessionManager.getInstance().getRole();
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        binding.containerPenaltySearch.setVisibility(isStudent ? View.GONE : View.VISIBLE);
+
         boolean canImpose = Constants.ROLE_ADMIN.equals(role)
                 || Constants.ROLE_SUPERVISOR.equals(role)
                 || Constants.ROLE_WARDEN.equals(role);
@@ -68,6 +78,22 @@ public class PenaltyListFragment extends Fragment {
         } else {
             binding.fabCreatePenalty.setVisibility(View.GONE);
         }
+
+        binding.etSearchPenalty.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                searchKeyword = s != null ? s.toString().trim().toLowerCase(Locale.ROOT) : "";
+                applyFiltersAndRender();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
 
         binding.chipGroupPenaltyStatus.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
@@ -110,18 +136,65 @@ public class PenaltyListFragment extends Fragment {
                 binding.tvPenaltiesEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 binding.pbPenaltiesLoading.setVisibility(View.GONE);
-                List<Penalty> list = resource.getData() != null
+                latestPenalties = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
-                adapter.submitList(list);
-                binding.tvPenaltiesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+                applyFiltersAndRender();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbPenaltiesLoading.setVisibility(View.GONE);
-                String msg = Constants.ERR_FAILED_PRECONDITION.equals(resource.getMessage())
-                        ? "Thiếu Composite Index Firestore (studentId + status + date)."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Lỗi tải danh sách phạt.");
+                String msg = FinanceUiHelper.mapFinanceError(
+                        resource.getMessage(), "Lỗi tải danh sách phạt.");
                 Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    private void applyFiltersAndRender() {
+        if (binding == null) {
+            return;
+        }
+        List<Penalty> filtered = new ArrayList<>();
+        double unpaidSum = 0;
+        int unpaidCount = 0;
+        double settledSum = 0;
+        int settledCount = 0;
+
+        for (Penalty penalty : latestPenalties) {
+            if (!matchesKeyword(penalty)) {
+                continue;
+            }
+            filtered.add(penalty);
+            if (Constants.STATUS_UNPAID.equals(penalty.getStatus())) {
+                unpaidSum += penalty.getAmount();
+                unpaidCount++;
+            } else {
+                settledSum += penalty.getAmount();
+                settledCount++;
+            }
+        }
+
+        binding.tvPenaltyStatUnpaidAmount.setText(FinanceUiHelper.formatCompactCurrency(unpaidSum));
+        binding.tvPenaltyStatUnpaidCount.setText(
+                getString(R.string.fin_stat_unpaid_label) + " (" + unpaidCount + ")");
+        binding.tvPenaltyStatPaidAmount.setText(FinanceUiHelper.formatCompactCurrency(settledSum));
+        binding.tvPenaltyStatPaidCount.setText(
+                getString(R.string.fin_stat_settled_label) + " (" + settledCount + ")");
+
+        adapter.submitList(filtered);
+        binding.tvPenaltiesEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean matchesKeyword(@NonNull Penalty penalty) {
+        if (TextUtils.isEmpty(searchKeyword)) {
+            return true;
+        }
+        return containsLower(penalty.getStudentName(), searchKeyword)
+                || containsLower(penalty.getStudentId(), searchKeyword)
+                || containsLower(penalty.getDescription(), searchKeyword)
+                || containsLower(penalty.getReceiptNo(), searchKeyword);
+    }
+
+    private boolean containsLower(@Nullable String value, @NonNull String query) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 
     @Override
