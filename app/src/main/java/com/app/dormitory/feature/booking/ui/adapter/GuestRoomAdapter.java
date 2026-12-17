@@ -1,7 +1,6 @@
 package com.app.dormitory.feature.booking.ui.adapter;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -9,7 +8,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -18,6 +16,7 @@ import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgItemGuestRoomBinding;
+import com.app.dormitory.feature.booking.ui.BookingUiHelper;
 import com.app.dormitory.model.GuestRoomBooking;
 
 import java.util.Objects;
@@ -51,61 +50,43 @@ public class GuestRoomAdapter extends ListAdapter<GuestRoomBooking, GuestRoomAda
         holder.bind(getItem(position), listener);
     }
 
-    static class GuestViewHolder extends RecyclerView.ViewHolder {
+    public static class GuestViewHolder extends RecyclerView.ViewHolder {
 
         private final BkgItemGuestRoomBinding binding;
 
-        GuestViewHolder(@NonNull BkgItemGuestRoomBinding binding) {
+        public GuestViewHolder(@NonNull BkgItemGuestRoomBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
         }
 
-        void bind(@NonNull GuestRoomBooking item, @Nullable OnGuestBookingActionListener listener) {
+        public void bind(@NonNull GuestRoomBooking item, @Nullable OnGuestBookingActionListener listener) {
             Context ctx = binding.getRoot().getContext();
-            binding.tvGuestDate.setText(
-                    "Nhận phòng: " + item.getBookingDate() + " (" + item.getDuration() + " ngày)");
+            String dash = ctx.getString(R.string.bkg_placeholder_dash);
 
-            String requester = !TextUtils.isEmpty(item.getRequesterName())
-                    ? item.getRequesterName() + " (" + item.getRequesterId() + ")"
-                    : item.getRequesterId();
-            binding.tvGuestRequester.setText("Người đặt: " + (requester != null ? requester : "—"));
+            binding.tvGuestDate.setText(ctx.getString(
+                    R.string.bkg_fmt_guest_date,
+                    !TextUtils.isEmpty(item.getBookingDate()) ? item.getBookingDate() : dash,
+                    item.getDuration()));
 
-            StringBuilder roomMeta = new StringBuilder();
+            String requesterId = !TextUtils.isEmpty(item.getRequesterId()) ? item.getRequesterId() : dash;
+            String requesterDisplay = !TextUtils.isEmpty(item.getRequesterName())
+                    ? ctx.getString(R.string.bkg_fmt_student_meta, item.getRequesterName(), requesterId)
+                    : requesterId;
+            binding.tvGuestRequester.setText(
+                    ctx.getString(R.string.bkg_fmt_guest_requester, requesterDisplay));
+
             if (!TextUtils.isEmpty(item.getAllocatedRoomId())) {
-                roomMeta.append("Đã cấp phòng: ").append(item.getAllocatedRoomId());
+                binding.tvGuestRoomMeta.setText(
+                        ctx.getString(R.string.bkg_fmt_allocated_room, item.getAllocatedRoomId()));
             } else if (!TextUtils.isEmpty(item.getRequestedRoomId())) {
-                roomMeta.append("Phòng đề xuất: ").append(item.getRequestedRoomId());
+                binding.tvGuestRoomMeta.setText(
+                        ctx.getString(R.string.bkg_fmt_requested_room, item.getRequestedRoomId()));
             } else {
-                roomMeta.append("Chưa chỉ định phòng khách");
+                binding.tvGuestRoomMeta.setText(R.string.bkg_guest_room_unspecified);
             }
-            binding.tvGuestRoomMeta.setText(roomMeta.toString());
 
             String status = item.getApprovalStatus();
-            int bgColor;
-            int textColor;
-            int labelRes;
-            if (Constants.STATUS_ALLOCATED.equals(status)) {
-                bgColor = R.color.status_paid_bg;
-                textColor = R.color.status_paid_text;
-                labelRes = R.string.bkg_status_allocated;
-            } else if (Constants.STATUS_APPROVED.equals(status)) {
-                bgColor = R.color.status_info_bg;
-                textColor = R.color.status_info_text;
-                labelRes = R.string.bkg_status_approved;
-            } else if (Constants.STATUS_REJECTED.equals(status)) {
-                bgColor = R.color.status_rejected_bg;
-                textColor = R.color.status_rejected_text;
-                labelRes = R.string.bkg_status_rejected;
-            } else {
-                bgColor = R.color.status_pending_bg;
-                textColor = R.color.status_pending_text;
-                labelRes = R.string.bkg_status_pending;
-            }
-
-            binding.tvGuestStatus.setText(labelRes);
-            binding.tvGuestStatus.setBackgroundTintList(
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, bgColor)));
-            binding.tvGuestStatus.setTextColor(ContextCompat.getColor(ctx, textColor));
+            BookingUiHelper.bindGuestStatusBadge(binding.tvGuestStatus, status);
 
             String role = SessionManager.getInstance().getRole();
             boolean isWardenOrAdmin = Constants.ROLE_WARDEN.equals(role) || Constants.ROLE_ADMIN.equals(role);
@@ -140,10 +121,7 @@ public class GuestRoomAdapter extends ListAdapter<GuestRoomBooking, GuestRoomAda
                 @Override
                 public boolean areContentsTheSame(@NonNull GuestRoomBooking oldItem,
                                                   @NonNull GuestRoomBooking newItem) {
-                    return Objects.equals(oldItem.getBookingDate(), newItem.getBookingDate())
-                            && oldItem.getDuration() == newItem.getDuration()
-                            && Objects.equals(oldItem.getApprovalStatus(), newItem.getApprovalStatus())
-                            && Objects.equals(oldItem.getAllocatedRoomId(), newItem.getAllocatedRoomId());
+                    return oldItem.equals(newItem);
                 }
             };
 }

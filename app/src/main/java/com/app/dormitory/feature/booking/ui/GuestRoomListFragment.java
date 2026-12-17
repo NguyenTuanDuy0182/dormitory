@@ -6,7 +6,6 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -52,13 +51,15 @@ public class GuestRoomListFragment extends Fragment {
         adapter = new GuestRoomAdapter(new GuestRoomAdapter.OnGuestBookingActionListener() {
             @Override
             public void onReview(@NonNull GuestRoomBooking booking) {
-                ApproveGuestDialogFragment.newInstance(booking.getBookingId())
+                String summary = buildBookingSummary(booking);
+                ApproveGuestDialogFragment.newInstance(booking.getBookingId(), summary)
                         .show(getChildFragmentManager(), "approve_guest");
             }
 
             @Override
             public void onAllocate(@NonNull GuestRoomBooking booking) {
-                AllocateGuestDialogFragment.newInstance(booking.getBookingId())
+                AllocateGuestDialogFragment.newInstance(
+                        booking.getBookingId(), booking.getRequestedRoomId())
                         .show(getChildFragmentManager(), "allocate_guest");
             }
         });
@@ -67,6 +68,7 @@ public class GuestRoomListFragment extends Fragment {
 
         binding.fabBookGuestRoom.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), BookGuestRoomActivity.class)));
+        binding.btnRetryGuest.setOnClickListener(v -> reloadGuestBookings());
 
         binding.chipGroupGuestStatus.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
@@ -91,6 +93,21 @@ public class GuestRoomListFragment extends Fragment {
         reloadGuestBookings();
     }
 
+    @NonNull
+    private String buildBookingSummary(@NonNull GuestRoomBooking booking) {
+        String dash = getString(R.string.bkg_placeholder_dash);
+        String dateLine = getString(
+                R.string.bkg_fmt_guest_date,
+                !TextUtils.isEmpty(booking.getBookingDate()) ? booking.getBookingDate() : dash,
+                booking.getDuration());
+        String requesterId = !TextUtils.isEmpty(booking.getRequesterId()) ? booking.getRequesterId() : dash;
+        String requesterDisplay = !TextUtils.isEmpty(booking.getRequesterName())
+                ? getString(R.string.bkg_fmt_student_meta, booking.getRequesterName(), requesterId)
+                : requesterId;
+        String requesterLine = getString(R.string.bkg_fmt_guest_requester, requesterDisplay);
+        return dateLine + "\n" + requesterLine;
+    }
+
     private void reloadGuestBookings() {
         SessionManager session = SessionManager.getInstance();
         String requesterId = null;
@@ -108,19 +125,20 @@ public class GuestRoomListFragment extends Fragment {
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
                 binding.pbGuestLoading.setVisibility(View.VISIBLE);
+                binding.layoutGuestError.setVisibility(View.GONE);
                 binding.tvGuestEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 binding.pbGuestLoading.setVisibility(View.GONE);
+                binding.layoutGuestError.setVisibility(View.GONE);
                 List<GuestRoomBooking> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 adapter.submitList(list);
                 binding.tvGuestEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbGuestLoading.setVisibility(View.GONE);
-                String msg = Constants.ERR_FAILED_PRECONDITION.equals(resource.getMessage())
-                        ? "Thiếu Composite Index Firestore (approvalStatus + bookingDate)."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Lỗi tải đơn phòng khách.");
-                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
+                binding.layoutGuestError.setVisibility(View.VISIBLE);
+                binding.tvGuestError.setText(
+                        BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), true));
             }
         });
     }

@@ -2,6 +2,7 @@ package com.app.dormitory.feature.booking.ui;
 
 import android.app.DatePickerDialog;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
@@ -15,7 +16,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
-import com.app.dormitory.core.Constants;
+import com.app.dormitory.R;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.BkgActivityBookGuestRoomBinding;
 import com.app.dormitory.feature.booking.viewmodel.BookingViewModel;
@@ -28,6 +29,10 @@ import java.util.List;
 import java.util.Locale;
 
 public class BookGuestRoomActivity extends AppCompatActivity {
+
+    private static final int DEFAULT_STAY_DAYS = 1;
+    private static final int MIN_STAY_DAYS = 1;
+    private static final int MAX_STAY_DAYS = 14;
 
     private BkgActivityBookGuestRoomBinding binding;
     private BookingViewModel viewModel;
@@ -53,10 +58,14 @@ public class BookGuestRoomActivity extends AppCompatActivity {
         binding.btnBackBookGuest.setOnClickListener(v -> finish());
 
         binding.etGuestBookingDate.setText(selectedDate.toString());
+        binding.etGuestDuration.setText(String.valueOf(DEFAULT_STAY_DAYS));
+        binding.actvRequestedGuestRoom.setText(getString(R.string.bkg_option_room_any), false);
+
         binding.etGuestBookingDate.setOnClickListener(v -> openDatePicker());
         binding.actvRequestedGuestRoom.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < roomIds.size()) {
                 selectedRequestedRoomId = roomIds.get(position);
+                clearErrors();
             }
         });
         binding.btnSubmitGuest.setOnClickListener(v -> submit());
@@ -70,8 +79,9 @@ public class BookGuestRoomActivity extends AppCompatActivity {
             selectedDate = LocalDate.of(year, month + 1, dayOfMonth);
             binding.etGuestBookingDate.setText(
                     String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, dayOfMonth));
+            clearErrors();
         }, selectedDate.getYear(), selectedDate.getMonthValue() - 1, selectedDate.getDayOfMonth());
-        dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000L);
+        dialog.getDatePicker().setMinDate(BookingUiHelper.startOfTodayMillis());
         dialog.show();
     }
 
@@ -82,10 +92,13 @@ public class BookGuestRoomActivity extends AppCompatActivity {
                 roomIds.clear();
                 List<String> labels = new ArrayList<>();
                 roomIds.add(null);
-                labels.add("Không chỉ định (Warden sắp xếp)");
+                labels.add(getString(R.string.bkg_option_room_any));
+
+                String dash = getString(R.string.bkg_placeholder_dash);
                 for (Room room : resource.getData()) {
                     roomIds.add(room.getRoomId());
-                    labels.add(room.getRoomId() + " (Dãy " + room.getWing() + ")");
+                    String wing = !TextUtils.isEmpty(room.getWing()) ? room.getWing() : dash;
+                    labels.add(getString(R.string.bkg_fmt_room_option, room.getRoomId(), wing));
                 }
                 ArrayAdapter<String> adapter = new ArrayAdapter<>(
                         this, android.R.layout.simple_dropdown_item_1line, labels);
@@ -98,31 +111,44 @@ public class BookGuestRoomActivity extends AppCompatActivity {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
+                clearErrors();
                 setLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 setLoading(false);
                 viewModel.consumeBookGuestRoomEvent();
-                Toast.makeText(this, "Đã gửi đơn đặt phòng khách", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.bkg_msg_guest_booked, Toast.LENGTH_SHORT).show();
                 finish();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 setLoading(false);
                 viewModel.consumeBookGuestRoomEvent();
-                Toast.makeText(this, mapError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                showError(BookingUiHelper.mapErrorMessage(this, resource.getMessage(), true));
             }
         });
     }
 
     private void submit() {
+        clearErrors();
+
         String date = binding.etGuestBookingDate.getText() != null
                 ? binding.etGuestBookingDate.getText().toString().trim() : "";
         String durStr = binding.etGuestDuration.getText() != null
                 ? binding.etGuestDuration.getText().toString().trim() : "";
+
+        if (TextUtils.isEmpty(date)) {
+            showError(getString(R.string.bkg_err_validation));
+            return;
+        }
 
         int duration;
         try {
             duration = Integer.parseInt(durStr);
         } catch (NumberFormatException ex) {
             duration = 0;
+        }
+        if (duration < MIN_STAY_DAYS || duration > MAX_STAY_DAYS) {
+            binding.tilGuestDuration.setError(
+                    getString(R.string.bkg_err_invalid_duration_guest));
+            return;
         }
 
         GuestRoomBooking booking = new GuestRoomBooking();
@@ -132,19 +158,21 @@ public class BookGuestRoomActivity extends AppCompatActivity {
         viewModel.requestGuestRoom(booking);
     }
 
+    private void clearErrors() {
+        binding.tilGuestDuration.setError(null);
+        binding.tvBookGuestError.setVisibility(View.GONE);
+    }
+
+    private void showError(@NonNull String message) {
+        binding.tvBookGuestError.setText(message);
+        binding.tvBookGuestError.setVisibility(View.VISIBLE);
+    }
+
     private void setLoading(boolean loading) {
         binding.pbBookGuest.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnSubmitGuest.setEnabled(!loading);
-    }
-
-    @NonNull
-    private String mapError(@Nullable String code) {
-        if (Constants.ERR_INVALID_DURATION.equals(code)) {
-            return "Số ngày lưu trú phải từ 1 đến 14 ngày.";
-        }
-        if (Constants.ERR_PAST_DATE.equals(code)) {
-            return "Ngày nhận phòng không được ở quá khứ.";
-        }
-        return code != null ? code : "Không thể gửi đơn đặt phòng khách.";
+        binding.etGuestBookingDate.setEnabled(!loading);
+        binding.etGuestDuration.setEnabled(!loading);
+        binding.actvRequestedGuestRoom.setEnabled(!loading);
     }
 }

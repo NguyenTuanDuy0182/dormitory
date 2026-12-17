@@ -9,6 +9,8 @@
 
     <string name="bkg_title_book_facility">Đặt lịch tiện ích chung</string>
     <string name="bkg_title_book_guest">Đặt phòng khách KTX</string>
+    <string name="bkg_title_approve_facility">Duyệt lịch tiện ích</string>
+    <string name="bkg_title_reject_facility">Từ chối lịch tiện ích</string>
     <string name="bkg_title_approve_guest">Duyệt đơn phòng khách</string>
     <string name="bkg_title_allocate_guest">Cấp phòng khách trống</string>
 
@@ -30,11 +32,12 @@
     <string name="bkg_hint_facility_type">Loại tiện ích</string>
     <string name="bkg_hint_date">Ngày sử dụng (YYYY-MM-DD)</string>
     <string name="bkg_hint_time">Giờ bắt đầu (HH:mm)</string>
-    <string name="bkg_hint_duration_min">Thời lượng (30 - 240 phút)</string>
+    <string name="bkg_hint_duration_min">Thời lượng (30&#8211;240 phút)</string>
     <string name="bkg_hint_guest_date">Ngày nhận phòng (YYYY-MM-DD)</string>
-    <string name="bkg_hint_guest_duration">Số ngày lưu trú (1 - 14 ngày)</string>
+    <string name="bkg_hint_guest_duration">Số ngày lưu trú (1&#8211;14 ngày)</string>
     <string name="bkg_hint_requested_room">Phòng khách mong muốn (tùy chọn)</string>
     <string name="bkg_hint_select_guest_room">Chọn phòng khách đang trống</string>
+    <string name="bkg_hint_review_reason">Lý do / ghi chú (không bắt buộc)</string>
     <string name="bkg_hint_reject_reason">Lý do từ chối (nếu có)</string>
 
     <string name="bkg_btn_book_facility">Đặt tiện ích</string>
@@ -43,13 +46,57 @@
     <string name="bkg_btn_submit_guest">Gửi đơn đặt phòng</string>
     <string name="bkg_btn_approve">Duyệt</string>
     <string name="bkg_btn_reject">Từ chối</string>
+    <string name="bkg_btn_review">Xử lý</string>
     <string name="bkg_btn_cancel_booking">Hủy lịch</string>
     <string name="bkg_btn_allocate_room">Cấp phòng</string>
     <string name="bkg_btn_confirm_allocate">Xác nhận cấp phòng</string>
 
+    <!-- Formatted Item & Dialog Labels -->
+    <string name="bkg_fmt_facility_schedule">%1$s • %2$s (%3$d phút)</string>
+    <string name="bkg_fmt_student_meta">%1$s (%2$s)</string>
+    <string name="bkg_fmt_review_reason">Ghi chú duyệt: %1$s</string>
+    <string name="bkg_fmt_review_summary">%1$s • %2$s lúc %3$s (%4$d phút)</string>
+    <string name="bkg_fmt_guest_date">Nhận phòng: %1$s (%2$d ngày)</string>
+    <string name="bkg_fmt_guest_requester">Người đặt: %1$s</string>
+    <string name="bkg_fmt_allocated_room">Đã cấp phòng: %1$s</string>
+    <string name="bkg_fmt_requested_room">Phòng đề xuất: %1$s</string>
+    <string name="bkg_guest_room_unspecified">Chưa chỉ định phòng khách</string>
+    <string name="bkg_option_room_any">Không chỉ định (Warden sắp xếp)</string>
+    <string name="bkg_fmt_room_option">%1$s (Dãy %2$s)</string>
+    <string name="bkg_placeholder_dash">—</string>
+
+    <!-- Empty, Dialog Descriptions & Feedback Messages -->
     <string name="bkg_empty_facilities">Chưa có lịch đặt tiện ích nào.</string>
     <string name="bkg_empty_pending_facilities">Không có lịch tiện ích nào chờ duyệt.</string>
     <string name="bkg_empty_guest_rooms">Chưa có đơn đặt phòng khách nào.</string>
+    <string name="bkg_empty_vacant_guest_rooms">Hiện không còn phòng khách nào đang trống.</string>
     <string name="bkg_confirm_cancel_title">Xác nhận hủy lịch</string>
-    <string name="bkg_confirm_cancel_message">Bạn có chắc muốn hủy lịch tiện ích đang chờ duyệt này không?</string>
+    <string name="bkg_confirm_cancel_message">Bạn có chắc muốn hủy lịch %1$s vào ngày %2$s lúc %3$s không?</string>
+    <string name="bkg_dialog_approve_guest_desc">Chọn phê duyệt hoặc từ chối đơn đặt phòng khách này.</string>
+    <string name="bkg_msg_facility_booked">Đặt lịch tiện ích thành công (chờ duyệt).</string>
+    <string name="bkg_msg_facility_approved">Đã duyệt lịch tiện ích.</string>
+    <string name="bkg_msg_facility_rejected">Đã từ chối lịch tiện ích.</string>
+    <string name="bkg_msg_facility_cancelled">Đã hủy lịch tiện ích.</string>
+    <string name="bkg_msg_guest_booked">Đã gửi đơn đặt phòng khách (chờ duyệt).</string>
+    <string name="bkg_msg_guest_approved">Đã phê duyệt đơn phòng khách.</string>
+    <string name="bkg_msg_guest_rejected">Đã từ chối đơn phòng khách.</string>
+    <string name="bkg_msg_guest_allocated">Đã cấp phòng khách thành công.</string>
+
+    <!-- Validation & Domain Error Messages -->
+    <string name="bkg_err_validation">Vui lòng nhập đầy đủ và đúng định dạng thông tin.</string>
+    <string name="bkg_err_slot_conflict">Khung giờ này đã được duyệt cho người khác. Vui lòng chọn giờ khác.</string>
+    <string name="bkg_err_invalid_duration_facility">Thời lượng sử dụng tiện ích phải từ 30 đến 240 phút.</string>
+    <string name="bkg_err_invalid_duration_guest">Số ngày lưu trú phòng khách phải từ 1 đến 14 ngày.</string>
+    <string name="bkg_err_past_date">Không thể chọn ngày trong quá khứ.</string>
+    <string name="bkg_err_already_reviewed">Lịch hẹn này không còn ở trạng thái chờ duyệt.</string>
+    <string name="bkg_err_cannot_cancel_approved">Không thể tự hủy lịch đã được duyệt.</string>
+    <string name="bkg_err_not_found">Không tìm thấy thông tin đặt lịch.</string>
+    <string name="bkg_err_invalid_state">Đơn không còn ở trạng thái chờ duyệt.</string>
+    <string name="bkg_err_booking_not_approved">Đơn đặt phòng phải được duyệt trước khi cấp phòng.</string>
+    <string name="bkg_err_guest_room_unavailable">Phòng không phải loại phòng khách hoặc đã kín.</string>
+    <string name="bkg_err_select_guest_room">Vui lòng chọn phòng khách đang trống.</string>
+    <string name="bkg_err_permission_denied">Bạn không có quyền thực hiện thao tác này.</string>
+    <string name="bkg_err_failed_precondition">Thiếu chỉ mục Firestore (Composite Index) cho truy vấn này.</string>
+    <string name="bkg_err_unauthenticated">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="bkg_err_unknown">Đã xảy ra lỗi. Vui lòng thử lại sau.</string>
 </resources>

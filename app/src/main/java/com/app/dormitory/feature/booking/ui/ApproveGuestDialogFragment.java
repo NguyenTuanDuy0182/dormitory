@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -22,14 +23,27 @@ import com.app.dormitory.feature.booking.viewmodel.BookingViewModel;
 public class ApproveGuestDialogFragment extends DialogFragment {
 
     private static final String ARG_BOOKING_ID = "arg_booking_id";
+    private static final String ARG_SUMMARY = "arg_summary";
 
     private BkgDialogApproveGuestBinding binding;
     private BookingViewModel viewModel;
+    @Nullable
+    private AlertDialog alertDialog;
+    @Nullable
+    private String pendingDecision;
 
     public static ApproveGuestDialogFragment newInstance(@NonNull String bookingId) {
+        return newInstance(bookingId, null);
+    }
+
+    public static ApproveGuestDialogFragment newInstance(
+            @NonNull String bookingId,
+            @Nullable String summary
+    ) {
         ApproveGuestDialogFragment fragment = new ApproveGuestDialogFragment();
         Bundle args = new Bundle();
         args.putString(ARG_BOOKING_ID, bookingId);
+        args.putString(ARG_SUMMARY, summary);
         fragment.setArguments(args);
         return fragment;
     }
@@ -40,24 +54,42 @@ public class ApproveGuestDialogFragment extends DialogFragment {
         binding = BkgDialogApproveGuestBinding.inflate(getLayoutInflater());
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
-        String bookingId = getArguments() != null ? getArguments().getString(ARG_BOOKING_ID, "") : "";
+        Bundle args = getArguments();
+        String bookingId = args != null ? args.getString(ARG_BOOKING_ID, "") : "";
+        String summary = args != null ? args.getString(ARG_SUMMARY) : null;
+        if (!TextUtils.isEmpty(summary)) {
+            binding.tvApproveGuestDesc.setText(summary);
+        }
+
         SessionManager session = SessionManager.getInstance();
         String wardenId = !TextUtils.isEmpty(session.getProfileId())
-                ? session.getProfileId() : (session.getUid() != null ? session.getUid() : "");
+                ? session.getProfileId()
+                : (session.getUid() != null ? session.getUid() : "");
 
-        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+        final AlertDialog dialog = new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.bkg_title_approve_guest)
                 .setView(binding.getRoot())
                 .setNeutralButton(R.string.common_cancel, null)
                 .setNegativeButton(R.string.bkg_btn_reject, null)
                 .setPositiveButton(R.string.bkg_btn_approve, null)
                 .create();
+        alertDialog = dialog;
 
         dialog.setOnShowListener(d -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v ->
-                    viewModel.reviewGuestBooking(bookingId, wardenId, Constants.STATUS_APPROVED));
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v ->
-                    viewModel.reviewGuestBooking(bookingId, wardenId, Constants.STATUS_REJECTED));
+            Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positiveButton != null) {
+                positiveButton.setOnClickListener(v -> {
+                    pendingDecision = Constants.STATUS_APPROVED;
+                    viewModel.reviewGuestBooking(bookingId, wardenId, Constants.STATUS_APPROVED);
+                });
+            }
+            Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (negativeButton != null) {
+                negativeButton.setOnClickListener(v -> {
+                    pendingDecision = Constants.STATUS_REJECTED;
+                    viewModel.reviewGuestBooking(bookingId, wardenId, Constants.STATUS_REJECTED);
+                });
+            }
         });
 
         viewModel.getReviewGuestEvent().observe(this, resource -> {
@@ -65,36 +97,55 @@ public class ApproveGuestDialogFragment extends DialogFragment {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                binding.pbApproveGuest.setVisibility(View.VISIBLE);
+                binding.tvApproveGuestError.setVisibility(View.GONE);
+                setSubmitting(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                binding.pbApproveGuest.setVisibility(View.GONE);
+                setSubmitting(false);
                 viewModel.consumeReviewGuestEvent();
-                Toast.makeText(requireContext(), "Đã cập nhật duyệt đơn phòng khách", Toast.LENGTH_SHORT).show();
+                int msgRes = Constants.STATUS_REJECTED.equals(pendingDecision)
+                        ? R.string.bkg_msg_guest_rejected
+                        : R.string.bkg_msg_guest_approved;
+                pendingDecision = null;
+                Toast.makeText(requireContext(), msgRes, Toast.LENGTH_SHORT).show();
                 dismiss();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                binding.pbApproveGuest.setVisibility(View.GONE);
+                setSubmitting(false);
                 viewModel.consumeReviewGuestEvent();
-                Toast.makeText(requireContext(), mapError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                pendingDecision = null;
+                binding.tvApproveGuestError.setText(
+                        BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), true));
+                binding.tvApproveGuestError.setVisibility(View.VISIBLE);
             }
         });
 
-        return dialog;
+        return alertDialog;
     }
 
-    @NonNull
-    private String mapError(@Nullable String code) {
-        if (Constants.ERR_INVALID_STATE.equals(code)) {
-            return "Đơn không còn ở trạng thái chờ duyệt.";
+    private void setSubmitting(boolean submitting) {
+        if (binding != null) {
+            binding.pbApproveGuest.setVisibility(submitting ? View.VISIBLE : View.GONE);
         }
-        if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
-            return "Chỉ Warden hoặc Admin được phép duyệt đơn.";
+        setCancelable(!submitting);
+        if (alertDialog != null) {
+            Button pos = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            Button neg = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            Button neu = alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (pos != null) {
+                pos.setEnabled(!submitting);
+            }
+            if (neg != null) {
+                neg.setEnabled(!submitting);
+            }
+            if (neu != null) {
+                neu.setEnabled(!submitting);
+            }
         }
-        return code != null ? code : "Không thể duyệt đơn.";
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        alertDialog = null;
         binding = null;
     }
 }

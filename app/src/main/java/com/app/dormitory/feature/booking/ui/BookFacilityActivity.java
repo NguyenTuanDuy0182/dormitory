@@ -3,6 +3,7 @@ package com.app.dormitory.feature.booking.ui;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
@@ -16,6 +17,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.BkgActivityBookFacilityBinding;
@@ -27,15 +29,13 @@ import java.util.Locale;
 
 public class BookFacilityActivity extends AppCompatActivity {
 
-    private static final String[] FACILITY_TYPES = {
-            Constants.FACILITY_GYM,
-            Constants.FACILITY_LAUNDRY,
-            Constants.FACILITY_STUDY_HALL,
-            Constants.FACILITY_SPORTS
-    };
+    private static final int DEFAULT_DURATION_MINUTES = 60;
+    private static final int MIN_DURATION_MINUTES = 30;
+    private static final int MAX_DURATION_MINUTES = 240;
 
     private BkgActivityBookFacilityBinding binding;
     private BookingViewModel viewModel;
+    private String selectedTypeCode = Constants.FACILITY_GYM;
     private LocalDate selectedDate = LocalDate.now();
     private int selectedHour = 8;
     private int selectedMinute = 0;
@@ -56,13 +56,22 @@ public class BookFacilityActivity extends AppCompatActivity {
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
         binding.btnBackBookFacility.setOnClickListener(v -> finish());
 
+        String[] typeLabels = BookingUiHelper.getFacilityTypeLabels(this);
         ArrayAdapter<String> typeAdapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_dropdown_item_1line, FACILITY_TYPES);
+                this, android.R.layout.simple_dropdown_item_1line, typeLabels);
         binding.actvFacilityType.setAdapter(typeAdapter);
-        binding.actvFacilityType.setText(FACILITY_TYPES[0], false);
+        binding.actvFacilityType.setText(typeLabels[0], false);
+        binding.actvFacilityType.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < BookingUiHelper.FACILITY_TYPE_CODES.length) {
+                selectedTypeCode = BookingUiHelper.FACILITY_TYPE_CODES[position];
+                clearErrors();
+            }
+        });
 
         binding.etFacilityDate.setText(selectedDate.toString());
-        binding.etFacilityTime.setText(String.format(Locale.ROOT, "%02d:%02d", selectedHour, selectedMinute));
+        binding.etFacilityTime.setText(
+                String.format(Locale.ROOT, "%02d:%02d", selectedHour, selectedMinute));
+        binding.etFacilityDuration.setText(String.valueOf(DEFAULT_DURATION_MINUTES));
 
         binding.etFacilityDate.setOnClickListener(v -> openDatePicker());
         binding.etFacilityTime.setOnClickListener(v -> openTimePicker());
@@ -73,16 +82,17 @@ public class BookFacilityActivity extends AppCompatActivity {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
+                clearErrors();
                 setLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 setLoading(false);
                 viewModel.consumeBookFacilityEvent();
-                Toast.makeText(this, "Đặt lịch tiện ích thành công (chờ duyệt)", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.bkg_msg_facility_booked, Toast.LENGTH_SHORT).show();
                 finish();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 setLoading(false);
                 viewModel.consumeBookFacilityEvent();
-                Toast.makeText(this, mapError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                showError(BookingUiHelper.mapErrorMessage(this, resource.getMessage(), false));
             }
         });
     }
@@ -92,8 +102,9 @@ public class BookFacilityActivity extends AppCompatActivity {
             selectedDate = LocalDate.of(year, month + 1, dayOfMonth);
             binding.etFacilityDate.setText(
                     String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, dayOfMonth));
+            clearErrors();
         }, selectedDate.getYear(), selectedDate.getMonthValue() - 1, selectedDate.getDayOfMonth());
-        dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000L);
+        dialog.getDatePicker().setMinDate(BookingUiHelper.startOfTodayMillis());
         dialog.show();
     }
 
@@ -101,13 +112,15 @@ public class BookFacilityActivity extends AppCompatActivity {
         new TimePickerDialog(this, (view, hourOfDay, minute) -> {
             selectedHour = hourOfDay;
             selectedMinute = minute;
-            binding.etFacilityTime.setText(String.format(Locale.ROOT, "%02d:%02d", hourOfDay, minute));
+            binding.etFacilityTime.setText(
+                    String.format(Locale.ROOT, "%02d:%02d", hourOfDay, minute));
+            clearErrors();
         }, selectedHour, selectedMinute, true).show();
     }
 
     private void submit() {
-        String type = binding.actvFacilityType.getText() != null
-                ? binding.actvFacilityType.getText().toString().trim() : "";
+        clearErrors();
+
         String date = binding.etFacilityDate.getText() != null
                 ? binding.etFacilityDate.getText().toString().trim() : "";
         String time = binding.etFacilityTime.getText() != null
@@ -115,37 +128,47 @@ public class BookFacilityActivity extends AppCompatActivity {
         String durStr = binding.etFacilityDuration.getText() != null
                 ? binding.etFacilityDuration.getText().toString().trim() : "";
 
+        if (TextUtils.isEmpty(selectedTypeCode) || TextUtils.isEmpty(date) || TextUtils.isEmpty(time)) {
+            showError(getString(R.string.bkg_err_validation));
+            return;
+        }
+
         int duration;
         try {
             duration = Integer.parseInt(durStr);
         } catch (NumberFormatException ex) {
             duration = 0;
         }
+        if (duration < MIN_DURATION_MINUTES || duration > MAX_DURATION_MINUTES) {
+            binding.tilFacilityDuration.setError(
+                    getString(R.string.bkg_err_invalid_duration_facility));
+            return;
+        }
 
         FacilityAppointment appt = new FacilityAppointment();
-        appt.setType(type);
+        appt.setType(selectedTypeCode);
         appt.setDate(date);
         appt.setTime(time);
         appt.setDuration(duration);
         viewModel.requestFacility(appt);
     }
 
+    private void clearErrors() {
+        binding.tilFacilityDuration.setError(null);
+        binding.tvBookFacilityError.setVisibility(View.GONE);
+    }
+
+    private void showError(@NonNull String message) {
+        binding.tvBookFacilityError.setText(message);
+        binding.tvBookFacilityError.setVisibility(View.VISIBLE);
+    }
+
     private void setLoading(boolean loading) {
         binding.pbBookFacility.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnSubmitFacility.setEnabled(!loading);
-    }
-
-    @NonNull
-    private String mapError(@Nullable String code) {
-        if (Constants.ERR_SLOT_CONFLICT.equals(code)) {
-            return "Khung giờ này đã có người được duyệt.";
-        }
-        if (Constants.ERR_INVALID_DURATION.equals(code)) {
-            return "Thời lượng phải từ 30 đến 240 phút.";
-        }
-        if (Constants.ERR_PAST_DATE.equals(code)) {
-            return "Không thể chọn ngày trong quá khứ.";
-        }
-        return code != null ? code : "Không thể đặt lịch tiện ích.";
+        binding.actvFacilityType.setEnabled(!loading);
+        binding.etFacilityDate.setEnabled(!loading);
+        binding.etFacilityTime.setEnabled(!loading);
+        binding.etFacilityDuration.setEnabled(!loading);
     }
 }
