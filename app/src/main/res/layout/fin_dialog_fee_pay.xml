@@ -142,9 +142,23 @@
 
         <!-- VietQR Section -->
         <TextView
+            android:id="@+id/tv_pay_countdown"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_fin_countdown_banner"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="7dp"
+            android:textColor="@color/bed_pending"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:gravity="center"
             android:text="@string/fin_qr_scan_caption"
             android:textColor="@color/primary_blue"

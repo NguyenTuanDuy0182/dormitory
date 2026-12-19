@@ -86,6 +86,11 @@
     <string name="fin_btn_save_penalty">Lưu thay đổi</string>
 
     <string name="fin_qr_scan_caption">Quét mã VietQR để thanh toán</string>
+    <string name="fin_hold_countdown">Thời gian giữ chỗ còn lại: %1$s</string>
+    <string name="fin_qr_countdown">Mã QR hết hạn sau: %1$s</string>
+    <string name="fin_hold_expired_toast">Hết 20 phút thanh toán. Chỗ đặt phòng đã được trả về trạng thái trống.</string>
+    <string name="fin_hold_cancelled_toast">Đã hủy giữ chỗ đặt phòng.</string>
+    <string name="fin_qr_expired_toast">Mã QR thanh toán đã hết hạn (20 phút). Vui lòng mở lại để thanh toán.</string>
     <string name="fin_student_penalty_note">Bạn có thể mở thanh toán QR trong chi tiết hoặc nộp trực tiếp tại Văn phòng BQL KTX.</string>
 
     <string name="fin_empty_fees">Không có hóa đơn phù hợp.</string>

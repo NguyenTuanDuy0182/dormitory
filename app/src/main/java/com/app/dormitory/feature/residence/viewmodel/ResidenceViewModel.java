@@ -27,9 +27,9 @@ public class ResidenceViewModel extends ViewModel {
     private final MutableLiveData<Resource<Void>> saveStudentEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> updateStudentEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<List<Room>>> roomsState = new MutableLiveData<>();
-    private final MutableLiveData<Map<String, Integer>> pendingRoomCountsState = new MutableLiveData<>();
+    private final MutableLiveData<Map<String, List<Long>>> pendingRoomExpirationsState = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> createRoomEvent = new MutableLiveData<>();
-    private final MutableLiveData<Resource<Void>> allocateRoomEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Boolean>> allocateRoomEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<String>> bookRoomEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> vehicleSaveEvent = new MutableLiveData<>();
 
@@ -61,15 +61,15 @@ public class ResidenceViewModel extends ViewModel {
         return roomsState;
     }
 
-    public LiveData<Map<String, Integer>> getPendingRoomCountsState() {
-        return pendingRoomCountsState;
+    public LiveData<Map<String, List<Long>>> getPendingRoomExpirationsState() {
+        return pendingRoomExpirationsState;
     }
 
     public LiveData<Resource<Void>> getCreateRoomEvent() {
         return createRoomEvent;
     }
 
-    public LiveData<Resource<Void>> getAllocateRoomEvent() {
+    public LiveData<Resource<Boolean>> getAllocateRoomEvent() {
         return allocateRoomEvent;
     }
 
@@ -168,11 +168,11 @@ public class ResidenceViewModel extends ViewModel {
 
     public void loadPendingRoomBookingCounts() {
         stopPendingRoomBookingCounts();
-        pendingRoomBookingsListener = repository.observePendingRoomBookingCounts(
-                new ResultCallback<Map<String, Integer>>() {
+        pendingRoomBookingsListener = repository.observePendingRoomBookingExpirations(
+                new ResultCallback<>() {
                     @Override
-                    public void onSuccess(Map<String, Integer> data) {
-                        pendingRoomCountsState.postValue(data);
+                    public void onSuccess(Map<String, List<Long>> data) {
+                        pendingRoomExpirationsState.postValue(data);
                     }
 
                     @Override
@@ -206,10 +206,10 @@ public class ResidenceViewModel extends ViewModel {
 
     public void allocateRoom(@NonNull String studentId, @NonNull String newRoomId) {
         allocateRoomEvent.setValue(Resource.loading());
-        repository.allocateRoom(studentId, newRoomId, new ResultCallback<Void>() {
+        repository.allocateRoom(studentId, newRoomId, new ResultCallback<>() {
             @Override
-            public void onSuccess(Void data) {
-                allocateRoomEvent.postValue(Resource.success(null));
+            public void onSuccess(Boolean createdPendingInvoice) {
+                allocateRoomEvent.postValue(Resource.success(createdPendingInvoice));
             }
 
             @Override

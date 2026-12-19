@@ -1,19 +1,24 @@
 package com.app.dormitory.feature.finance.ui;
 
 import android.os.Bundle;
+import android.os.CountDownTimer;
 import android.text.TextUtils;
 import android.util.Pair;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.app.dormitory.R;
@@ -35,6 +40,7 @@ public class FeeDetailActivity extends AppCompatActivity {
     public static final String EXTRA_FEE_ID = "extra_fee_id";
     public static final String EXTRA_AUTO_OPEN_PAY = "extra_auto_open_pay";
     private static final String KEY_AUTO_OPEN_PAY = "key_auto_open_pay";
+    private static final long URGENT_THRESHOLD_MILLIS = 3L * 60L * 1000L;
 
     private FinActivityFeeDetailBinding binding;
     private FinanceViewModel viewModel;
@@ -42,6 +48,13 @@ public class FeeDetailActivity extends AppCompatActivity {
     @Nullable
     private Fee currentFee;
     private boolean autoOpenPayPending;
+    private boolean openedFromBooking;
+    @Nullable
+    private CountDownTimer holdTimer;
+    private long activeHoldExpiresAtMillis = 0L;
+    private boolean holdExpiredHandled;
+    private boolean holdCancelledByUser;
+    private boolean paymentCompleted;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -61,12 +74,19 @@ public class FeeDetailActivity extends AppCompatActivity {
             finish();
             return;
         }
+        openedFromBooking = getIntent().getBooleanExtra(EXTRA_AUTO_OPEN_PAY, false);
         autoOpenPayPending = savedInstanceState != null
                 ? savedInstanceState.getBoolean(KEY_AUTO_OPEN_PAY, false)
-                : getIntent().getBooleanExtra(EXTRA_AUTO_OPEN_PAY, false);
+                : openedFromBooking;
 
         viewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
-        binding.btnBackFeeDetail.setOnClickListener(v -> finish());
+        binding.btnBackFeeDetail.setOnClickListener(v -> handleExitRequested());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleExitRequested();
+            }
+        });
 
         binding.btnOpenPayFee.setOnClickListener(v -> openPayDialog());
 
@@ -83,11 +103,36 @@ public class FeeDetailActivity extends AppCompatActivity {
         });
 
         getSupportFragmentManager().setFragmentResultListener(
-                FeePayDialogFragment.REQUEST_KEY, this, (key, bundle) ->
-                        viewModel.loadFeeDetail(feeId));
+                FeePayDialogFragment.REQUEST_KEY, this, (key, bundle) -> {
+                    if (bundle.getBoolean(FeePayDialogFragment.RESULT_EXPIRED, false)) {
+                        if (isUnpaidRoomHold(currentFee)) {
+                            handleHoldExpired();
+                        }
+                        return;
+                    }
+                    if (bundle.getBoolean(FeePayDialogFragment.RESULT_PAID, false)) {
+                        paymentCompleted = true;
+                        activeHoldExpiresAtMillis = 0L;
+                        stopHoldTimer();
+                        binding.tvFeeHoldCountdown.setVisibility(View.GONE);
+                    }
+                    viewModel.loadFeeDetail(feeId);
+                });
 
         observeViewModel();
         viewModel.loadFeeDetail(feeId);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (isUnpaidRoomHold(currentFee) && !holdExpiredHandled && activeHoldExpiresAtMillis > 0L) {
+            if (activeHoldExpiresAtMillis <= System.currentTimeMillis()) {
+                handleHoldExpired();
+            } else {
+                startOrSyncHoldTimer(activeHoldExpiresAtMillis);
+            }
+        }
     }
 
     @Override
@@ -96,9 +141,23 @@ public class FeeDetailActivity extends AppCompatActivity {
         outState.putBoolean(KEY_AUTO_OPEN_PAY, autoOpenPayPending);
     }
 
+    @Override
+    protected void onDestroy() {
+        stopHoldTimer();
+        super.onDestroy();
+    }
+
     private void openPayDialog() {
-        if (currentFee == null || isFinishing() || isDestroyed()) {
+        if (currentFee == null || isFinishing() || isDestroyed() || holdExpiredHandled) {
             return;
+        }
+        long holdExpiresAt = 0L;
+        if (isUnpaidRoomHold(currentFee)) {
+            holdExpiresAt = currentFee.getEffectiveHoldExpiresTimeMillis();
+            if (holdExpiresAt <= System.currentTimeMillis()) {
+                handleHoldExpired();
+                return;
+            }
         }
         if (getSupportFragmentManager().findFragmentByTag("fee_pay") != null) {
             return;
@@ -107,7 +166,7 @@ public class FeeDetailActivity extends AppCompatActivity {
         String stuId = currentFee.getStudentId();
         String title = !TextUtils.isEmpty(currentFee.getTitle())
                 ? currentFee.getTitle() : getString(R.string.fin_default_fee_title);
-        FeePayDialogFragment.newInstanceForFee(feeId, amount, stuId, title)
+        FeePayDialogFragment.newInstanceForFee(feeId, amount, stuId, title, holdExpiresAt)
                 .show(getSupportFragmentManager(), "fee_pay");
     }
 
@@ -129,6 +188,10 @@ public class FeeDetailActivity extends AppCompatActivity {
                         FormatUtils.mapError(resource.getMessage(), "Lỗi xử lý hóa đơn."),
                         Toast.LENGTH_LONG
                 ).show();
+                if (Constants.ERR_FEE_NOT_FOUND.equals(resource.getMessage())
+                        || Constants.ERR_NOT_FOUND.equals(resource.getMessage())) {
+                    finish();
+                }
             }
         });
 
@@ -140,6 +203,10 @@ public class FeeDetailActivity extends AppCompatActivity {
                 setCollectLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 setCollectLoading(false);
+                paymentCompleted = true;
+                activeHoldExpiresAtMillis = 0L;
+                stopHoldTimer();
+                binding.tvFeeHoldCountdown.setVisibility(View.GONE);
                 viewModel.consumeCollectFeeEvent();
                 Toast.makeText(this, "Đã xác nhận thu tiền thành công", Toast.LENGTH_SHORT).show();
                 viewModel.loadFeeDetail(feeId);
@@ -151,6 +218,112 @@ public class FeeDetailActivity extends AppCompatActivity {
                 binding.tvCollectFeeError.setVisibility(View.VISIBLE);
             }
         });
+
+        viewModel.getExpireHoldEvent().observe(this, resource -> {
+            if (resource == null) {
+                return;
+            }
+            if (resource.getStatus() == Resource.Status.SUCCESS
+                    || resource.getStatus() == Resource.Status.ERROR) {
+                viewModel.consumeExpireHoldEvent();
+                int toastMsg = holdCancelledByUser
+                        ? R.string.fin_hold_cancelled_toast
+                        : R.string.fin_hold_expired_toast;
+                Toast.makeText(this, toastMsg, Toast.LENGTH_LONG).show();
+                finish();
+            }
+        });
+    }
+
+    private boolean isUnpaidRoomHold(@Nullable Fee fee) {
+        return fee != null && fee.hasRoomHoldTimer();
+    }
+
+    private boolean isStudentRole() {
+        return Constants.ROLE_STUDENT.equals(SessionManager.getInstance().getRole());
+    }
+
+    private void handleExitRequested() {
+        if (holdExpiredHandled) {
+            return;
+        }
+        boolean shouldReleaseHold = !paymentCompleted
+                && isStudentRole()
+                && (isUnpaidRoomHold(currentFee) || (currentFee == null && openedFromBooking));
+        if (shouldReleaseHold) {
+            releaseHoldAndFinish(true);
+        } else {
+            finish();
+        }
+    }
+
+    private void startOrSyncHoldTimer(long expiresAtMillis) {
+        activeHoldExpiresAtMillis = expiresAtMillis;
+        stopHoldTimer();
+        long remaining = expiresAtMillis - System.currentTimeMillis();
+        binding.tvFeeHoldCountdown.setVisibility(View.VISIBLE);
+        if (remaining <= 0L) {
+            updateHoldCountdownUi(0L);
+            handleHoldExpired();
+            return;
+        }
+        updateHoldCountdownUi(remaining);
+        holdTimer = new CountDownTimer(remaining, 1000L) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                updateHoldCountdownUi(millisUntilFinished);
+            }
+
+            @Override
+            public void onFinish() {
+                updateHoldCountdownUi(0L);
+                handleHoldExpired();
+            }
+        };
+        holdTimer.start();
+    }
+
+    private void updateHoldCountdownUi(long remainingMillis) {
+        binding.tvFeeHoldCountdown.setText(
+                getString(R.string.fin_hold_countdown, FormatUtils.formatCountdown(remainingMillis)));
+        boolean urgent = remainingMillis < URGENT_THRESHOLD_MILLIS;
+        binding.tvFeeHoldCountdown.setBackgroundResource(
+                urgent ? R.drawable.bg_error_banner : R.drawable.bg_fin_countdown_banner);
+        binding.tvFeeHoldCountdown.setTextColor(ContextCompat.getColor(
+                this, urgent ? R.color.error_text : R.color.bed_pending));
+    }
+
+    private void stopHoldTimer() {
+        if (holdTimer != null) {
+            holdTimer.cancel();
+            holdTimer = null;
+        }
+    }
+
+    private void handleHoldExpired() {
+        releaseHoldAndFinish(false);
+    }
+
+    private void releaseHoldAndFinish(boolean cancelledByUser) {
+        if (holdExpiredHandled || paymentCompleted) {
+            return;
+        }
+        holdExpiredHandled = true;
+        holdCancelledByUser = cancelledByUser;
+        autoOpenPayPending = false;
+        stopHoldTimer();
+        binding.btnOpenPayFee.setEnabled(false);
+        binding.btnBackFeeDetail.setEnabled(false);
+        if (!cancelledByUser) {
+            binding.tvFeeHoldCountdown.setVisibility(View.VISIBLE);
+            updateHoldCountdownUi(0L);
+        }
+
+        Fragment payDialog = getSupportFragmentManager().findFragmentByTag("fee_pay");
+        if (payDialog instanceof DialogFragment) {
+            ((DialogFragment) payDialog).dismissAllowingStateLoss();
+        }
+        viewModel.expireRoomHold(feeId);
     }
 
     private void renderFee(@NonNull Fee fee) {
@@ -183,11 +356,28 @@ public class FeeDetailActivity extends AppCompatActivity {
         renderPaymentInfoCard(fee);
 
         boolean isPaid = Constants.STATUS_PAID.equals(fee.getStatus());
+        if (isPaid) {
+            paymentCompleted = true;
+        }
         String role = SessionManager.getInstance().getRole();
         binding.tvFeePaidNotice.setVisibility(isPaid ? View.VISIBLE : View.GONE);
         binding.btnOpenPayFee.setVisibility(!isPaid ? View.VISIBLE : View.GONE);
+        binding.btnOpenPayFee.setEnabled(!isPaid && !holdExpiredHandled);
         binding.groupAdminCollect.setVisibility(!isPaid && Constants.ROLE_ADMIN.equals(role)
                 ? View.VISIBLE : View.GONE);
+
+        if (isUnpaidRoomHold(fee)) {
+            long expiresAt = fee.getEffectiveHoldExpiresTimeMillis();
+            if (expiresAt <= System.currentTimeMillis()) {
+                handleHoldExpired();
+                return;
+            }
+            startOrSyncHoldTimer(expiresAt);
+        } else {
+            activeHoldExpiresAtMillis = 0L;
+            stopHoldTimer();
+            binding.tvFeeHoldCountdown.setVisibility(View.GONE);
+        }
 
         if (autoOpenPayPending && !isPaid) {
             autoOpenPayPending = false;

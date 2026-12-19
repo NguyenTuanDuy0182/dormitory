@@ -99,7 +99,7 @@ public class FinanceRepository {
             if (snap != null) {
                 for (DocumentSnapshot doc : snap.getDocuments()) {
                     Fee fee = parseFee(doc);
-                    if (fee != null) {
+                    if (fee != null && !fee.isRoomHoldExpired()) {
                         fees.add(fee);
                     }
                 }
@@ -419,6 +419,13 @@ public class FinanceRepository {
                                 FirebaseFirestoreException.Code.FAILED_PRECONDITION);
                     }
 
+                    if (Constants.STATUS_UNPAID.equals(latestFee.getString("status"))
+                            && isRoomHoldExpiredDoc(latestFee)) {
+                        throw new FirebaseFirestoreException(
+                                Constants.ERR_BOOKING_EXPIRED,
+                                FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+                    }
+
                     String existingRoomId = studentSnap.exists() ? studentSnap.getString("roomId") : null;
                     if (studentSnap.exists() && TextUtils.isEmpty(existingRoomId)) {
                         Room room = roomSnap.exists() ? roomSnap.toObject(Room.class) : null;
@@ -456,6 +463,52 @@ public class FinanceRepository {
         });
     }
 
+    // Huy hoa don giu cho phong (ROOM UNPAID) khi het han 20 phut de tra trang thai ve chua dat phong
+    public void expireRoomHold(@NonNull String feeId, @NonNull ResultCallback<Void> cb) {
+        if (TextUtils.isEmpty(feeId)) {
+            cb.onSuccess(null);
+            return;
+        }
+        DocumentReference ref = firestore.collection(Constants.COLLECTION_FEES).document(feeId.trim());
+        ref.get()
+                .addOnSuccessListener(doc -> {
+                    if (!doc.exists()) {
+                        cb.onSuccess(null);
+                        return;
+                    }
+                    String feeType = doc.getString("feeType");
+                    String status = doc.getString("status");
+                    String ownerId = doc.getString("studentId");
+                    if (!Constants.FEE_TYPE_ROOM.equals(feeType)
+                            || !Constants.STATUS_UNPAID.equals(status)
+                            || doc.getTimestamp("holdExpiresAt") == null) {
+                        cb.onSuccess(null);
+                        return;
+                    }
+                    String role = SessionManager.getInstance().getRole();
+                    if (Constants.ROLE_STUDENT.equals(role) && !isOwnStudentId(ownerId)) {
+                        cb.onError(Constants.ERR_PERMISSION_DENIED);
+                        return;
+                    }
+                    ref.delete()
+                            .addOnSuccessListener(unused -> cb.onSuccess(null))
+                            .addOnFailureListener(ex -> {
+                                Log.e(TAG, "expireRoomHold delete failed", ex);
+                                cb.onError(mapFirestoreError(ex));
+                            });
+                })
+                .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+    }
+
+    private boolean isRoomHoldExpiredDoc(@NonNull DocumentSnapshot doc) {
+        Timestamp holdExpiresAt = doc.getTimestamp("holdExpiresAt");
+        if (holdExpiresAt == null) {
+            return false;
+        }
+        long expiresAtMillis = holdExpiresAt.toDate().getTime();
+        return expiresAtMillis > 0L && expiresAtMillis <= System.currentTimeMillis();
+    }
+
     @NonNull
     private String extractTransactionError(@Nullable Exception ex) {
         for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
@@ -463,6 +516,7 @@ public class FinanceRepository {
                     && firestoreError.getCode() == FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
                 String code = firestoreError.getMessage();
                 if (Constants.ERR_ROOM_FULL.equals(code)
+                        || Constants.ERR_BOOKING_EXPIRED.equals(code)
                         || Constants.ERR_ALREADY_PAID.equals(code)
                         || Constants.ERR_FEE_NOT_FOUND.equals(code)
                         || Constants.ERR_NOT_FOUND.equals(code)) {

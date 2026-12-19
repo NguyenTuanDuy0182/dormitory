@@ -367,18 +367,19 @@ public class ResidenceRepository {
         });
     }
 
-    // Dem so giuong dang duoc dat (hoa don ROOM chua thanh toan / cho xac nhan) theo tung roomId realtime
-    public ListenerRegistration observePendingRoomBookingCounts(
-            @NonNull ResultCallback<Map<String, Integer>> cb) {
+    // Theo doi danh sach thoi diem het han giu cho (20 phut) cua cac hoa don ROOM dang cho thanh toan
+    public ListenerRegistration observePendingRoomBookingExpirations(
+            @NonNull ResultCallback<Map<String, List<Long>>> cb) {
         return firestore.collection(Constants.COLLECTION_FEES)
                 .whereEqualTo("feeType", Constants.FEE_TYPE_ROOM)
                 .addSnapshotListener((snap, e) -> {
                     if (e != null) {
-                        Log.w(TAG, "observePendingRoomBookingCounts fallback empty", e);
+                        Log.w(TAG, "observePendingRoomBookingExpirations fallback empty", e);
                         cb.onSuccess(Collections.emptyMap());
                         return;
                     }
-                    Map<String, Set<String>> pendingStudentsByRoom = new HashMap<>();
+                    long now = System.currentTimeMillis();
+                    Map<String, Map<String, Long>> byRoomAndStudent = new HashMap<>();
                     if (snap != null) {
                         for (DocumentSnapshot doc : snap.getDocuments()) {
                             String status = doc.getString("status");
@@ -390,22 +391,41 @@ public class ResidenceRepository {
                             if (TextUtils.isEmpty(roomId)) {
                                 continue;
                             }
+                            long expiresAtMillis = Constants.STATUS_PENDING_VERIFY.equals(status)
+                                    ? Long.MAX_VALUE
+                                    : resolveRoomHoldExpirationMillis(doc);
+                            if (expiresAtMillis <= now) {
+                                continue;
+                            }
                             String trimmedRoomId = roomId.trim();
                             String studentKey = doc.getString("studentId");
                             if (TextUtils.isEmpty(studentKey)) {
                                 studentKey = doc.getId();
                             }
-                            pendingStudentsByRoom
-                                    .computeIfAbsent(trimmedRoomId, k -> new HashSet<>())
-                                    .add(studentKey.trim());
+                            String trimmedStudent = studentKey.trim();
+                            Map<String, Long> studentMap = byRoomAndStudent
+                                    .computeIfAbsent(trimmedRoomId, k -> new HashMap<>());
+                            Long existingExp = studentMap.get(trimmedStudent);
+                            if (existingExp == null || expiresAtMillis > existingExp) {
+                                studentMap.put(trimmedStudent, expiresAtMillis);
+                            }
                         }
                     }
-                    Map<String, Integer> counts = new HashMap<>();
-                    for (Map.Entry<String, Set<String>> entry : pendingStudentsByRoom.entrySet()) {
-                        counts.put(entry.getKey(), entry.getValue().size());
+                    Map<String, List<Long>> result = new HashMap<>();
+                    for (Map.Entry<String, Map<String, Long>> entry : byRoomAndStudent.entrySet()) {
+                        result.put(entry.getKey(), new ArrayList<>(entry.getValue().values()));
                     }
-                    cb.onSuccess(counts);
+                    cb.onSuccess(result);
                 });
+    }
+
+    private long resolveRoomHoldExpirationMillis(@NonNull DocumentSnapshot doc) {
+        Timestamp holdExpiresAt = doc.getTimestamp("holdExpiresAt");
+        if (holdExpiresAt != null) {
+            return holdExpiresAt.toDate().getTime();
+        }
+        // Hoa don ROOM UNPAID khong co holdExpiresAt (do Admin xep phong) khong het han sau 20 phut
+        return Long.MAX_VALUE;
     }
 
     // RES-06: Tao phong KTX moi (chi ADMIN)
@@ -438,10 +458,12 @@ public class ResidenceRepository {
         createIfAbsent(ref, room, Constants.ERR_DUPLICATE_ROOM_ID, cb);
     }
 
-    // RES-07: Xep / Chuyen phong nguyen tu bang Transaction
+    // RES-07: Xep phong cho SV chua co phong (tao hoa don 12 thang UNPAID, khong gioi han 20 phut;
+    // SV chi vao phong sau khi thanh toan) hoac chuyen phong truc tiep bang Transaction neu SV da co phong.
+    // Callback tra ve true neu da tao hoa don cho thanh toan, false neu chuyen phong truc tiep.
     public void allocateRoom(@NonNull String studentId,
                              @NonNull String newRoomId,
-                             @NonNull ResultCallback<Void> cb) {
+                             @NonNull ResultCallback<Boolean> cb) {
         String role = SessionManager.getInstance().getRole();
         boolean canAllocate = Constants.ROLE_ADMIN.equals(role)
                 || Constants.ROLE_SUPERVISOR.equals(role)
@@ -459,65 +481,119 @@ public class ResidenceRepository {
         resolveStudentDocument(studentId.trim(), new ResultCallback<DocumentSnapshot>() {
             @Override
             public void onSuccess(DocumentSnapshot resolvedStudent) {
-                DocumentReference studentRef = resolvedStudent.getReference();
-                DocumentReference newRoomRef = firestore
-                        .collection(Constants.COLLECTION_ROOMS)
-                        .document(targetRoomId);
+                if (!resolvedStudent.exists()) {
+                    cb.onError(Constants.ERR_NOT_FOUND);
+                    return;
+                }
+                String existingRoomId = resolvedStudent.getString("roomId");
+                if (TextUtils.isEmpty(existingRoomId)) {
+                    createAdminRoomAssignmentInvoice(resolvedStudent, targetRoomId, cb);
+                    return;
+                }
+                if (targetRoomId.equals(existingRoomId.trim())) {
+                    cb.onError(Constants.ERR_SAME_ROOM);
+                    return;
+                }
 
-                firestore.runTransaction(tx -> {
-                    DocumentSnapshot studentSnap = tx.get(studentRef);
-                    DocumentSnapshot newRoomSnap = tx.get(newRoomRef);
+                String studentDocId = resolvedStudent.getId();
+                String canonicalStudentId = resolvedStudent.getString("studentId");
+                final String finalStudentId = !TextUtils.isEmpty(canonicalStudentId)
+                        ? canonicalStudentId : studentDocId;
 
-                    if (!studentSnap.exists() || !newRoomSnap.exists()) {
-                        throw rejected(Constants.ERR_NOT_FOUND);
-                    }
+                // Dem so slot dang giu cho / cho thanh toan o phong dich de chan chuyen vao khi het cho
+                firestore.collection(Constants.COLLECTION_FEES)
+                        .whereEqualTo("feeType", Constants.FEE_TYPE_ROOM)
+                        .get()
+                        .addOnSuccessListener(feeSnap -> {
+                            long now = System.currentTimeMillis();
+                            Set<String> activePendingHolders = new HashSet<>();
+                            if (feeSnap != null) {
+                                for (DocumentSnapshot existingFee : feeSnap.getDocuments()) {
+                                    String status = existingFee.getString("status");
+                                    String feeRoomId = existingFee.getString("roomId");
+                                    String feeStudentId = existingFee.getString("studentId");
+                                    boolean isOwnFee = finalStudentId.equals(feeStudentId)
+                                            || studentDocId.equals(feeStudentId);
+                                    if (!isOwnFee && targetRoomId.equals(feeRoomId)
+                                            && (Constants.STATUS_UNPAID.equals(status)
+                                            || Constants.STATUS_PENDING_VERIFY.equals(status))) {
+                                        long exp = Constants.STATUS_PENDING_VERIFY.equals(status)
+                                                ? Long.MAX_VALUE
+                                                : resolveRoomHoldExpirationMillis(existingFee);
+                                        if (exp > now) {
+                                            activePendingHolders.add(
+                                                    !TextUtils.isEmpty(feeStudentId)
+                                                            ? feeStudentId : existingFee.getId());
+                                        }
+                                    }
+                                }
+                            }
+                            final int activePendingCount = activePendingHolders.size();
 
-                    String oldRoomId = studentSnap.getString("roomId");
-                    if (targetRoomId.equals(oldRoomId)) {
-                        throw rejected(Constants.ERR_SAME_ROOM);
-                    }
+                            DocumentReference studentRef = resolvedStudent.getReference();
+                            DocumentReference newRoomRef = firestore
+                                    .collection(Constants.COLLECTION_ROOMS)
+                                    .document(targetRoomId);
 
-                    Room newRoom = parseRoom(newRoomSnap);
-                    if (newRoom == null
-                            || Constants.ROOM_TYPE_GUEST.equals(newRoom.getType())
-                            || Constants.ROOM_STATUS_MAINTENANCE.equals(newRoom.getOccupancyStatus())
-                            || newRoom.getCurrentCount() >= newRoom.getCapacity()) {
-                        throw rejected(Constants.ERR_ROOM_FULL);
-                    }
+                            firestore.runTransaction(tx -> {
+                                DocumentSnapshot studentSnap = tx.get(studentRef);
+                                DocumentSnapshot newRoomSnap = tx.get(newRoomRef);
 
-                    // Doc phong cu truoc moi thao tac ghi trong transaction
-                    DocumentReference oldRoomRef = null;
-                    Room oldRoom = null;
-                    if (!TextUtils.isEmpty(oldRoomId)) {
-                        oldRoomRef = firestore.collection(Constants.COLLECTION_ROOMS).document(oldRoomId);
-                        DocumentSnapshot oldRoomSnap = tx.get(oldRoomRef);
-                        oldRoom = parseRoom(oldRoomSnap);
-                        if (oldRoom == null) {
-                            throw rejected(Constants.ERR_NOT_FOUND);
-                        }
-                    }
+                                if (!studentSnap.exists() || !newRoomSnap.exists()) {
+                                    throw rejected(Constants.ERR_NOT_FOUND);
+                                }
 
-                    if (oldRoomRef != null && oldRoom != null) {
-                        int oldCount = Math.max(0, oldRoom.getCurrentCount() - 1);
-                        String oldStatus = Constants.ROOM_STATUS_MAINTENANCE.equals(oldRoom.getOccupancyStatus())
-                                ? Constants.ROOM_STATUS_MAINTENANCE
-                                : occupancyStatus(oldCount, oldRoom.getCapacity());
-                        tx.update(oldRoomRef,
-                                "currentCount", oldCount,
-                                "occupancyStatus", oldStatus);
-                    }
+                                String oldRoomId = studentSnap.getString("roomId");
+                                if (targetRoomId.equals(oldRoomId)) {
+                                    throw rejected(Constants.ERR_SAME_ROOM);
+                                }
 
-                    int newCount = newRoom.getCurrentCount() + 1;
-                    String newStatus = occupancyStatus(newCount, newRoom.getCapacity());
-                    tx.update(newRoomRef,
-                            "currentCount", newCount,
-                            "occupancyStatus", newStatus);
-                    tx.update(studentRef, "roomId", targetRoomId);
-                    return null;
-                }).addOnSuccessListener(unused -> cb.onSuccess(null))
+                                Room newRoom = parseRoom(newRoomSnap);
+                                if (newRoom == null
+                                        || Constants.ROOM_TYPE_GUEST.equals(newRoom.getType())
+                                        || Constants.ROOM_STATUS_MAINTENANCE.equals(newRoom.getOccupancyStatus())
+                                        || newRoom.getCurrentCount() + activePendingCount >= newRoom.getCapacity()) {
+                                    throw rejected(Constants.ERR_ROOM_FULL);
+                                }
+
+                                // Doc phong cu truoc moi thao tac ghi trong transaction
+                                DocumentReference oldRoomRef = null;
+                                Room oldRoom = null;
+                                if (!TextUtils.isEmpty(oldRoomId)) {
+                                    oldRoomRef = firestore.collection(Constants.COLLECTION_ROOMS).document(oldRoomId);
+                                    DocumentSnapshot oldRoomSnap = tx.get(oldRoomRef);
+                                    oldRoom = parseRoom(oldRoomSnap);
+                                    if (oldRoom == null) {
+                                        throw rejected(Constants.ERR_NOT_FOUND);
+                                    }
+                                }
+
+                                if (oldRoomRef != null && oldRoom != null) {
+                                    int oldCount = Math.max(0, oldRoom.getCurrentCount() - 1);
+                                    String oldStatus = Constants.ROOM_STATUS_MAINTENANCE.equals(oldRoom.getOccupancyStatus())
+                                            ? Constants.ROOM_STATUS_MAINTENANCE
+                                            : occupancyStatus(oldCount, oldRoom.getCapacity());
+                                    tx.update(oldRoomRef,
+                                            "currentCount", oldCount,
+                                            "occupancyStatus", oldStatus);
+                                }
+
+                                int newCount = newRoom.getCurrentCount() + 1;
+                                String newStatus = occupancyStatus(newCount, newRoom.getCapacity());
+                                tx.update(newRoomRef,
+                                        "currentCount", newCount,
+                                        "occupancyStatus", newStatus);
+                                tx.update(studentRef, "roomId", targetRoomId);
+                                return null;
+                            }).addOnSuccessListener(unused -> cb.onSuccess(false))
+                                    .addOnFailureListener(ex -> {
+                                        Log.e(TAG, "allocateRoom transaction failed", ex);
+                                        cb.onError(extractTransactionError(ex));
+                                    });
+                        })
                         .addOnFailureListener(ex -> {
-                            Log.e(TAG, "allocateRoom transaction failed", ex);
-                            cb.onError(extractTransactionError(ex));
+                            Log.e(TAG, "allocateRoom pending check failed", ex);
+                            cb.onError(mapFirestoreError(ex));
                         });
             }
 
@@ -527,6 +603,102 @@ public class ResidenceRepository {
                         ? Constants.ERR_NOT_FOUND : errorMessage);
             }
         });
+    }
+
+    private void createAdminRoomAssignmentInvoice(@NonNull DocumentSnapshot studentSnap,
+                                                  @NonNull String targetRoomId,
+                                                  @NonNull ResultCallback<Boolean> cb) {
+        String studentDocId = studentSnap.getId();
+        String canonicalStudentId = studentSnap.getString("studentId");
+        if (TextUtils.isEmpty(canonicalStudentId)) {
+            canonicalStudentId = studentDocId;
+        }
+        String resolvedName = studentSnap.getString("name");
+        final String finalStudentId = canonicalStudentId;
+        final String finalStudentName = resolvedName != null ? resolvedName : "";
+
+        firestore.collection(Constants.COLLECTION_ROOMS)
+                .document(targetRoomId)
+                .get()
+                .addOnSuccessListener(roomSnap -> {
+                    if (!roomSnap.exists()) {
+                        cb.onError(Constants.ERR_NOT_FOUND);
+                        return;
+                    }
+                    Room targetRoom = parseRoom(roomSnap);
+                    if (targetRoom == null
+                            || Constants.ROOM_TYPE_GUEST.equals(targetRoom.getType())
+                            || Constants.ROOM_STATUS_MAINTENANCE.equals(targetRoom.getOccupancyStatus())
+                            || targetRoom.getCurrentCount() >= targetRoom.getCapacity()) {
+                        cb.onError(Constants.ERR_ROOM_FULL);
+                        return;
+                    }
+
+                    firestore.collection(Constants.COLLECTION_FEES)
+                            .whereEqualTo("feeType", Constants.FEE_TYPE_ROOM)
+                            .get()
+                            .addOnSuccessListener(feeSnap -> {
+                                long now = System.currentTimeMillis();
+                                DocumentSnapshot ownUnpaidFee = null;
+                                Set<String> otherActiveHolders = new HashSet<>();
+
+                                if (feeSnap != null) {
+                                    for (DocumentSnapshot existingFee : feeSnap.getDocuments()) {
+                                        String status = existingFee.getString("status");
+                                        String feeStudentId = existingFee.getString("studentId");
+                                        String feeRoomId = existingFee.getString("roomId");
+
+                                        boolean isOwnFee = finalStudentId.equals(feeStudentId)
+                                                || studentDocId.equals(feeStudentId);
+                                        if (isOwnFee && Constants.STATUS_UNPAID.equals(status)) {
+                                            if (ownUnpaidFee == null) {
+                                                ownUnpaidFee = existingFee;
+                                            }
+                                            continue;
+                                        }
+                                        if (!isOwnFee && targetRoomId.equals(feeRoomId)
+                                                && (Constants.STATUS_UNPAID.equals(status)
+                                                || Constants.STATUS_PENDING_VERIFY.equals(status))) {
+                                            long exp = Constants.STATUS_PENDING_VERIFY.equals(status)
+                                                    ? Long.MAX_VALUE
+                                                    : resolveRoomHoldExpirationMillis(existingFee);
+                                            if (exp > now) {
+                                                otherActiveHolders.add(
+                                                        !TextUtils.isEmpty(feeStudentId)
+                                                                ? feeStudentId : existingFee.getId());
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (targetRoom.getCurrentCount() + otherActiveHolders.size()
+                                        >= targetRoom.getCapacity()) {
+                                    cb.onError(Constants.ERR_ROOM_FULL);
+                                    return;
+                                }
+
+                                DocumentReference feeRef = ownUnpaidFee != null
+                                        ? ownUnpaidFee.getReference()
+                                        : firestore.collection(Constants.COLLECTION_FEES).document();
+
+                                Fee roomFee = buildAnnualRoomFee(
+                                        feeRef.getId(), finalStudentId, finalStudentName, targetRoom, false);
+                                feeRef.set(roomFee)
+                                        .addOnSuccessListener(unused -> cb.onSuccess(true))
+                                        .addOnFailureListener(ex -> {
+                                            Log.e(TAG, "allocateRoom invoice write failed", ex);
+                                            cb.onError(mapFirestoreError(ex));
+                                        });
+                            })
+                            .addOnFailureListener(ex -> {
+                                Log.e(TAG, "allocateRoom fee query failed", ex);
+                                cb.onError(mapFirestoreError(ex));
+                            });
+                })
+                .addOnFailureListener(ex -> {
+                    Log.e(TAG, "allocateRoom room read failed", ex);
+                    cb.onError(mapFirestoreError(ex));
+                });
     }
 
     public static final int ROOM_BILLING_MONTHS = 12;
@@ -614,28 +786,72 @@ public class ResidenceRepository {
                                 return;
                             }
 
-                            // Tai su dung hoa don tien phong 12 thang UNPAID (neu SV tung bam dat nhung chua thanh toan) de tranh tao trung
+                            // Kiem tra ca cho giu tam (trong 20 phut) cua nguoi khac va tai su dung hoa don UNPAID cua chinh SV
                             firestore.collection(Constants.COLLECTION_FEES)
-                                    .whereEqualTo("studentId", finalStudentId)
+                                    .whereEqualTo("feeType", Constants.FEE_TYPE_ROOM)
                                     .get()
                                     .addOnSuccessListener(feeSnap -> {
-                                        DocumentReference feeRef = null;
+                                        long now = System.currentTimeMillis();
+                                        DocumentSnapshot ownUnpaidFee = null;
+                                        Set<String> otherActiveHolders = new HashSet<>();
+
                                         if (feeSnap != null) {
                                             for (DocumentSnapshot existingFee : feeSnap.getDocuments()) {
-                                                if (Constants.FEE_TYPE_ROOM.equals(existingFee.getString("feeType"))
-                                                        && Constants.STATUS_UNPAID.equals(existingFee.getString("status"))) {
-                                                    feeRef = existingFee.getReference();
-                                                    break;
+                                                String status = existingFee.getString("status");
+                                                String feeStudentId = existingFee.getString("studentId");
+                                                String feeRoomId = existingFee.getString("roomId");
+
+                                                boolean isOwnFee = finalStudentId.equals(feeStudentId)
+                                                        || uid.equals(feeStudentId);
+                                                if (isOwnFee && Constants.STATUS_UNPAID.equals(status)) {
+                                                    if (ownUnpaidFee == null) {
+                                                        ownUnpaidFee = existingFee;
+                                                    }
+                                                    continue;
+                                                }
+                                                if (!isOwnFee && targetRoomId.equals(feeRoomId)
+                                                        && (Constants.STATUS_UNPAID.equals(status)
+                                                        || Constants.STATUS_PENDING_VERIFY.equals(status))) {
+                                                    long exp = Constants.STATUS_PENDING_VERIFY.equals(status)
+                                                            ? Long.MAX_VALUE
+                                                            : resolveRoomHoldExpirationMillis(existingFee);
+                                                    if (exp > now) {
+                                                        otherActiveHolders.add(
+                                                                !TextUtils.isEmpty(feeStudentId)
+                                                                        ? feeStudentId : existingFee.getId());
+                                                    }
                                                 }
                                             }
                                         }
-                                        if (feeRef == null) {
-                                            feeRef = firestore.collection(Constants.COLLECTION_FEES).document();
+
+                                        if (targetRoom.getCurrentCount() + otherActiveHolders.size()
+                                                >= targetRoom.getCapacity()) {
+                                            cb.onError(Constants.ERR_ROOM_FULL);
+                                            return;
                                         }
+
+                                        // Neu SV da dang giu chinh phong nay va van con han -> mo lai hoa don cu, khong reset bo dem
+                                        if (ownUnpaidFee != null
+                                                && targetRoomId.equals(ownUnpaidFee.getString("roomId"))
+                                                && resolveRoomHoldExpirationMillis(ownUnpaidFee) > now) {
+                                            cb.onSuccess(ownUnpaidFee.getId());
+                                            return;
+                                        }
+
+                                        // Khong cho ghi de hoa don tien phong do Admin xep (holdExpiresAt == null) sang phong khac
+                                        if (ownUnpaidFee != null
+                                                && ownUnpaidFee.getTimestamp("holdExpiresAt") == null) {
+                                            cb.onError(Constants.ERR_PENDING_ROOM_INVOICE);
+                                            return;
+                                        }
+
+                                        DocumentReference feeRef = ownUnpaidFee != null
+                                                ? ownUnpaidFee.getReference()
+                                                : firestore.collection(Constants.COLLECTION_FEES).document();
 
                                         final String feeId = feeRef.getId();
                                         Fee roomFee = buildAnnualRoomFee(
-                                                feeId, finalStudentId, finalStudentName, targetRoom);
+                                                feeId, finalStudentId, finalStudentName, targetRoom, true);
                                         feeRef.set(roomFee)
                                                 .addOnSuccessListener(unused -> cb.onSuccess(feeId))
                                                 .addOnFailureListener(ex -> {
@@ -666,7 +882,8 @@ public class ResidenceRepository {
     private Fee buildAnnualRoomFee(@NonNull String feeId,
                                    @NonNull String studentId,
                                    @NonNull String studentName,
-                                   @NonNull Room room) {
+                                   @NonNull Room room,
+                                   boolean withHoldTimer) {
         LocalDate start = LocalDate.now();
         LocalDate end = start.plusMonths(ROOM_BILLING_MONTHS).minusDays(1);
         int billingDays = (int) ChronoUnit.DAYS.between(start, end) + 1;
@@ -675,6 +892,7 @@ public class ResidenceRepository {
         double monthlyRate = getMonthlyRoomRate(room.getType());
         double totalAmount = monthlyRate * ROOM_BILLING_MONTHS;
         String roomTypeLabel = Room.formatType(room.getType());
+        long nowMillis = System.currentTimeMillis();
 
         Fee fee = new Fee();
         fee.setFeeId(feeId);
@@ -695,8 +913,15 @@ public class ResidenceRepository {
         fee.setAmount(totalAmount);
         fee.setRoomTotalAmount(totalAmount);
         fee.setAmountInWords(FormatUtils.formatAmountInWords(totalAmount));
-        fee.setCreatedAt(Timestamp.now());
-        fee.setDueDate(new Timestamp(new Date(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000)));
+        fee.setCreatedAt(new Timestamp(new Date(nowMillis)));
+        if (withHoldTimer) {
+            Timestamp holdExpiry = new Timestamp(new Date(nowMillis + Constants.ROOM_HOLD_DURATION_MILLIS));
+            fee.setHoldExpiresAt(holdExpiry);
+            fee.setDueDate(holdExpiry);
+        } else {
+            fee.setHoldExpiresAt(null);
+            fee.setDueDate(null);
+        }
         fee.setStatus(Constants.STATUS_UNPAID);
         fee.setAdminId(null);
         fee.setItems(Collections.singletonList(new FeeLineItem(

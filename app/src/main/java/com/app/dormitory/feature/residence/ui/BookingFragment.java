@@ -3,6 +3,8 @@ package com.app.dormitory.feature.residence.ui;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -73,7 +75,13 @@ public class BookingFragment extends Fragment {
     @Nullable
     private Resource<List<Room>> lastRoomsResult;
     @NonNull
-    private Map<String, Integer> pendingRoomCounts = Collections.emptyMap();
+    private Map<String, List<Long>> pendingRoomExpirations = Collections.emptyMap();
+    private final Handler pendingRefreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable pendingRefreshRunnable = () -> {
+        if (binding != null && lastRoomsResult != null) {
+            renderRooms(lastRoomsResult);
+        }
+    };
 
     @Nullable
     @Override
@@ -117,8 +125,8 @@ public class BookingFragment extends Fragment {
             lastRoomsResult = result;
             renderRooms(result);
         });
-        model.getPendingRoomCountsState().observe(getViewLifecycleOwner(), counts -> {
-            pendingRoomCounts = counts != null ? counts : Collections.emptyMap();
+        model.getPendingRoomExpirationsState().observe(getViewLifecycleOwner(), expirations -> {
+            pendingRoomExpirations = expirations != null ? expirations : Collections.emptyMap();
             if (lastRoomsResult != null) {
                 renderRooms(lastRoomsResult);
             }
@@ -136,6 +144,9 @@ public class BookingFragment extends Fragment {
         super.onResume();
         if (!isHidden()) {
             loadCurrentStudentStatus();
+            if (binding != null && lastRoomsResult != null) {
+                renderRooms(lastRoomsResult);
+            }
         }
     }
 
@@ -153,6 +164,7 @@ public class BookingFragment extends Fragment {
             return;
         }
         if (hidden) {
+            pendingRefreshHandler.removeCallbacks(pendingRefreshRunnable);
             model.stopRooms();
             model.stopPendingRoomBookingCounts();
         } else {
@@ -164,6 +176,7 @@ public class BookingFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        pendingRefreshHandler.removeCallbacks(pendingRefreshRunnable);
         model.stopRooms();
         model.stopPendingRoomBookingCounts();
         binding.dormMapView.setOnBuildingSelectedListener(null);
@@ -224,6 +237,7 @@ public class BookingFragment extends Fragment {
     }
 
     private void renderRooms(Resource<List<Room>> result) {
+        pendingRefreshHandler.removeCallbacks(pendingRefreshRunnable);
         binding.roomsListContainer.removeAllViews();
         if (result.getStatus() == Resource.Status.LOADING) {
             binding.tvFloorTab.setText(R.string.res_rooms_map_loading);
@@ -252,23 +266,45 @@ public class BookingFragment extends Fragment {
 
         binding.tvFloorTab.setText(getString(R.string.res_rooms_map_count, rooms.size()));
         LayoutInflater inflater = LayoutInflater.from(requireContext());
+        long now = System.currentTimeMillis();
+        long earliestExpiration = Long.MAX_VALUE;
         for (Room room : rooms) {
             ResItemRoomCardBinding card = ResItemRoomCardBinding.inflate(inflater, binding.roomsListContainer, false);
             int capacity = Math.max(0, room.getCapacity());
             int occupied = Math.max(0, Math.min(capacity, room.getCurrentCount()));
-            Integer pendingObj = pendingRoomCounts.get(room.getRoomId());
-            int rawPending = pendingObj != null ? pendingObj : 0;
+            int rawPending = 0;
+            List<Long> roomExpirations = pendingRoomExpirations.get(room.getRoomId());
+            if (roomExpirations != null) {
+                for (Long exp : roomExpirations) {
+                    if (exp != null && exp > now) {
+                        rawPending++;
+                        if (exp < earliestExpiration) {
+                            earliestExpiration = exp;
+                        }
+                    }
+                }
+            }
             int pending = Math.max(0, Math.min(capacity - occupied, rawPending));
             int vacant = Math.max(0, capacity - occupied - pending);
 
             card.tvRoomCode.setText(room.getRoomId());
             renderBedPersonIcons(card.personIconsContainer, capacity, occupied, pending);
             card.tvRoomSubtitle.setText(roomTypeLabel(room.getType()));
-            card.btnRoomStatus.setText(getString(R.string.res_rooms_map_status, vacant));
+            if (vacant > 0) {
+                card.btnRoomStatus.setText(getString(R.string.res_rooms_map_status, vacant));
+                card.btnRoomStatus.setAlpha(1f);
+            } else {
+                card.btnRoomStatus.setText(R.string.res_rooms_map_status_full);
+                card.btnRoomStatus.setAlpha(0.55f);
+            }
             View.OnClickListener clickListener = v -> onRoomClicked(room, vacant);
             card.btnRoomStatus.setOnClickListener(clickListener);
             card.getRoot().setOnClickListener(clickListener);
             binding.roomsListContainer.addView(card.getRoot());
+        }
+        if (earliestExpiration < Long.MAX_VALUE) {
+            long delayMs = Math.max(250L, (earliestExpiration - now) + 250L);
+            pendingRefreshHandler.postDelayed(pendingRefreshRunnable, delayMs);
         }
     }
 
@@ -378,6 +414,14 @@ public class BookingFragment extends Fragment {
                         .show();
                 return;
             }
+            if (available <= 0) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(room.getRoomId())
+                        .setMessage(R.string.res_room_map_held_full)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+                return;
+            }
             double monthlyRate = ResidenceRepository.getMonthlyRoomRate(room.getType());
             double annualFee = ResidenceRepository.getAnnualRoomFee(room.getType());
             new MaterialAlertDialogBuilder(requireContext())
@@ -407,6 +451,9 @@ public class BookingFragment extends Fragment {
     private String mapBookingError(@Nullable String code) {
         if (Constants.ERR_ALREADY_HAS_ROOM.equals(code)) {
             return getString(R.string.res_err_already_has_room);
+        }
+        if (Constants.ERR_PENDING_ROOM_INVOICE.equals(code)) {
+            return getString(R.string.res_err_pending_room_invoice);
         }
         if (Constants.ERR_ROOM_FULL.equals(code)) {
             return getString(R.string.res_err_room_unavailable);

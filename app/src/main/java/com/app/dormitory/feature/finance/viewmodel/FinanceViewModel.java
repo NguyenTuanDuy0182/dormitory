@@ -24,6 +24,7 @@ public class FinanceViewModel extends ViewModel {
     private final MutableLiveData<Resource<Void>> createFeeEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> payFeeEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> collectFeeEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> expireHoldEvent = new MutableLiveData<>();
 
     private final MutableLiveData<Resource<List<Penalty>>> penaltiesState = new MutableLiveData<>();
     private final MutableLiveData<Resource<Penalty>> penaltyDetailState = new MutableLiveData<>();
@@ -55,6 +56,10 @@ public class FinanceViewModel extends ViewModel {
 
     public LiveData<Resource<Void>> getCollectFeeEvent() {
         return collectFeeEvent;
+    }
+
+    public LiveData<Resource<Void>> getExpireHoldEvent() {
+        return expireHoldEvent;
     }
 
     public LiveData<Resource<List<Penalty>>> getPenaltiesState() {
@@ -198,6 +203,25 @@ public class FinanceViewModel extends ViewModel {
                 collectFeeEvent.postValue(Resource.error(errorMessage));
             }
         });
+    }
+
+    public void expireRoomHold(@NonNull String feeId) {
+        expireHoldEvent.setValue(Resource.loading());
+        repository.expireRoomHold(feeId, new ResultCallback<>() {
+            @Override
+            public void onSuccess(Void data) {
+                expireHoldEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                expireHoldEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void consumeExpireHoldEvent() {
+        expireHoldEvent.setValue(null);
     }
 
     public void loadPenalties(@Nullable String studentId, @Nullable String status) {

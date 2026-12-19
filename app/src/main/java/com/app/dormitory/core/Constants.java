@@ -53,6 +53,7 @@ public final class Constants {
     public static final String FEE_TYPE_SERVICE = "SERVICE";
     public static final String FEE_TYPE_INTERNET = "INTERNET";
     public static final String FEE_TYPE_OTHER = "OTHER";
+    public static final long ROOM_HOLD_DURATION_MILLIS = 20L * 60L * 1000L;
     public static final String DEFAULT_ISSUER_UNIT = "Ban Quản lý Ký túc xá Sinh viên";
     public static final String DEFAULT_TAX_CODE = "0300942001";
 
@@ -130,6 +131,8 @@ public final class Constants {
     public static final String ERR_ROOM_FULL = "ROOM_FULL";
     public static final String ERR_SAME_ROOM = "SAME_ROOM";
     public static final String ERR_ALREADY_HAS_ROOM = "ALREADY_HAS_ROOM";
+    public static final String ERR_PENDING_ROOM_INVOICE = "PENDING_ROOM_INVOICE";
+    public static final String ERR_BOOKING_EXPIRED = "BOOKING_EXPIRED";
     public static final String ERR_DUPLICATE_PLATE = "DUPLICATE_PLATE";
 
     // Error Codes (Finance)

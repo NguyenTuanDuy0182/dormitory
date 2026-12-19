@@ -72,13 +72,16 @@
     <string name="res_rooms_map_count">%1$d phòng còn chỗ</string>
     <string name="res_rooms_map_loading">Đang tải danh sách phòng…</string>
     <string name="res_rooms_map_status">Trống %1$d chỗ</string>
+    <string name="res_rooms_map_status_full">Tạm hết chỗ</string>
     <string name="res_room_map_detail">Còn %1$d/%2$d chỗ.</string>
+    <string name="res_room_map_held_full">Phòng này hiện không còn chỗ trống (đã có người ở hoặc đang được giữ chỗ chờ thanh toán). Vui lòng chọn phòng khác.</string>
     <string name="res_room_map_book_confirm">%1$s • Còn %2$d/%3$d chỗ.\nTiền phòng 12 tháng: %4$s (%5$s/tháng).\n\nBạn sẽ được xếp vào phòng ngay sau khi hoàn tất thanh toán.</string>
     <string name="res_room_map_already_assigned">Còn %1$d/%2$d chỗ.\n\nBạn hiện đang ở phòng %3$s. Liên hệ Ban quản lý KTX nếu cần chuyển phòng.</string>
     <string name="res_btn_book_bed">Đặt giường &amp; Thanh toán</string>
     <string name="res_msg_book_bed_success">Đã tạo hóa đơn phòng %1$s. Vui lòng hoàn tất thanh toán để nhận giường.</string>
     <string name="res_err_already_has_room">Bạn đã có phòng nội trú rồi.</string>
-    <string name="res_err_room_unavailable">Phòng này đã hết chỗ hoặc không thể đặt.</string>
+    <string name="res_err_pending_room_invoice">Bạn đã được Ban quản lý xếp phòng và có hóa đơn tiền phòng chờ thanh toán. Vui lòng vào mục Tài chính để hoàn tất thanh toán.</string>
+    <string name="res_err_room_unavailable">Phòng này đã hết chỗ hoặc đang được giữ hết chỗ.</string>
     <string name="res_err_permission_denied">Bạn không có quyền thực hiện thao tác này.</string>
     <string name="res_rooms_map_index">Firestore chưa có chỉ mục cho bộ lọc này.</string>
     <string name="res_rooms_map_error">Không tải được danh sách phòng.</string>

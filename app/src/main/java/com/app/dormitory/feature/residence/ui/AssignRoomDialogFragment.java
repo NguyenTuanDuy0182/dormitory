@@ -21,7 +21,9 @@ import com.app.dormitory.feature.residence.viewmodel.ResidenceViewModel;
 import com.app.dormitory.model.Room;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 public class AssignRoomDialogFragment extends DialogFragment {
 
@@ -31,6 +33,10 @@ public class AssignRoomDialogFragment extends DialogFragment {
     private ResDialogAssignRoomBinding binding;
     private ResidenceViewModel viewModel;
     private final List<Room> availableRooms = new ArrayList<>();
+    @NonNull
+    private List<Room> latestRooms = Collections.emptyList();
+    @NonNull
+    private Map<String, List<Long>> pendingRoomExpirations = Collections.emptyMap();
     @Nullable
     private String selectedRoomId;
 
@@ -77,18 +83,15 @@ public class AssignRoomDialogFragment extends DialogFragment {
                 return;
             }
             if (resource.getStatus() == Resource.Status.SUCCESS && resource.getData() != null) {
-                availableRooms.clear();
-                List<String> labels = new ArrayList<>();
-                for (Room room : resource.getData()) {
-                    if (!Constants.ROOM_TYPE_GUEST.equals(room.getType())) {
-                        availableRooms.add(room);
-                        labels.add(room.getRoomId() + " (Dãy " + room.getWing()
-                                + " • " + room.getCurrentCount() + "/" + room.getCapacity() + ")");
-                    }
-                }
-                ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                        requireContext(), android.R.layout.simple_dropdown_item_1line, labels);
-                binding.actvAssignRoom.setAdapter(adapter);
+                latestRooms = resource.getData();
+                refreshRoomDropdown();
+            }
+        });
+
+        viewModel.getPendingRoomExpirationsState().observe(this, expirations -> {
+            pendingRoomExpirations = expirations != null ? expirations : Collections.emptyMap();
+            if (binding != null && !latestRooms.isEmpty()) {
+                refreshRoomDropdown();
             }
         });
 
@@ -100,8 +103,15 @@ public class AssignRoomDialogFragment extends DialogFragment {
                 binding.pbAssignRoom.setVisibility(View.VISIBLE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 binding.pbAssignRoom.setVisibility(View.GONE);
+                boolean createdPendingInvoice = Boolean.TRUE.equals(resource.getData());
                 viewModel.consumeAllocateRoomEvent();
-                Toast.makeText(requireContext(), "Xếp phòng thành công", Toast.LENGTH_SHORT).show();
+                Toast.makeText(
+                        requireContext(),
+                        createdPendingInvoice
+                                ? "Đã tạo hóa đơn tiền phòng 12 tháng. Sinh viên sẽ vào phòng sau khi thanh toán."
+                                : "Chuyển phòng thành công",
+                        createdPendingInvoice ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT
+                ).show();
                 getParentFragmentManager().setFragmentResult(REQUEST_KEY, new Bundle());
                 dismiss();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
@@ -112,13 +122,66 @@ public class AssignRoomDialogFragment extends DialogFragment {
         });
 
         viewModel.loadRooms(null, null, true);
+        viewModel.loadPendingRoomBookingCounts();
         return dialog;
+    }
+
+    private void refreshRoomDropdown() {
+        if (binding == null || !isAdded()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        availableRooms.clear();
+        List<String> labels = new ArrayList<>();
+        boolean selectedStillAvailable = false;
+
+        for (Room room : latestRooms) {
+            if (Constants.ROOM_TYPE_GUEST.equals(room.getType())) {
+                continue;
+            }
+            int activePending = countActivePending(room.getRoomId(), now);
+            int usedSlots = room.getCurrentCount() + activePending;
+            if (usedSlots >= room.getCapacity()) {
+                continue;
+            }
+            availableRooms.add(room);
+            if (room.getRoomId().equals(selectedRoomId)) {
+                selectedStillAvailable = true;
+            }
+            String pendingSuffix = activePending > 0 ? " • " + activePending + " chờ TT" : "";
+            labels.add(room.getRoomId() + " (Dãy " + room.getWing()
+                    + " • " + room.getCurrentCount() + "/" + room.getCapacity()
+                    + pendingSuffix + ")");
+        }
+        if (!selectedStillAvailable) {
+            selectedRoomId = null;
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                requireContext(), android.R.layout.simple_dropdown_item_1line, labels);
+        binding.actvAssignRoom.setAdapter(adapter);
+    }
+
+    private int countActivePending(@Nullable String roomId, long now) {
+        if (TextUtils.isEmpty(roomId)) {
+            return 0;
+        }
+        List<Long> expirations = pendingRoomExpirations.get(roomId);
+        if (expirations == null || expirations.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (Long exp : expirations) {
+            if (exp != null && exp > now) {
+                count++;
+            }
+        }
+        return count;
     }
 
     @NonNull
     private String mapError(@Nullable String code) {
         if (Constants.ERR_ROOM_FULL.equals(code)) {
-            return "Phòng đích đã đầy hoặc không thể xếp ở.";
+            return "Phòng đích đã đầy hoặc đang được giữ hết chỗ.";
         }
         if (Constants.ERR_SAME_ROOM.equals(code)) {
             return "Sinh viên hiện đang ở chính phòng này.";
@@ -131,6 +194,10 @@ public class AssignRoomDialogFragment extends DialogFragment {
 
     @Override
     public void onDestroyView() {
+        if (viewModel != null) {
+            viewModel.stopRooms();
+            viewModel.stopPendingRoomBookingCounts();
+        }
         super.onDestroyView();
         binding = null;
     }

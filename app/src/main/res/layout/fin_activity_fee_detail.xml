@@ -139,6 +139,20 @@
                             android:textColor="@color/text_muted"
                             android:textSize="12sp"
                             android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tv_fee_hold_countdown"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_fin_countdown_banner"
+                            android:gravity="center"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="6dp"
+                            android:textColor="@color/bed_pending"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
                     </LinearLayout>
 
                     <View

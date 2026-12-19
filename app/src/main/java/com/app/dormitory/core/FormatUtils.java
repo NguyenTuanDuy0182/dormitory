@@ -410,6 +410,12 @@ public final class FormatUtils {
         if (Constants.ERR_ROOM_FULL.equals(code)) {
             return "Phòng này đã hết chỗ hoặc không thể xếp ở. Vui lòng chọn phòng khác.";
         }
+        if (Constants.ERR_BOOKING_EXPIRED.equals(code)) {
+            return "Hết thời gian giữ chỗ 20 phút. Vui lòng đặt phòng lại.";
+        }
+        if (Constants.ERR_PENDING_ROOM_INVOICE.equals(code)) {
+            return "Bạn đã được Ban quản lý xếp phòng và có hóa đơn tiền phòng chờ thanh toán. Vui lòng vào mục Tài chính để thanh toán.";
+        }
         if (Constants.ERR_ALREADY_SETTLED.equals(code)) {
             return "Khoản phạt này đã thu hoặc đã được miễn.";
         }
@@ -432,6 +438,14 @@ public final class FormatUtils {
             return "Không có kết nối mạng. Vui lòng thử lại.";
         }
         return code != null ? code : fallback;
+    }
+
+    @NonNull
+    public static String formatCountdown(long remainingMillis) {
+        long totalSeconds = Math.max(0L, (remainingMillis + 999L) / 1000L);
+        long minutes = totalSeconds / 60L;
+        long seconds = totalSeconds % 60L;
+        return String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
     private static void applyBadgeStyle(@NonNull TextView view,

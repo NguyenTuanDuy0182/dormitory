@@ -1,5 +1,6 @@
 package com.app.dormitory.model;
 
+import com.app.dormitory.core.Constants;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.Exclude;
 
@@ -28,6 +29,7 @@ public class Fee {
     private String amountInWords;
     private Timestamp createdAt;
     private Timestamp dueDate;
+    private Timestamp holdExpiresAt;
     private String status;
     private String paymentMethod;
     private String txRef;
@@ -86,6 +88,32 @@ public class Fee {
     @Exclude
     public long getCollectedTimeMillis() {
         return collectedAt != null ? collectedAt.toDate().getTime() : 0L;
+    }
+
+    @Exclude
+    public long getHoldExpiresTimeMillis() {
+        return holdExpiresAt != null ? holdExpiresAt.toDate().getTime() : 0L;
+    }
+
+    @Exclude
+    public boolean hasRoomHoldTimer() {
+        return Constants.FEE_TYPE_ROOM.equals(feeType)
+                && Constants.STATUS_UNPAID.equals(status)
+                && holdExpiresAt != null;
+    }
+
+    @Exclude
+    public long getEffectiveHoldExpiresTimeMillis() {
+        return getHoldExpiresTimeMillis();
+    }
+
+    @Exclude
+    public boolean isRoomHoldExpired() {
+        if (!hasRoomHoldTimer()) {
+            return false;
+        }
+        long expiresAt = getEffectiveHoldExpiresTimeMillis();
+        return expiresAt > 0L && expiresAt <= System.currentTimeMillis();
     }
 
     @Exclude
@@ -372,6 +400,14 @@ public class Fee {
 
     public void setDueDate(Timestamp dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public Timestamp getHoldExpiresAt() {
+        return holdExpiresAt;
+    }
+
+    public void setHoldExpiresAt(Timestamp holdExpiresAt) {
+        this.holdExpiresAt = holdExpiresAt;
     }
 
     public String getStatus() {
