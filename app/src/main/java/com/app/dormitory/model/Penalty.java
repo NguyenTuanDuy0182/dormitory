@@ -14,6 +14,7 @@ public class Penalty {
     private String status;
     private String wardenId;
     private String wardenName;
+    private String paymentMethod;
     private String receiptNo;
     private Timestamp paidAt;
 
@@ -100,6 +101,14 @@ public class Penalty {
 
     public void setWardenName(String wardenName) {
         this.wardenName = wardenName;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(String paymentMethod) {
+        this.paymentMethod = paymentMethod;
     }
 
     public String getReceiptNo() {
