@@ -3,8 +3,9 @@ package com.app.dormitory.feature.finance.ui;
 import android.app.Dialog;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
-import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -30,34 +31,67 @@ import com.bumptech.glide.request.target.Target;
 public class FeePayDialogFragment extends DialogFragment {
 
     public static final String REQUEST_KEY = "fee_pay_result";
+    public static final String MODE_FEE = "FEE";
+    public static final String MODE_PENALTY = "PENALTY";
+
+    private static final String ARG_ITEM_TYPE = "arg_item_type";
     private static final String ARG_FEE_ID = "arg_fee_id";
+    private static final String ARG_ITEM_TITLE = "arg_item_title";
     private static final String ARG_AMOUNT = "arg_amount";
     private static final String ARG_STUDENT_ID = "arg_student_id";
-    private static final String[] METHOD_CODES = {
-            Constants.PAYMENT_BANK_TRANSFER,
-            Constants.PAYMENT_MOMO,
-            Constants.PAYMENT_CASH
-    };
+    private static final int FALLBACK_QR_PX = 520;
 
     private FinDialogFeePayBinding binding;
     private FinanceViewModel viewModel;
-    private int selectedMethodIndex = 0;
-    private double feeAmount = 0;
+    @Nullable
+    private AlertDialog alertDialog;
+    private double itemAmount = 0;
     private String transferContent = "";
-    private boolean qrLoaded = false;
 
     public static FeePayDialogFragment newInstance(@NonNull String feeId) {
-        return newInstance(feeId, 0, null);
+        return newInstanceForFee(feeId, 0, null, null);
     }
 
     public static FeePayDialogFragment newInstance(@NonNull String feeId,
                                                    double amount,
                                                    @Nullable String studentId) {
+        return newInstanceForFee(feeId, amount, studentId, null);
+    }
+
+    public static FeePayDialogFragment newInstanceForFee(@NonNull String feeId,
+                                                         double amount,
+                                                         @Nullable String studentId,
+                                                         @Nullable String title) {
+        return createInstance(MODE_FEE, feeId, amount, studentId, title);
+    }
+
+    public static FeePayDialogFragment newInstanceForFee(@NonNull String feeId,
+                                                         double amount,
+                                                         @Nullable String studentId,
+                                                         @Nullable String title,
+                                                         @Nullable String subtitle) {
+        return createInstance(MODE_FEE, feeId, amount, studentId, title);
+    }
+
+    public static FeePayDialogFragment newInstanceForPenalty(@NonNull String penaltyId,
+                                                             double amount,
+                                                             @Nullable String studentId,
+                                                             @Nullable String title) {
+        return createInstance(MODE_PENALTY, penaltyId, amount, studentId, title);
+    }
+
+    private static FeePayDialogFragment createInstance(@NonNull String mode,
+                                                       @NonNull String itemId,
+                                                       double amount,
+                                                       @Nullable String studentId,
+                                                       @Nullable String title) {
         FeePayDialogFragment fragment = new FeePayDialogFragment();
         Bundle args = new Bundle();
-        args.putString(ARG_FEE_ID, feeId);
+        args.putString(ARG_ITEM_TYPE, mode);
+        args.putString(ARG_FEE_ID, itemId);
         args.putDouble(ARG_AMOUNT, amount);
         args.putString(ARG_STUDENT_ID, studentId);
+        args.putString(ARG_ITEM_TITLE, title);
         fragment.setArguments(args);
         return fragment;
     }
@@ -69,143 +103,74 @@ public class FeePayDialogFragment extends DialogFragment {
         viewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
 
         Bundle args = getArguments() != null ? getArguments() : new Bundle();
-        String feeId = args.getString(ARG_FEE_ID, "");
-        feeAmount = args.getDouble(ARG_AMOUNT, 0);
+        String itemType = args.getString(ARG_ITEM_TYPE, MODE_FEE);
+        String itemId = args.getString(ARG_FEE_ID, "");
+        itemAmount = args.getDouble(ARG_AMOUNT, 0);
         String studentId = args.getString(ARG_STUDENT_ID, "");
-        transferContent = VietQrGenerator.buildTransferContent(feeId, studentId);
+        String rawTitle = args.getString(ARG_ITEM_TITLE, "");
+        boolean isPenalty = MODE_PENALTY.equals(itemType);
 
-        String[] methodLabels = {
-                FormatUtils.formatPaymentMethod(Constants.PAYMENT_BANK_TRANSFER),
-                FormatUtils.formatPaymentMethod(Constants.PAYMENT_MOMO),
-                FormatUtils.formatPaymentMethod(Constants.PAYMENT_CASH)
-        };
+        String displayTitle = !TextUtils.isEmpty(rawTitle)
+                ? rawTitle
+                : getString(isPenalty ? R.string.fin_default_penalty_title : R.string.fin_default_fee_title);
+        binding.tvPayItemTitle.setText(displayTitle);
+        binding.tvPayItemAmount.setText(itemAmount > 0 ? FormatUtils.formatCurrency(itemAmount) : "—");
 
-        ArrayAdapter<String> methodAdapter = new ArrayAdapter<>(
-                requireContext(), android.R.layout.simple_dropdown_item_1line, methodLabels);
-        binding.actvPaymentMethod.setAdapter(methodAdapter);
-        binding.actvPaymentMethod.setText(methodLabels[0], false);
-        binding.actvPaymentMethod.setOnItemClickListener((parent, view, position, id) -> {
-            selectedMethodIndex = position;
-            updatePaymentModeUi();
-        });
+        transferContent = VietQrGenerator.buildTransferContent(itemId, studentId);
+        String paymentCode = transferContent.replace(" ", "");
+        if (paymentCode.length() < 4) {
+            paymentCode = "KTXQR" + paymentCode;
+        }
+        final String resolvedTxRef = paymentCode;
 
-        binding.btnCopyAccount.setOnClickListener(v -> {
-            String target = METHOD_CODES[selectedMethodIndex].equals(Constants.PAYMENT_MOMO)
-                    ? Constants.MOMO_RECEIVER_PHONE
-                    : Constants.VIETQR_ACCOUNT_NO;
-            FormatUtils.copyToClipboard(requireContext(), "account", target, "Đã sao chép " + target);
-        });
+        binding.tvPayInvoiceId.setText(!TextUtils.isEmpty(itemId) ? itemId : "—");
+        binding.tvPayPaymentCode.setText(resolvedTxRef);
+        binding.tvPayBankAccount.setText(
+                Constants.VIETQR_BANK_NAME + " • " + Constants.VIETQR_ACCOUNT_NO);
+        binding.tvQrCaption.setText("Nội dung CK: " + transferContent);
 
-        binding.btnCopyContent.setOnClickListener(v ->
+        binding.tvPayPaymentCode.setOnClickListener(v ->
                 FormatUtils.copyToClipboard(
-                        requireContext(), "transfer_content", transferContent, "Đã sao chép nội dung CK"));
+                        requireContext(), "payment_code", resolvedTxRef, "Đã sao chép mã thanh toán"));
 
-        binding.btnFillSampleRef.setOnClickListener(v -> {
-            binding.etTxRef.setText(transferContent.replace(" ", ""));
-            binding.tilTxRef.setError(null);
-        });
+        loadVietQr();
 
-        updatePaymentModeUi();
-
-        AlertDialog dialog = new AlertDialog.Builder(requireContext())
-                .setTitle(R.string.fin_title_pay_fee)
+        alertDialog = new AlertDialog.Builder(requireContext())
+                .setTitle(isPenalty ? R.string.fin_title_pay_penalty : R.string.fin_title_pay_fee)
                 .setView(binding.getRoot())
                 .setNegativeButton(R.string.common_cancel, null)
-                .setPositiveButton(R.string.fin_btn_submit_payment, null)
+                .setPositiveButton(R.string.fin_btn_confirm_paid, null)
                 .create();
 
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    binding.tvFeePayError.setVisibility(View.GONE);
-                    binding.tilTxRef.setError(null);
-
-                    String txRef = binding.etTxRef.getText() != null
-                            ? binding.etTxRef.getText().toString().trim() : "";
-                    if (txRef.length() < 4) {
-                        binding.tilTxRef.setError("Mã giao dịch tối thiểu 4 ký tự");
-                        return;
-                    }
-                    viewModel.submitPayment(feeId, METHOD_CODES[selectedMethodIndex], txRef);
-                }));
-
-        viewModel.getPayFeeEvent().observe(this, resource -> {
-            if (resource == null || binding == null) {
+        alertDialog.setOnShowListener(d -> {
+            Button positiveBtn = ((AlertDialog) d).getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positiveBtn == null) {
                 return;
             }
-            if (resource.getStatus() == Resource.Status.LOADING) {
-                binding.pbFeePay.setVisibility(View.VISIBLE);
-            } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                binding.pbFeePay.setVisibility(View.GONE);
-                viewModel.consumePayFeeEvent();
-                Toast.makeText(requireContext(), "Đã gửi xác nhận thanh toán", Toast.LENGTH_SHORT).show();
-                getParentFragmentManager().setFragmentResult(REQUEST_KEY, new Bundle());
-                dismiss();
-            } else if (resource.getStatus() == Resource.Status.ERROR) {
-                binding.pbFeePay.setVisibility(View.GONE);
-                viewModel.consumePayFeeEvent();
-                binding.tvFeePayError.setText(
-                        FormatUtils.mapError(resource.getMessage(), "Không thể gửi thanh toán."));
-                binding.tvFeePayError.setVisibility(View.VISIBLE);
-            }
+            positiveBtn.setOnClickListener(v -> {
+                binding.tvFeePayError.setVisibility(View.GONE);
+                if (isPenalty) {
+                    viewModel.completePenaltyPayment(
+                            itemId, Constants.PAYMENT_BANK_TRANSFER, resolvedTxRef);
+                } else {
+                    viewModel.completeFeePayment(
+                            itemId, Constants.PAYMENT_BANK_TRANSFER, resolvedTxRef);
+                }
+            });
         });
 
-        return dialog;
+        viewModel.getPayFeeEvent().observe(this, resource -> handlePayEvent(resource, false));
+        viewModel.getPayPenaltyEvent().observe(this, resource -> handlePayEvent(resource, true));
+
+        return alertDialog;
     }
 
-    private void updatePaymentModeUi() {
+    private void loadVietQr() {
         if (binding == null) {
             return;
         }
-        String method = METHOD_CODES[selectedMethodIndex];
-        String amountText = feeAmount > 0 ? FormatUtils.formatCurrency(feeAmount) : "Theo hóa đơn";
-
-        if (Constants.PAYMENT_BANK_TRANSFER.equals(method)) {
-            binding.tvQrTitle.setVisibility(View.VISIBLE);
-            binding.tvQrTitle.setText(R.string.fin_vietqr_title);
-            binding.layoutQrPreview.setVisibility(View.VISIBLE);
-            binding.layoutCopyActions.setVisibility(View.VISIBLE);
-            binding.btnCopyAccount.setText(R.string.fin_btn_copy_account);
-            binding.btnFillSampleRef.setVisibility(View.VISIBLE);
-            binding.tvPaymentDetails.setText(
-                    "Ngân hàng: " + Constants.VIETQR_BANK_NAME
-                            + "\nSố tài khoản: " + Constants.VIETQR_ACCOUNT_NO
-                            + "\nChủ tài khoản: " + Constants.VIETQR_ACCOUNT_NAME
-                            + "\nSố tiền: " + amountText
-                            + "\nNội dung CK: " + transferContent
-            );
-            loadVietQrOnce();
-        } else if (Constants.PAYMENT_MOMO.equals(method)) {
-            binding.tvQrTitle.setVisibility(View.VISIBLE);
-            binding.tvQrTitle.setText(R.string.fin_momo_title);
-            binding.layoutQrPreview.setVisibility(View.GONE);
-            binding.tvVietqrError.setVisibility(View.GONE);
-            binding.layoutCopyActions.setVisibility(View.VISIBLE);
-            binding.btnCopyAccount.setText(R.string.fin_btn_copy_phone);
-            binding.btnFillSampleRef.setVisibility(View.VISIBLE);
-            binding.tvPaymentDetails.setText(
-                    "Ví MoMo KTX: " + Constants.MOMO_RECEIVER_PHONE
-                            + "\nChủ ví: " + Constants.VIETQR_ACCOUNT_NAME
-                            + "\nSố tiền: " + amountText
-                            + "\nNội dung chuyển: " + transferContent
-            );
-        } else {
-            binding.tvQrTitle.setVisibility(View.GONE);
-            binding.layoutQrPreview.setVisibility(View.GONE);
-            binding.tvVietqrError.setVisibility(View.GONE);
-            binding.layoutCopyActions.setVisibility(View.GONE);
-            binding.btnFillSampleRef.setVisibility(View.GONE);
-            binding.tvPaymentDetails.setText(R.string.fin_cash_instruction);
-        }
-    }
-
-    private void loadVietQrOnce() {
-        if (qrLoaded || binding == null) {
-            return;
-        }
         binding.pbVietqrLoading.setVisibility(View.VISIBLE);
-        binding.tvVietqrError.setVisibility(View.GONE);
-
-        VietQrGenerator.fetchVietQrPng(feeAmount, transferContent, new ResultCallback<byte[]>() {
+        VietQrGenerator.fetchVietQrPng(itemAmount, transferContent, new ResultCallback<byte[]>() {
             @Override
             public void onSuccess(@Nullable byte[] pngBytes) {
                 if (binding == null || !isAdded()) {
@@ -213,27 +178,26 @@ public class FeePayDialogFragment extends DialogFragment {
                 }
                 binding.pbVietqrLoading.setVisibility(View.GONE);
                 if (pngBytes != null && pngBytes.length > 0) {
-                    qrLoaded = true;
                     Glide.with(FeePayDialogFragment.this)
                             .load(pngBytes)
                             .into(binding.ivVietqrCode);
                 } else {
-                    loadFallbackQr();
+                    loadFallbackVietQr();
                 }
             }
 
             @Override
             public void onError(@NonNull String errorMessage) {
-                loadFallbackQr();
+                loadFallbackVietQr();
             }
         });
     }
 
-    private void loadFallbackQr() {
+    private void loadFallbackVietQr() {
         if (binding == null || !isAdded()) {
             return;
         }
-        String fallbackUrl = VietQrGenerator.buildFallbackQrUrl(feeAmount, transferContent);
+        String fallbackUrl = VietQrGenerator.buildFallbackQrUrl(itemAmount, transferContent);
         Glide.with(this)
                 .load(fallbackUrl)
                 .listener(new RequestListener<Drawable>() {
@@ -242,19 +206,20 @@ public class FeePayDialogFragment extends DialogFragment {
                                                 @NonNull Target<Drawable> target, boolean isFirstResource) {
                         if (binding != null) {
                             binding.pbVietqrLoading.setVisibility(View.GONE);
-                            binding.tvVietqrError.setVisibility(View.VISIBLE);
+                            binding.ivVietqrCode.setImageBitmap(
+                                    VietQrGenerator.createMockQrBitmap(
+                                            transferContent + "|" + Math.round(itemAmount),
+                                            FALLBACK_QR_PX));
                         }
-                        return false;
+                        return true;
                     }
 
                     @Override
                     public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model,
                                                    Target<Drawable> target, @NonNull DataSource dataSource,
                                                    boolean isFirstResource) {
-                        qrLoaded = true;
                         if (binding != null) {
                             binding.pbVietqrLoading.setVisibility(View.GONE);
-                            binding.tvVietqrError.setVisibility(View.GONE);
                         }
                         return false;
                     }
@@ -262,9 +227,57 @@ public class FeePayDialogFragment extends DialogFragment {
                 .into(binding.ivVietqrCode);
     }
 
+    private void handlePayEvent(@Nullable Resource<Void> resource, boolean isPenaltyEvent) {
+        if (resource == null || binding == null) {
+            return;
+        }
+        if (resource.getStatus() == Resource.Status.LOADING) {
+            setConfirmLoading(true);
+        } else if (resource.getStatus() == Resource.Status.SUCCESS) {
+            setConfirmLoading(false);
+            if (isPenaltyEvent) {
+                viewModel.consumePayPenaltyEvent();
+            } else {
+                viewModel.consumePayFeeEvent();
+            }
+            Toast.makeText(
+                    requireContext(),
+                    isPenaltyEvent
+                            ? "Đã thanh toán khoản phạt thành công"
+                            : "Đã thanh toán hóa đơn thành công",
+                    Toast.LENGTH_SHORT
+            ).show();
+            getParentFragmentManager().setFragmentResult(REQUEST_KEY, new Bundle());
+            dismiss();
+        } else if (resource.getStatus() == Resource.Status.ERROR) {
+            setConfirmLoading(false);
+            if (isPenaltyEvent) {
+                viewModel.consumePayPenaltyEvent();
+            } else {
+                viewModel.consumePayFeeEvent();
+            }
+            binding.tvFeePayError.setText(
+                    FormatUtils.mapError(resource.getMessage(), "Không thể hoàn tất thanh toán."));
+            binding.tvFeePayError.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void setConfirmLoading(boolean loading) {
+        if (binding != null) {
+            binding.pbFeePay.setVisibility(loading ? View.VISIBLE : View.GONE);
+        }
+        if (alertDialog != null) {
+            Button positiveBtn = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positiveBtn != null) {
+                positiveBtn.setEnabled(!loading);
+            }
+        }
+    }
+
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        alertDialog = null;
         binding = null;
     }
 }

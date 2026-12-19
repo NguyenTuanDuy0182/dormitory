@@ -74,6 +74,15 @@ public class PenaltyDetailActivity extends AppCompatActivity {
             );
         });
 
+        binding.btnOpenPayPenalty.setOnClickListener(v -> {
+            double amount = currentPenalty != null ? currentPenalty.getAmount() : 0;
+            String stuId = currentPenalty != null ? currentPenalty.getStudentId() : null;
+            String title = currentPenalty != null && !TextUtils.isEmpty(currentPenalty.getDescription())
+                    ? currentPenalty.getDescription() : getString(R.string.fin_default_penalty_title);
+            FeePayDialogFragment.newInstanceForPenalty(penaltyId, amount, stuId, title)
+                    .show(getSupportFragmentManager(), "penalty_pay");
+        });
+
         binding.btnEditWaivePenalty.setOnClickListener(v -> {
             if (currentPenalty == null) {
                 return;
@@ -86,6 +95,9 @@ public class PenaltyDetailActivity extends AppCompatActivity {
                     .show(getSupportFragmentManager(), "edit_penalty");
         });
 
+        getSupportFragmentManager().setFragmentResultListener(
+                FeePayDialogFragment.REQUEST_KEY, this, (key, bundle) ->
+                        viewModel.loadPenaltyDetail(penaltyId));
         getSupportFragmentManager().setFragmentResultListener(
                 EditPenaltyDialogFragment.REQUEST_KEY, this, (key, bundle) ->
                         viewModel.loadPenaltyDetail(penaltyId));
@@ -142,12 +154,15 @@ public class PenaltyDetailActivity extends AppCompatActivity {
         FormatUtils.applyStatusBadge(binding.tvPenaltyDetailStatus, p.getStatus());
 
         List<Pair<String, String>> rows = new ArrayList<>();
-        rows.add(Pair.create("Mã phạt", nonEmpty(p.getPenaltyId())));
+        rows.add(Pair.create("Mã biên bản", nonEmpty(p.getPenaltyId())));
         rows.add(Pair.create("Sinh viên", formatStudent(p.getStudentName(), p.getStudentId())));
         rows.add(Pair.create("Ngày lập", FormatUtils.formatDateTime(p.getDateTimeMillis())));
         rows.add(Pair.create("Trạng thái", FormatUtils.formatStatusLabel(this, p.getStatus())));
         rows.add(Pair.create("Nội dung vi phạm", nonEmpty(p.getDescription())));
 
+        if (!TextUtils.isEmpty(p.getPaymentMethod())) {
+            rows.add(Pair.create("Phương thức", FormatUtils.formatPaymentMethod(p.getPaymentMethod())));
+        }
         if (!TextUtils.isEmpty(p.getWardenId())) {
             String collector = !TextUtils.isEmpty(p.getWardenName())
                     ? p.getWardenName() + " (" + p.getWardenId() + ")"
@@ -158,7 +173,7 @@ public class PenaltyDetailActivity extends AppCompatActivity {
             rows.add(Pair.create("Thời gian thu", FormatUtils.formatDateTime(p.getPaidTimeMillis())));
         }
         if (!TextUtils.isEmpty(p.getReceiptNo())) {
-            rows.add(Pair.create("Số biên lai", p.getReceiptNo()));
+            rows.add(Pair.create("Số biên lai / GD", p.getReceiptNo()));
         }
 
         FormatUtils.populateInfoRows(
@@ -179,25 +194,35 @@ public class PenaltyDetailActivity extends AppCompatActivity {
 
         if (isPaid) {
             binding.tvPenaltySettledNotice.setText(R.string.fin_paid_notice);
-            binding.tvPenaltySettledNotice.setBackgroundResource(R.drawable.bg_stat_green);
             binding.tvPenaltySettledNotice.setTextColor(
                     ContextCompat.getColor(this, R.color.status_paid_text));
             binding.tvPenaltySettledNotice.setVisibility(View.VISIBLE);
+            binding.btnOpenPayPenalty.setVisibility(View.GONE);
             binding.groupWardenActions.setVisibility(View.GONE);
         } else if (isWaived) {
             binding.tvPenaltySettledNotice.setText(R.string.fin_waived_notice);
-            binding.tvPenaltySettledNotice.setBackgroundResource(R.drawable.bg_card_rounded);
             binding.tvPenaltySettledNotice.setTextColor(
                     ContextCompat.getColor(this, R.color.text_muted));
             binding.tvPenaltySettledNotice.setVisibility(View.VISIBLE);
+            binding.btnOpenPayPenalty.setVisibility(View.GONE);
             binding.groupWardenActions.setVisibility(isCollector ? View.VISIBLE : View.GONE);
             binding.layoutCollectPenalty.setVisibility(View.GONE);
             binding.tilReceiptNo.setVisibility(View.GONE);
         } else {
-            binding.tvPenaltySettledNotice.setVisibility(View.GONE);
-            binding.groupWardenActions.setVisibility(isCollector ? View.VISIBLE : View.GONE);
-            binding.layoutCollectPenalty.setVisibility(View.VISIBLE);
-            binding.tilReceiptNo.setVisibility(View.VISIBLE);
+            if (isCollector) {
+                binding.tvPenaltySettledNotice.setVisibility(View.GONE);
+                binding.btnOpenPayPenalty.setVisibility(View.VISIBLE);
+                binding.groupWardenActions.setVisibility(View.VISIBLE);
+                binding.layoutCollectPenalty.setVisibility(View.VISIBLE);
+                binding.tilReceiptNo.setVisibility(View.VISIBLE);
+            } else {
+                binding.groupWardenActions.setVisibility(View.GONE);
+                binding.btnOpenPayPenalty.setVisibility(View.VISIBLE);
+                binding.tvPenaltySettledNotice.setText(R.string.fin_student_penalty_note);
+                binding.tvPenaltySettledNotice.setTextColor(
+                        ContextCompat.getColor(this, R.color.text_secondary));
+                binding.tvPenaltySettledNotice.setVisibility(View.VISIBLE);
+            }
         }
     }
 

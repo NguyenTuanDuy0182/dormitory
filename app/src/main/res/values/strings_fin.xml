@@ -1,22 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Member 2 (Finance: Fees & Penalties) - prefix fin_ -->
-    <string name="fin_title_hub">Tài chính KTX</string>
-    <string name="fin_tab_fees">Hóa đơn phí</string>
+    <string name="fin_title_hub">Tài chính</string>
+    <string name="fin_tab_fees">Hóa đơn</string>
     <string name="fin_tab_penalties">Khoản phạt</string>
 
-    <string name="fin_title_fee_detail">Chi tiết hóa đơn phí</string>
+    <string name="fin_title_fee_detail">Chi tiết hóa đơn</string>
     <string name="fin_title_create_fee">Tạo hóa đơn mới</string>
-    <string name="fin_title_pay_fee">Xác nhận chuyển khoản</string>
+    <string name="fin_title_pay_fee">Thanh toán hóa đơn</string>
+    <string name="fin_title_pay_penalty">Thanh toán khoản phạt</string>
     <string name="fin_title_penalty_detail">Chi tiết khoản phạt</string>
     <string name="fin_title_create_penalty">Lập biên bản phạt</string>
     <string name="fin_title_edit_penalty">Điều chỉnh / Miễn phạt</string>
 
-    <string name="fin_section_fee_info">THÔNG TIN HÓA ĐƠN</string>
-    <string name="fin_section_fee_payment">THANH TOÁN CỦA SINH VIÊN</string>
-    <string name="fin_section_fee_collect">XÁC NHẬN THU PHÍ</string>
-    <string name="fin_section_penalty_info">THÔNG TIN KHOẢN PHẠT</string>
-    <string name="fin_section_penalty_actions">XỬ LÝ KHOẢN PHẠT</string>
+    <string name="fin_default_fee_title">Hóa đơn phí KTX</string>
+    <string name="fin_default_penalty_title">Khoản phạt vi phạm KTX</string>
+    <string name="fin_summary_unpaid_title">Cần thanh toán</string>
+    <string name="fin_summary_penalty_title">Tiền phạt chưa nộp</string>
+
+    <string name="fin_section_fee_info">Thông tin hóa đơn</string>
+    <string name="fin_section_fee_breakdown">Chi tiết chỉ số &amp; khoản thu</string>
+    <string name="fin_section_electric_meter">Chi tiết chỉ số điện</string>
+    <string name="fin_section_water_meter">Chi tiết chỉ số nước</string>
+    <string name="fin_section_line_items">Bảng kê khoản thu</string>
+    <string name="fin_section_payment_info">Thông tin thanh toán &amp; đối soát</string>
+    <string name="fin_section_fee_collect">Xác nhận thu phí</string>
+    <string name="fin_label_total">Tổng cộng</string>
+    <string name="fin_legacy_meter_note">Hóa đơn này chưa ghi nhận chi tiết chỉ số công tơ trên hệ thống.</string>
+    <string name="fin_section_penalty_info">Thông tin khoản phạt</string>
+    <string name="fin_section_penalty_actions">Xử lý khoản phạt</string>
 
     <string name="fin_stat_unpaid_label">Chưa thu</string>
     <string name="fin_stat_paid_label">Đã thu</string>
@@ -24,50 +36,60 @@
 
     <string name="fin_filter_all">Tất cả</string>
     <string name="fin_filter_unpaid">Chưa nộp</string>
-    <string name="fin_filter_overdue">Quá hạn</string>
     <string name="fin_filter_pending_verify">Chờ duyệt</string>
     <string name="fin_filter_paid">Đã nộp</string>
-    <string name="fin_filter_waived">Miễn phạt</string>
+    <string name="fin_filter_waived">Đã miễn</string>
 
     <string name="fin_status_unpaid">Chưa nộp</string>
     <string name="fin_status_pending_verify">Chờ xác nhận</string>
     <string name="fin_status_paid">Đã thanh toán</string>
     <string name="fin_status_waived">Đã miễn</string>
-    <string name="fin_badge_overdue">Quá hạn</string>
 
     <string name="fin_hint_search">Tìm theo tên, MSSV hoặc mã GD…</string>
     <string name="fin_hint_search_penalty">Tìm theo tên, MSSV hoặc nội dung…</string>
     <string name="fin_hint_student_id">Mã sinh viên (MSSV hoặc UID)</string>
+    <string name="fin_hint_fee_type">Loại hóa đơn</string>
+    <string name="fin_hint_building">Tòa / Cụm nhà (VD: D02)</string>
+    <string name="fin_hint_room_id">Phòng KTX (VD: D02-302)</string>
+    <string name="fin_hint_billing_period">Kỳ thu (VD: 12/2026)</string>
+    <string name="fin_hint_tax_code">Mã số thuế (MST)</string>
+    <string name="fin_hint_period_start">Chốt từ ngày (dd/MM/yyyy)</string>
+    <string name="fin_hint_period_end">Đến ngày (dd/MM/yyyy)</string>
+    <string name="fin_hint_billing_days">Số ngày tính (ngày)</string>
+    <string name="fin_hint_fee_title">Nội dung hóa đơn (VD: Tiền phòng tháng 12)</string>
+    <string name="fin_hint_fee_desc">Ghi chú / Mô tả chi tiết (tùy chọn)</string>
+    <string name="fin_hint_meter_code">Mã công tơ (tùy chọn)</string>
+    <string name="fin_hint_old_index">Chỉ số cũ</string>
+    <string name="fin_hint_new_index">Chỉ số mới</string>
+    <string name="fin_hint_electric_multiplier">Hệ số nhân</string>
+    <string name="fin_hint_unit_price_electric">Đơn giá điện (đ/kWh)</string>
+    <string name="fin_hint_electric_vat">Thuế GTGT điện (%)</string>
+    <string name="fin_hint_unit_price_water">Đơn giá nước (đ/m³)</string>
+    <string name="fin_hint_water_env_fee">Phí BVMT / Thoát nước (đ)</string>
+    <string name="fin_hint_water_vat">Thuế GTGT nước (%)</string>
+    <string name="fin_hint_share_count">Số SV chia phòng</string>
     <string name="fin_hint_amount">Số tiền (VNĐ)</string>
-    <string name="fin_hint_due_date">Hạn thanh toán (YYYY-MM-DD)</string>
-    <string name="fin_hint_payment_method">Phương thức thanh toán</string>
-    <string name="fin_hint_tx_ref">Mã giao dịch (tối thiểu 4 ký tự)</string>
-    <string name="fin_hint_collect_note">Ghi chú đối soát (không bắt buộc)</string>
     <string name="fin_hint_penalty_desc">Nội dung vi phạm (tối thiểu 5 ký tự)</string>
     <string name="fin_hint_receipt_no">Số biên lai (không bắt buộc)</string>
     <string name="fin_hint_penalty_status">Trạng thái mới</string>
     <string name="fin_hint_edit_reason">Lý do điều chỉnh / miễn giảm</string>
 
     <string name="fin_btn_create_fee">Tạo hóa đơn</string>
-    <string name="fin_btn_open_pay">Thanh toán (VietQR / Chuyển khoản)</string>
+    <string name="fin_btn_open_pay">Thanh toán hóa đơn</string>
+    <string name="fin_btn_open_pay_penalty">Thanh toán qua mã QR</string>
     <string name="fin_btn_submit_payment">Gửi xác nhận thanh toán</string>
-    <string name="fin_btn_copy_account">Sao chép STK</string>
-    <string name="fin_btn_copy_phone">Sao chép SĐT</string>
-    <string name="fin_btn_copy_content">Sao chép nội dung</string>
-    <string name="fin_btn_fill_sample_ref">Điền mã tham chiếu CK</string>
+    <string name="fin_btn_confirm_paid">Xác nhận thanh toán</string>
     <string name="fin_btn_confirm_collect">Xác nhận đã thu</string>
     <string name="fin_btn_create_penalty">Lập phạt</string>
     <string name="fin_btn_collect_penalty">Xác nhận thu phạt</string>
     <string name="fin_btn_edit_waive">Điều chỉnh / Miễn phạt</string>
     <string name="fin_btn_save_penalty">Lưu thay đổi</string>
 
-    <string name="fin_vietqr_title">Quét mã VietQR để chuyển khoản</string>
-    <string name="fin_vietqr_error">Không tải được ảnh QR. Bạn vẫn có thể chuyển khoản theo thông tin bên dưới.</string>
-    <string name="fin_momo_title">Chuyển khoản qua Ví MoMo</string>
-    <string name="fin_cash_instruction">Vui lòng nộp tiền mặt trực tiếp tại Văn phòng BQL KTX, sau đó nhập số phiếu thu / biên nhận vào ô bên dưới để Admin xác nhận.</string>
+    <string name="fin_qr_scan_caption">Quét mã VietQR để thanh toán</string>
+    <string name="fin_student_penalty_note">Bạn có thể mở thanh toán QR trong chi tiết hoặc nộp trực tiếp tại Văn phòng BQL KTX.</string>
 
-    <string name="fin_empty_fees">Chưa có hóa đơn phí nào.</string>
-    <string name="fin_empty_penalties">Chưa có khoản phạt nào.</string>
+    <string name="fin_empty_fees">Không có hóa đơn phù hợp.</string>
+    <string name="fin_empty_penalties">Không có khoản phạt phù hợp.</string>
     <string name="fin_paid_notice">Khoản mục này đã được thanh toán hoàn tất.</string>
     <string name="fin_waived_notice">Khoản phạt này đã được miễn giảm.</string>
 </resources>
