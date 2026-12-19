@@ -1,7 +1,6 @@
 package com.app.dormitory.feature.booking.ui.adapter;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -9,7 +8,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -18,6 +16,7 @@ import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgItemFacilityBinding;
+import com.app.dormitory.feature.booking.ui.BookingUiHelper;
 import com.app.dormitory.model.FacilityAppointment;
 
 import java.util.Objects;
@@ -55,51 +54,43 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
         holder.bind(getItem(position), approvalMode, listener);
     }
 
-    static class FacilityViewHolder extends RecyclerView.ViewHolder {
+    public static class FacilityViewHolder extends RecyclerView.ViewHolder {
 
         private final BkgItemFacilityBinding binding;
 
-        FacilityViewHolder(@NonNull BkgItemFacilityBinding binding) {
+        public FacilityViewHolder(@NonNull BkgItemFacilityBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
         }
 
-        void bind(@NonNull FacilityAppointment item, boolean approvalMode,
-                  @Nullable OnFacilityActionListener listener) {
+        public void bind(@NonNull FacilityAppointment item, boolean approvalMode,
+                         @Nullable OnFacilityActionListener listener) {
             Context ctx = binding.getRoot().getContext();
-            binding.tvFacilityType.setText(formatType(ctx, item.getType()));
-            binding.tvFacilitySchedule.setText(
-                    item.getDate() + " • " + item.getTime() + " (" + item.getDuration() + " phút)");
+            String dash = ctx.getString(R.string.bkg_placeholder_dash);
 
-            String student = !TextUtils.isEmpty(item.getStudentName())
-                    ? item.getStudentName() + " (" + item.getStudentId() + ")"
-                    : item.getStudentId();
-            String reason = !TextUtils.isEmpty(item.getReviewReason())
-                    ? "\nLý do: " + item.getReviewReason() : "";
-            binding.tvFacilityMeta.setText((student != null ? student : "—") + reason);
+            binding.tvFacilityType.setText(BookingUiHelper.getFacilityTypeLabel(ctx, item.getType()));
+            binding.tvFacilitySchedule.setText(ctx.getString(
+                    R.string.bkg_fmt_facility_schedule,
+                    !TextUtils.isEmpty(item.getDate()) ? item.getDate() : dash,
+                    !TextUtils.isEmpty(item.getTime()) ? item.getTime() : dash,
+                    item.getDuration()));
 
-            String status = item.getStatus();
-            int bgColor;
-            int textColor;
-            int labelRes;
-            if (Constants.STATUS_APPROVED.equals(status)) {
-                bgColor = R.color.status_approved_bg;
-                textColor = R.color.status_approved_text;
-                labelRes = R.string.bkg_status_approved;
-            } else if (Constants.STATUS_REJECTED.equals(status)) {
-                bgColor = R.color.status_rejected_bg;
-                textColor = R.color.status_rejected_text;
-                labelRes = R.string.bkg_status_rejected;
+            String studentId = !TextUtils.isEmpty(item.getStudentId()) ? item.getStudentId() : dash;
+            String studentMeta = !TextUtils.isEmpty(item.getStudentName())
+                    ? ctx.getString(R.string.bkg_fmt_student_meta, item.getStudentName(), studentId)
+                    : studentId;
+            binding.tvFacilityMeta.setText(studentMeta);
+
+            if (!TextUtils.isEmpty(item.getReviewReason())) {
+                binding.tvFacilityReason.setVisibility(View.VISIBLE);
+                binding.tvFacilityReason.setText(
+                        ctx.getString(R.string.bkg_fmt_review_reason, item.getReviewReason()));
             } else {
-                bgColor = R.color.status_pending_bg;
-                textColor = R.color.status_pending_text;
-                labelRes = R.string.bkg_status_pending;
+                binding.tvFacilityReason.setVisibility(View.GONE);
             }
 
-            binding.tvFacilityStatus.setText(labelRes);
-            binding.tvFacilityStatus.setBackgroundTintList(
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, bgColor)));
-            binding.tvFacilityStatus.setTextColor(ContextCompat.getColor(ctx, textColor));
+            String status = item.getStatus();
+            BookingUiHelper.bindFacilityStatusBadge(binding.tvFacilityStatus, status);
 
             SessionManager session = SessionManager.getInstance();
             boolean isPending = Constants.STATUS_PENDING.equals(status);
@@ -135,23 +126,6 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
                 }
             });
         }
-
-        @NonNull
-        private String formatType(@NonNull Context ctx, @Nullable String type) {
-            if (Constants.FACILITY_GYM.equals(type)) {
-                return ctx.getString(R.string.bkg_type_gym);
-            }
-            if (Constants.FACILITY_LAUNDRY.equals(type)) {
-                return ctx.getString(R.string.bkg_type_laundry);
-            }
-            if (Constants.FACILITY_STUDY_HALL.equals(type)) {
-                return ctx.getString(R.string.bkg_type_study_hall);
-            }
-            if (Constants.FACILITY_SPORTS.equals(type)) {
-                return ctx.getString(R.string.bkg_type_sports);
-            }
-            return type != null ? type : "—";
-        }
     }
 
     private static final DiffUtil.ItemCallback<FacilityAppointment> DIFF_CALLBACK =
@@ -165,12 +139,7 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
                 @Override
                 public boolean areContentsTheSame(@NonNull FacilityAppointment oldItem,
                                                   @NonNull FacilityAppointment newItem) {
-                    return Objects.equals(oldItem.getType(), newItem.getType())
-                            && Objects.equals(oldItem.getDate(), newItem.getDate())
-                            && Objects.equals(oldItem.getTime(), newItem.getTime())
-                            && oldItem.getDuration() == newItem.getDuration()
-                            && Objects.equals(oldItem.getStatus(), newItem.getStatus())
-                            && Objects.equals(oldItem.getReviewReason(), newItem.getReviewReason());
+                    return oldItem.equals(newItem);
                 }
             };
 }

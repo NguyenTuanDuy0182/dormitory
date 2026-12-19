@@ -32,6 +32,9 @@ import java.util.Locale;
 
 public class FacilityScheduleFragment extends Fragment {
 
+    private static final String KEY_SELECTED_TYPE = "key_selected_type";
+    private static final String KEY_SELECTED_DATE = "key_selected_date";
+
     private BkgFragmentFacilityScheduleBinding binding;
     private BookingViewModel viewModel;
     private FacilityAdapter adapter;
@@ -40,6 +43,8 @@ public class FacilityScheduleFragment extends Fragment {
     private String selectedType = null;
     @Nullable
     private String selectedDate = null;
+    private boolean isListLoading = false;
+    private boolean isCancelling = false;
 
     @Nullable
     @Override
@@ -53,12 +58,19 @@ public class FacilityScheduleFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        if (savedInstanceState != null) {
+            selectedType = savedInstanceState.getString(KEY_SELECTED_TYPE);
+            selectedDate = savedInstanceState.getString(KEY_SELECTED_DATE);
+        }
+
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
         adapter = new FacilityAdapter(false, new FacilityAdapter.OnFacilityActionListener() {
             @Override
             public void onCancel(@NonNull FacilityAppointment appointment) {
-                confirmCancel(appointment);
+                if (!isCancelling) {
+                    confirmCancel(appointment);
+                }
             }
 
             @Override
@@ -73,22 +85,25 @@ public class FacilityScheduleFragment extends Fragment {
         binding.rvFacilities.setAdapter(adapter);
 
         String role = SessionManager.getInstance().getRole();
-        binding.fabBookFacility.setVisibility(
-                Constants.ROLE_STUDENT.equals(role) ? View.VISIBLE : View.GONE);
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        binding.fabBookFacility.setVisibility(isStudent ? View.VISIBLE : View.GONE);
         binding.fabBookFacility.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), BookFacilityActivity.class)));
 
-        binding.switchMyBookings.setVisibility(
-                Constants.ROLE_STUDENT.equals(role) ? View.VISIBLE : View.GONE);
+        binding.switchMyBookings.setVisibility(isStudent ? View.VISIBLE : View.GONE);
         binding.switchMyBookings.setOnCheckedChangeListener((btn, isChecked) -> reloadFacilities());
 
+        binding.etFacilityFilterDate.setText(selectedDate != null ? selectedDate : "");
         binding.etFacilityFilterDate.setOnClickListener(v -> openDatePicker());
         binding.btnClearFacilityDate.setOnClickListener(v -> {
             selectedDate = null;
             binding.etFacilityFilterDate.setText("");
+            updateClearDateVisibility();
             reloadFacilities();
         });
+        binding.btnRetryFacilities.setOnClickListener(v -> reloadFacilities());
 
+        restoreSelectedTypeChip();
         binding.chipGroupFacilityType.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
@@ -108,26 +123,81 @@ public class FacilityScheduleFragment extends Fragment {
             reloadFacilities();
         });
 
+        updateClearDateVisibility();
         observeViewModel();
         reloadFacilities();
     }
 
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_SELECTED_TYPE, selectedType);
+        outState.putString(KEY_SELECTED_DATE, selectedDate);
+    }
+
+    private void restoreSelectedTypeChip() {
+        int chipId;
+        if (Constants.FACILITY_GYM.equals(selectedType)) {
+            chipId = R.id.chip_fac_gym;
+        } else if (Constants.FACILITY_LAUNDRY.equals(selectedType)) {
+            chipId = R.id.chip_fac_laundry;
+        } else if (Constants.FACILITY_STUDY_HALL.equals(selectedType)) {
+            chipId = R.id.chip_fac_study;
+        } else if (Constants.FACILITY_SPORTS.equals(selectedType)) {
+            chipId = R.id.chip_fac_sports;
+        } else {
+            chipId = R.id.chip_fac_all;
+        }
+        binding.chipGroupFacilityType.check(chipId);
+    }
+
+    private void updateClearDateVisibility() {
+        if (binding != null) {
+            binding.btnClearFacilityDate.setVisibility(
+                    TextUtils.isEmpty(selectedDate) ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void updateProgressVisibility() {
+        if (binding != null) {
+            binding.pbFacilitiesLoading.setVisibility(
+                    (isListLoading || isCancelling) ? View.VISIBLE : View.GONE);
+        }
+    }
+
     private void openDatePicker() {
-        LocalDate now = LocalDate.now();
+        LocalDate initial = LocalDate.now();
+        if (!TextUtils.isEmpty(selectedDate)) {
+            try {
+                initial = LocalDate.parse(selectedDate);
+            } catch (Exception ignored) {
+                initial = LocalDate.now();
+            }
+        }
         new DatePickerDialog(requireContext(), (view, year, month, dayOfMonth) -> {
             selectedDate = String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, dayOfMonth);
             binding.etFacilityFilterDate.setText(selectedDate);
+            updateClearDateVisibility();
             reloadFacilities();
-        }, now.getYear(), now.getMonthValue() - 1, now.getDayOfMonth()).show();
+        }, initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth()).show();
     }
 
     private void confirmCancel(@NonNull FacilityAppointment appointment) {
+        String dash = getString(R.string.bkg_placeholder_dash);
+        String typeLabel = BookingUiHelper.getFacilityTypeLabel(requireContext(), appointment.getType());
+        String dateText = !TextUtils.isEmpty(appointment.getDate()) ? appointment.getDate() : dash;
+        String timeText = !TextUtils.isEmpty(appointment.getTime()) ? appointment.getTime() : dash;
+        String message = getString(R.string.bkg_confirm_cancel_message, typeLabel, dateText, timeText);
+
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.bkg_confirm_cancel_title)
-                .setMessage(R.string.bkg_confirm_cancel_message)
+                .setMessage(message)
                 .setNegativeButton(R.string.common_cancel, null)
-                .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) ->
-                        viewModel.cancelFacility(appointment.getAppointmentId()))
+                .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) -> {
+                    if (!isCancelling) {
+                        viewModel.cancelFacility(appointment.getAppointmentId());
+                    }
+                })
                 .show();
     }
 
@@ -147,20 +217,24 @@ public class FacilityScheduleFragment extends Fragment {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                binding.pbFacilitiesLoading.setVisibility(View.VISIBLE);
+                isListLoading = true;
+                updateProgressVisibility();
+                binding.layoutFacilitiesError.setVisibility(View.GONE);
                 binding.tvFacilitiesEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                binding.pbFacilitiesLoading.setVisibility(View.GONE);
+                isListLoading = false;
+                updateProgressVisibility();
+                binding.layoutFacilitiesError.setVisibility(View.GONE);
                 List<FacilityAppointment> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 adapter.submitList(list);
                 binding.tvFacilitiesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                binding.pbFacilitiesLoading.setVisibility(View.GONE);
-                String msg = Constants.ERR_FAILED_PRECONDITION.equals(resource.getMessage())
-                        ? "Thiếu Composite Index Firestore (type + date + time)."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Không thể tải lịch tiện ích.");
-                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
+                isListLoading = false;
+                updateProgressVisibility();
+                binding.layoutFacilitiesError.setVisibility(View.VISIBLE);
+                binding.tvFacilitiesError.setText(
+                        BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), false));
             }
         });
 
@@ -168,15 +242,23 @@ public class FacilityScheduleFragment extends Fragment {
             if (resource == null) {
                 return;
             }
-            if (resource.getStatus() == Resource.Status.SUCCESS) {
+            if (resource.getStatus() == Resource.Status.LOADING) {
+                isCancelling = true;
+                updateProgressVisibility();
+            } else if (resource.getStatus() == Resource.Status.SUCCESS) {
+                isCancelling = false;
+                updateProgressVisibility();
                 viewModel.consumeCancelFacilityEvent();
-                Toast.makeText(requireContext(), "Đã hủy lịch tiện ích", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), R.string.bkg_msg_facility_cancelled, Toast.LENGTH_SHORT).show();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
+                isCancelling = false;
+                updateProgressVisibility();
                 viewModel.consumeCancelFacilityEvent();
-                String msg = Constants.ERR_CANNOT_CANCEL_APPROVED.equals(resource.getMessage())
-                        ? "Không thể hủy lịch đã được duyệt."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Không thể hủy lịch.");
-                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
+                Toast.makeText(
+                        requireContext(),
+                        BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), false),
+                        Toast.LENGTH_LONG
+                ).show();
             }
         });
     }

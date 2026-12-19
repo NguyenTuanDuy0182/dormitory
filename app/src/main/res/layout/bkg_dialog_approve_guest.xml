@@ -6,11 +6,24 @@
     android:padding="20dp">
 
     <TextView
+        android:id="@+id/tv_approve_guest_desc"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Chọn phê duyệt hoặc từ chối đơn đặt phòng khách này."
+        android:text="@string/bkg_dialog_approve_guest_desc"
         android:textColor="@color/text_secondary"
         android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/tv_approve_guest_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_error_banner"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
+        android:textColor="@color/error_text"
+        android:textSize="13sp"
+        android:visibility="gone" />
 
     <ProgressBar
         android:id="@+id/pb_approve_guest"
