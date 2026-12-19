@@ -23,18 +23,35 @@ import com.app.dormitory.R;
 
 import java.text.NumberFormat;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 // Tien ich dinh dang tien te, ngay gio, badge trang thai va thong bao loi dung chung toan app
 public final class FormatUtils {
 
     private static final Locale VI_VN = Locale.forLanguageTag("vi-VN");
+    private static final Pattern PERIOD_PATTERN =
+            Pattern.compile("(?:tháng\\s*)?(\\d{1,2}/\\d{4})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern KWH_PATTERN =
+            Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*kWh", Pattern.CASE_INSENSITIVE);
+    private static final Pattern M3_PATTERN =
+            Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*(?:m3|m³)", Pattern.CASE_INSENSITIVE);
+    private static final String[] VI_DIGITS = {
+            "không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"
+    };
+    private static final String[] VI_SCALES = {"", "nghìn", "triệu", "tỷ", "nghìn tỷ"};
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter
             .ofPattern("dd/MM/yyyy")
             .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter LOCAL_DATE_VN = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter
             .ofPattern("dd/MM/yyyy HH:mm")
             .withZone(ZoneId.systemDefault());
@@ -50,12 +67,196 @@ public final class FormatUtils {
     }
 
     @NonNull
-    public static String formatCompactCurrency(double amount) {
-        if (amount >= 1_000_000) {
-            double millions = amount / 1_000_000.0;
-            return String.format(VI_VN, millions % 1.0 == 0 ? "%.0fM" : "%.1fM", millions);
+    public static String formatNumber(double value) {
+        NumberFormat nf = NumberFormat.getNumberInstance(VI_VN);
+        nf.setMaximumFractionDigits(2);
+        nf.setMinimumFractionDigits(0);
+        return nf.format(value);
+    }
+
+    @NonNull
+    public static String inferFeeType(@Nullable String feeType, @Nullable String titleFallback) {
+        if (!TextUtils.isEmpty(feeType)) {
+            return feeType.trim().toUpperCase(Locale.ROOT);
         }
-        return formatCurrency(amount);
+        String lower = titleFallback != null ? titleFallback.toLowerCase(VI_VN) : "";
+        boolean hasElectric = lower.contains("điện");
+        boolean hasWater = lower.contains("nước");
+        if (hasElectric && hasWater) {
+            return Constants.FEE_TYPE_UTILITY;
+        }
+        if (hasElectric) {
+            return Constants.FEE_TYPE_ELECTRICITY;
+        }
+        if (hasWater) {
+            return Constants.FEE_TYPE_WATER;
+        }
+        if (lower.contains("phòng")) {
+            return Constants.FEE_TYPE_ROOM;
+        }
+        if (lower.contains("dịch vụ") || lower.contains("internet") || lower.contains("wifi")
+                || lower.contains("gửi xe")) {
+            return Constants.FEE_TYPE_SERVICE;
+        }
+        return Constants.FEE_TYPE_OTHER;
+    }
+
+    @NonNull
+    public static String formatFeeTypeLabel(@Nullable String feeType, @Nullable String titleFallback) {
+        String resolved = inferFeeType(feeType, titleFallback);
+        switch (resolved) {
+            case Constants.FEE_TYPE_ELECTRICITY:
+                return "Hóa đơn tiền điện";
+            case Constants.FEE_TYPE_WATER:
+                return "Hóa đơn tiền nước";
+            case Constants.FEE_TYPE_UTILITY:
+                return "Hóa đơn điện & nước";
+            case Constants.FEE_TYPE_ROOM:
+                return "Hóa đơn tiền phòng";
+            case Constants.FEE_TYPE_SERVICE:
+                return "Phí dịch vụ & Internet";
+            default:
+                return "Hóa đơn phí KTX";
+        }
+    }
+
+    @NonNull
+    public static String resolveBillingPeriod(@Nullable String billingPeriod,
+                                              @Nullable String title,
+                                              @Nullable String description) {
+        if (!TextUtils.isEmpty(billingPeriod)) {
+            return billingPeriod.trim();
+        }
+        String source = !TextUtils.isEmpty(title) ? title : description;
+        if (!TextUtils.isEmpty(source)) {
+            Matcher matcher = PERIOD_PATTERN.matcher(source);
+            if (matcher.find()) {
+                return matcher.group(1);
+            }
+        }
+        return "";
+    }
+
+    @Nullable
+    public static Integer computeBillingDays(@Nullable String startDdMmYyyy,
+                                             @Nullable String endDdMmYyyy) {
+        if (startDdMmYyyy == null || endDdMmYyyy == null) {
+            return null;
+        }
+        try {
+            LocalDate start = LocalDate.parse(startDdMmYyyy.trim(), LOCAL_DATE_VN);
+            LocalDate end = LocalDate.parse(endDdMmYyyy.trim(), LOCAL_DATE_VN);
+            if (end.isBefore(start)) {
+                return null;
+            }
+            return (int) (ChronoUnit.DAYS.between(start, end) + 1);
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    @Nullable
+    public static Double extractMentionedKwh(@Nullable String text) {
+        return extractMeasurement(text, KWH_PATTERN);
+    }
+
+    @Nullable
+    public static Double extractMentionedWaterM3(@Nullable String text) {
+        return extractMeasurement(text, M3_PATTERN);
+    }
+
+    @Nullable
+    private static Double extractMeasurement(@Nullable String text, @NonNull Pattern pattern) {
+        if (text == null || text.isEmpty()) {
+            return null;
+        }
+        Matcher matcher = pattern.matcher(text);
+        if (!matcher.find() || matcher.group(1) == null) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(matcher.group(1).replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    @NonNull
+    public static String formatAmountInWords(double amount) {
+        long n = Math.round(Math.max(0.0, amount));
+        if (n == 0L) {
+            return "Không đồng";
+        }
+        List<Integer> groups = new ArrayList<>();
+        long temp = n;
+        while (temp > 0) {
+            groups.add((int) (temp % 1000L));
+            temp /= 1000L;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        boolean hasHigherGroup = false;
+        for (int i = groups.size() - 1; i >= 0; i--) {
+            int g = groups.get(i);
+            if (g > 0) {
+                if (sb.length() > 0) {
+                    sb.append(' ');
+                }
+                sb.append(readThreeDigits(g, hasHigherGroup));
+                if (i < VI_SCALES.length && !VI_SCALES[i].isEmpty()) {
+                    sb.append(' ').append(VI_SCALES[i]);
+                }
+                hasHigherGroup = true;
+            }
+        }
+        String result = sb.toString().trim();
+        if (result.isEmpty()) {
+            return "Không đồng";
+        }
+        return Character.toUpperCase(result.charAt(0)) + result.substring(1) + " đồng";
+    }
+
+    @NonNull
+    private static String readThreeDigits(int number, boolean showZeroHundreds) {
+        int h = number / 100;
+        int t = (number % 100) / 10;
+        int u = number % 10;
+        StringBuilder part = new StringBuilder();
+
+        if (h > 0 || showZeroHundreds) {
+            part.append(VI_DIGITS[h]).append(" trăm");
+        }
+        if (t == 0) {
+            if (u > 0 && (h > 0 || showZeroHundreds)) {
+                part.append(" linh");
+            }
+        } else if (t == 1) {
+            if (part.length() > 0) {
+                part.append(' ');
+            }
+            part.append("mười");
+        } else {
+            if (part.length() > 0) {
+                part.append(' ');
+            }
+            part.append(VI_DIGITS[t]).append(" mươi");
+        }
+
+        if (u > 0) {
+            if (part.length() > 0) {
+                part.append(' ');
+            }
+            if (u == 1 && t >= 2) {
+                part.append("mốt");
+            } else if (u == 4 && t >= 2) {
+                part.append("tư");
+            } else if (u == 5 && t >= 1) {
+                part.append("lăm");
+            } else {
+                part.append(VI_DIGITS[u]);
+            }
+        }
+        return part.toString();
     }
 
     @NonNull
@@ -130,20 +331,6 @@ public final class FormatUtils {
             textColor = R.color.status_unpaid_text;
         }
         applyBadgeStyle(badgeView, formatStatusLabel(ctx, status), bgColor, textColor);
-    }
-
-    public static void applyOverdueBadge(@NonNull TextView overdueView, boolean overdue) {
-        if (!overdue) {
-            overdueView.setVisibility(View.GONE);
-            return;
-        }
-        overdueView.setVisibility(View.VISIBLE);
-        applyBadgeStyle(
-                overdueView,
-                overdueView.getContext().getString(R.string.fin_badge_overdue),
-                R.color.status_unpaid_bg,
-                R.color.status_unpaid_text
-        );
     }
 
     public static void populateInfoRows(@NonNull LayoutInflater inflater,

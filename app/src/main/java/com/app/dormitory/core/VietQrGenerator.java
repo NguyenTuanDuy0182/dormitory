@@ -1,5 +1,9 @@
 package com.app.dormitory.core;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,6 +18,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -29,6 +34,8 @@ import okhttp3.ResponseBody;
 public final class VietQrGenerator {
 
     private static final String TAG = "VietQrGenerator";
+    private static final int MOCK_QR_MODULES = 25;
+    private static final int MOCK_QR_QUIET_ZONE = 2;
     private static final String VIETQR_API_URL = "https://api.vietqr.io/v2/generate";
     private static final MediaType JSON_MEDIA_TYPE = MediaType.parse("application/json; charset=utf-8");
 
@@ -37,9 +44,21 @@ public final class VietQrGenerator {
             .readTimeout(15, TimeUnit.SECONDS)
             .build();
 
-    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static volatile Handler mainHandler;
 
     private VietQrGenerator() {
+    }
+
+    @NonNull
+    private static Handler getMainHandler() {
+        if (mainHandler == null) {
+            synchronized (VietQrGenerator.class) {
+                if (mainHandler == null) {
+                    mainHandler = new Handler(Looper.getMainLooper());
+                }
+            }
+        }
+        return mainHandler;
     }
 
     @NonNull
@@ -54,6 +73,111 @@ public final class VietQrGenerator {
         }
         String combined = "KTX " + cleanFee + (TextUtils.isEmpty(cleanStu) ? "" : " " + cleanStu);
         return combined.trim().toUpperCase(Locale.ROOT);
+    }
+
+    @NonNull
+    public static boolean[][] buildMockQrMatrix(@NonNull String content) {
+        int n = MOCK_QR_MODULES;
+        boolean[][] modules = new boolean[n][n];
+        boolean[][] reserved = new boolean[n][n];
+
+        placeFinderPattern(modules, reserved, 0, 0);
+        placeFinderPattern(modules, reserved, 0, n - 7);
+        placeFinderPattern(modules, reserved, n - 7, 0);
+        placeAlignmentPattern(modules, reserved, n - 9, n - 9);
+
+        for (int i = 8; i < n - 8; i++) {
+            boolean bit = (i % 2 == 0);
+            modules[6][i] = bit;
+            modules[i][6] = bit;
+            reserved[6][i] = true;
+            reserved[i][6] = true;
+        }
+        modules[n - 8][8] = true;
+        reserved[n - 8][8] = true;
+
+        long seed = 1125899906842597L;
+        for (int i = 0; i < content.length(); i++) {
+            seed = seed * 31L + content.charAt(i);
+        }
+        Random random = new Random(seed);
+        for (int r = 0; r < n; r++) {
+            for (int c = 0; c < n; c++) {
+                if (!reserved[r][c]) {
+                    modules[r][c] = random.nextBoolean();
+                }
+            }
+        }
+        return modules;
+    }
+
+    @NonNull
+    public static Bitmap createMockQrBitmap(@NonNull String content, int sizePx) {
+        int targetSize = Math.max(200, sizePx);
+        boolean[][] matrix = buildMockQrMatrix(content);
+        int modules = matrix.length;
+        int totalGrid = modules + MOCK_QR_QUIET_ZONE * 2;
+        float cellSize = targetSize / (float) totalGrid;
+
+        Bitmap bitmap = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawColor(Color.WHITE);
+
+        Paint paint = new Paint();
+        paint.setColor(Color.BLACK);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setAntiAlias(false);
+
+        for (int r = 0; r < modules; r++) {
+            for (int c = 0; c < modules; c++) {
+                if (matrix[r][c]) {
+                    float left = (c + MOCK_QR_QUIET_ZONE) * cellSize;
+                    float top = (r + MOCK_QR_QUIET_ZONE) * cellSize;
+                    canvas.drawRect(left, top, left + cellSize, top + cellSize, paint);
+                }
+            }
+        }
+        return bitmap;
+    }
+
+    private static void placeFinderPattern(@NonNull boolean[][] modules,
+                                           @NonNull boolean[][] reserved,
+                                           int startRow,
+                                           int startCol) {
+        int n = modules.length;
+        for (int dr = -1; dr <= 7; dr++) {
+            for (int dc = -1; dc <= 7; dc++) {
+                int r = startRow + dr;
+                int c = startCol + dc;
+                if (r < 0 || r >= n || c < 0 || c >= n) {
+                    continue;
+                }
+                reserved[r][c] = true;
+                if (dr == -1 || dr == 7 || dc == -1 || dc == 7) {
+                    modules[r][c] = false;
+                } else {
+                    boolean border = dr == 0 || dr == 6 || dc == 0 || dc == 6;
+                    boolean center = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                    modules[r][c] = border || center;
+                }
+            }
+        }
+    }
+
+    private static void placeAlignmentPattern(@NonNull boolean[][] modules,
+                                              @NonNull boolean[][] reserved,
+                                              int centerRow,
+                                              int centerCol) {
+        for (int dr = -2; dr <= 2; dr++) {
+            for (int dc = -2; dc <= 2; dc++) {
+                int r = centerRow + dr;
+                int c = centerCol + dc;
+                reserved[r][c] = true;
+                boolean border = Math.abs(dr) == 2 || Math.abs(dc) == 2;
+                boolean center = dr == 0 && dc == 0;
+                modules[r][c] = border || center;
+            }
+        }
     }
 
     @NonNull
@@ -115,7 +239,7 @@ public final class VietQrGenerator {
                             return;
                         }
                         byte[] pngBytes = Base64.decode(dataUrl.substring(commaIdx + 1), Base64.DEFAULT);
-                        MAIN_HANDLER.post(() -> callback.onSuccess(pngBytes));
+                        getMainHandler().post(() -> callback.onSuccess(pngBytes));
                     } catch (Exception ex) {
                         Log.e(TAG, "Failed to parse VietQR response", ex);
                         postError(callback, "PARSE_ERROR");
@@ -137,6 +261,6 @@ public final class VietQrGenerator {
     }
 
     private static void postError(@NonNull ResultCallback<byte[]> callback, @NonNull String message) {
-        MAIN_HANDLER.post(() -> callback.onError(message));
+        getMainHandler().post(() -> callback.onError(message));
     }
 }

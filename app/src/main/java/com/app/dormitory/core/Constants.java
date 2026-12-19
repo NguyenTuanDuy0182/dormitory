@@ -46,6 +46,16 @@ public final class Constants {
     public static final String PAYMENT_MOMO = "MOMO";
     public static final String PAYMENT_CASH = "CASH";
 
+    // Fee Categories
+    public static final String FEE_TYPE_ELECTRICITY = "ELECTRICITY";
+    public static final String FEE_TYPE_WATER = "WATER";
+    public static final String FEE_TYPE_UTILITY = "UTILITY";
+    public static final String FEE_TYPE_ROOM = "ROOM";
+    public static final String FEE_TYPE_SERVICE = "SERVICE";
+    public static final String FEE_TYPE_OTHER = "OTHER";
+    public static final String DEFAULT_ISSUER_UNIT = "Ban Quản lý Ký túc xá Sinh viên";
+    public static final String DEFAULT_TAX_CODE = "0300942001";
+
     // VietQR / MoMo Receiver Config (Finance - thay bang STK that cua KTX khi van hanh)
     public static final String VIETQR_BANK_CODE = "VCB";
     public static final int VIETQR_BANK_ACQ_ID = 970436;
