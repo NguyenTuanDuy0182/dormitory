@@ -49,12 +49,22 @@
     <string name="fin_hint_edit_reason">Lý do điều chỉnh / miễn giảm</string>
 
     <string name="fin_btn_create_fee">Tạo hóa đơn</string>
+    <string name="fin_btn_open_pay">Thanh toán (VietQR / Chuyển khoản)</string>
     <string name="fin_btn_submit_payment">Gửi xác nhận thanh toán</string>
+    <string name="fin_btn_copy_account">Sao chép STK</string>
+    <string name="fin_btn_copy_phone">Sao chép SĐT</string>
+    <string name="fin_btn_copy_content">Sao chép nội dung</string>
+    <string name="fin_btn_fill_sample_ref">Điền mã tham chiếu CK</string>
     <string name="fin_btn_confirm_collect">Xác nhận đã thu</string>
     <string name="fin_btn_create_penalty">Lập phạt</string>
     <string name="fin_btn_collect_penalty">Xác nhận thu phạt</string>
     <string name="fin_btn_edit_waive">Điều chỉnh / Miễn phạt</string>
     <string name="fin_btn_save_penalty">Lưu thay đổi</string>
+
+    <string name="fin_vietqr_title">Quét mã VietQR để chuyển khoản</string>
+    <string name="fin_vietqr_error">Không tải được ảnh QR. Bạn vẫn có thể chuyển khoản theo thông tin bên dưới.</string>
+    <string name="fin_momo_title">Chuyển khoản qua Ví MoMo</string>
+    <string name="fin_cash_instruction">Vui lòng nộp tiền mặt trực tiếp tại Văn phòng BQL KTX, sau đó nhập số phiếu thu / biên nhận vào ô bên dưới để Admin xác nhận.</string>
 
     <string name="fin_empty_fees">Chưa có hóa đơn phí nào.</string>
     <string name="fin_empty_penalties">Chưa có khoản phạt nào.</string>
