@@ -2,6 +2,7 @@ package com.app.dormitory.feature.finance.ui.adapter;
 
 import android.text.TextUtils;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -21,10 +22,12 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
         void onPenaltyClick(@NonNull Penalty penalty);
     }
 
+    private final boolean showStudentInfo;
     private final OnPenaltyClickListener listener;
 
-    public PenaltyAdapter(@NonNull OnPenaltyClickListener listener) {
+    public PenaltyAdapter(boolean showStudentInfo, @NonNull OnPenaltyClickListener listener) {
         super(DIFF_CALLBACK);
+        this.showStudentInfo = showStudentInfo;
         this.listener = listener;
     }
 
@@ -38,7 +41,7 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
 
     @Override
     public void onBindViewHolder(@NonNull PenaltyViewHolder holder, int position) {
-        holder.bind(getItem(position), listener);
+        holder.bind(getItem(position), showStudentInfo, listener);
     }
 
     static class PenaltyViewHolder extends RecyclerView.ViewHolder {
@@ -50,24 +53,33 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
             this.binding = binding;
         }
 
-        void bind(@NonNull Penalty item, @NonNull OnPenaltyClickListener listener) {
+        void bind(@NonNull Penalty item,
+                  boolean showStudentInfo,
+                  @NonNull OnPenaltyClickListener listener) {
             binding.tvPenaltyAmount.setText(FormatUtils.formatCurrency(item.getAmount()));
-
-            String student = !TextUtils.isEmpty(item.getStudentName())
-                    ? item.getStudentName() + " • " + item.getStudentId()
-                    : item.getStudentId();
-            binding.tvPenaltyStudent.setText(!TextUtils.isEmpty(student) ? student : "—");
-
             binding.tvPenaltyDesc.setText(!TextUtils.isEmpty(item.getDescription())
                     ? item.getDescription() : "—");
 
-            String receiptText = !TextUtils.isEmpty(item.getReceiptNo())
-                    ? "Biên lai: " + item.getReceiptNo()
-                    : "Chưa có biên lai";
-            binding.tvPenaltyReceipt.setText(receiptText);
+            if (showStudentInfo) {
+                String student = !TextUtils.isEmpty(item.getStudentName())
+                        ? item.getStudentName() + " • " + item.getStudentId()
+                        : item.getStudentId();
+                binding.tvPenaltyStudent.setText(!TextUtils.isEmpty(student) ? student : "—");
+                binding.tvPenaltyStudent.setVisibility(View.VISIBLE);
+            } else {
+                binding.tvPenaltyStudent.setVisibility(View.GONE);
+            }
 
             long dateMillis = item.getDateTimeMillis();
-            binding.tvPenaltyMeta.setText(dateMillis > 0 ? FormatUtils.formatDate(dateMillis) : "");
+            String meta = dateMillis > 0 ? "Ngày lập: " + FormatUtils.formatDate(dateMillis) : "";
+            if (!TextUtils.isEmpty(item.getReceiptNo())) {
+                meta = meta.isEmpty()
+                        ? "Biên lai: " + item.getReceiptNo()
+                        : meta + " • Biên lai: " + item.getReceiptNo();
+            } else if (meta.isEmpty()) {
+                meta = "Nhấn để xem chi tiết";
+            }
+            binding.tvPenaltyMeta.setText(meta);
 
             FormatUtils.applyStatusBadge(binding.tvPenaltyStatus, item.getStatus());
             binding.getRoot().setOnClickListener(v -> listener.onPenaltyClick(item));
@@ -86,6 +98,7 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
                     return Double.compare(oldItem.getAmount(), newItem.getAmount()) == 0
                             && Objects.equals(oldItem.getStatus(), newItem.getStatus())
                             && Objects.equals(oldItem.getDescription(), newItem.getDescription())
+                            && Objects.equals(oldItem.getPaymentMethod(), newItem.getPaymentMethod())
                             && Objects.equals(oldItem.getReceiptNo(), newItem.getReceiptNo())
                             && Objects.equals(oldItem.getStudentName(), newItem.getStudentName())
                             && oldItem.getDateTimeMillis() == newItem.getDateTimeMillis();

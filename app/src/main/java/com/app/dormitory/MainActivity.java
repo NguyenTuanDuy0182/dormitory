@@ -154,6 +154,8 @@ public class MainActivity extends AppCompatActivity {
 
     // Mo phan he Tai chinh tai tab Hoa don hoac Khoan phat
     public void openFinance(int childTab) {
+        currentItemId = R.id.nav_finance;
+        binding.bottomNavBar.getMenu().findItem(R.id.nav_finance).setChecked(true);
         showFragment(TAG_FINANCE_HUB, FinanceHubFragment.class);
         getSupportFragmentManager().executePendingTransactions();
         Fragment frag = getSupportFragmentManager().findFragmentByTag(TAG_FINANCE_HUB);
