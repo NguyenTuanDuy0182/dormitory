@@ -1,6 +1,5 @@
 package com.app.dormitory.feature.finance.ui.adapter;
 
-import android.content.Context;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
@@ -10,8 +9,8 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.databinding.FinItemFeeBinding;
-import com.app.dormitory.feature.finance.ui.FinanceUiHelper;
 import com.app.dormitory.model.Fee;
 
 import java.util.Objects;
@@ -52,8 +51,7 @@ public class FeeAdapter extends ListAdapter<Fee, FeeAdapter.FeeViewHolder> {
         }
 
         void bind(@NonNull Fee item, @NonNull OnFeeClickListener listener) {
-            Context ctx = binding.getRoot().getContext();
-            binding.tvFeeAmount.setText(FinanceUiHelper.formatCurrency(item.getAmount()));
+            binding.tvFeeAmount.setText(FormatUtils.formatCurrency(item.getAmount()));
 
             String studentLine = !TextUtils.isEmpty(item.getStudentName())
                     ? item.getStudentName() + " • " + item.getStudentId()
@@ -63,7 +61,7 @@ public class FeeAdapter extends ListAdapter<Fee, FeeAdapter.FeeViewHolder> {
             String paymentMeta;
             if (!TextUtils.isEmpty(item.getTxRef())) {
                 String method = !TextUtils.isEmpty(item.getPaymentMethod())
-                        ? FinanceUiHelper.formatPaymentMethod(item.getPaymentMethod()) + " • "
+                        ? FormatUtils.formatPaymentMethod(item.getPaymentMethod()) + " • "
                         : "";
                 paymentMeta = method + "GD: " + item.getTxRef();
             } else {
@@ -72,10 +70,10 @@ public class FeeAdapter extends ListAdapter<Fee, FeeAdapter.FeeViewHolder> {
             binding.tvFeePaymentMeta.setText(paymentMeta);
 
             long dueMillis = item.getDueTimeMillis();
-            binding.tvFeeDue.setText("Hạn: " + FinanceUiHelper.formatDate(dueMillis));
+            binding.tvFeeDue.setText("Hạn: " + FormatUtils.formatDate(dueMillis));
 
-            FinanceUiHelper.applyOverdueBadge(ctx, binding.tvFeeOverdue, item.isOverdue());
-            FinanceUiHelper.applyFeeStatusBadge(ctx, binding.tvFeeStatus, item.getStatus());
+            FormatUtils.applyOverdueBadge(binding.tvFeeOverdue, item.isOverdue());
+            FormatUtils.applyStatusBadge(binding.tvFeeStatus, item.getStatus());
 
             binding.getRoot().setOnClickListener(v -> listener.onFeeClick(item));
         }

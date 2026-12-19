@@ -1,6 +1,5 @@
 package com.app.dormitory.feature.finance.ui.adapter;
 
-import android.content.Context;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
@@ -10,8 +9,8 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.databinding.FinItemPenaltyBinding;
-import com.app.dormitory.feature.finance.ui.FinanceUiHelper;
 import com.app.dormitory.model.Penalty;
 
 import java.util.Objects;
@@ -52,8 +51,7 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
         }
 
         void bind(@NonNull Penalty item, @NonNull OnPenaltyClickListener listener) {
-            Context ctx = binding.getRoot().getContext();
-            binding.tvPenaltyAmount.setText(FinanceUiHelper.formatCurrency(item.getAmount()));
+            binding.tvPenaltyAmount.setText(FormatUtils.formatCurrency(item.getAmount()));
 
             String student = !TextUtils.isEmpty(item.getStudentName())
                     ? item.getStudentName() + " • " + item.getStudentId()
@@ -69,9 +67,9 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
             binding.tvPenaltyReceipt.setText(receiptText);
 
             long dateMillis = item.getDateTimeMillis();
-            binding.tvPenaltyMeta.setText(dateMillis > 0 ? FinanceUiHelper.formatDate(dateMillis) : "");
+            binding.tvPenaltyMeta.setText(dateMillis > 0 ? FormatUtils.formatDate(dateMillis) : "");
 
-            FinanceUiHelper.applyPenaltyStatusBadge(ctx, binding.tvPenaltyStatus, item.getStatus());
+            FormatUtils.applyStatusBadge(binding.tvPenaltyStatus, item.getStatus());
             binding.getRoot().setOnClickListener(v -> listener.onPenaltyClick(item));
         }
     }

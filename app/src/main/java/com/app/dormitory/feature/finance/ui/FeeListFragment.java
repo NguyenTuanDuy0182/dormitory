@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.FinFragmentFeeListBinding;
@@ -143,7 +144,7 @@ public class FeeListFragment extends Fragment {
                 applyFiltersAndRender();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbFeesLoading.setVisibility(View.GONE);
-                String msg = FinanceUiHelper.mapFinanceError(
+                String msg = FormatUtils.mapError(
                         resource.getMessage(), "Lỗi tải danh sách phí.");
                 Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
             }
@@ -177,10 +178,10 @@ public class FeeListFragment extends Fragment {
             }
         }
 
-        binding.tvFeeStatUnpaidAmount.setText(FinanceUiHelper.formatCompactCurrency(unpaidSum));
+        binding.tvFeeStatUnpaidAmount.setText(FormatUtils.formatCompactCurrency(unpaidSum));
         binding.tvFeeStatUnpaidCount.setText(
                 getString(R.string.fin_stat_unpaid_label) + " (" + unpaidCount + ")");
-        binding.tvFeeStatPaidAmount.setText(FinanceUiHelper.formatCompactCurrency(paidSum));
+        binding.tvFeeStatPaidAmount.setText(FormatUtils.formatCompactCurrency(paidSum));
         binding.tvFeeStatPaidCount.setText(
                 getString(R.string.fin_stat_paid_label) + " (" + paidCount + ")");
 

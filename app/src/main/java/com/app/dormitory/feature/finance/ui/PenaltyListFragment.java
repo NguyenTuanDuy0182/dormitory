@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.FinFragmentPenaltyListBinding;
@@ -141,7 +142,7 @@ public class PenaltyListFragment extends Fragment {
                 applyFiltersAndRender();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbPenaltiesLoading.setVisibility(View.GONE);
-                String msg = FinanceUiHelper.mapFinanceError(
+                String msg = FormatUtils.mapError(
                         resource.getMessage(), "Lỗi tải danh sách phạt.");
                 Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
             }
@@ -172,10 +173,10 @@ public class PenaltyListFragment extends Fragment {
             }
         }
 
-        binding.tvPenaltyStatUnpaidAmount.setText(FinanceUiHelper.formatCompactCurrency(unpaidSum));
+        binding.tvPenaltyStatUnpaidAmount.setText(FormatUtils.formatCompactCurrency(unpaidSum));
         binding.tvPenaltyStatUnpaidCount.setText(
                 getString(R.string.fin_stat_unpaid_label) + " (" + unpaidCount + ")");
-        binding.tvPenaltyStatPaidAmount.setText(FinanceUiHelper.formatCompactCurrency(settledSum));
+        binding.tvPenaltyStatPaidAmount.setText(FormatUtils.formatCompactCurrency(settledSum));
         binding.tvPenaltyStatPaidCount.setText(
                 getString(R.string.fin_stat_settled_label) + " (" + settledCount + ")");
 
