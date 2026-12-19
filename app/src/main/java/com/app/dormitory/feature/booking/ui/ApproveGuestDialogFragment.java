@@ -24,6 +24,7 @@ public class ApproveGuestDialogFragment extends DialogFragment {
 
     private static final String ARG_BOOKING_ID = "arg_booking_id";
     private static final String ARG_SUMMARY = "arg_summary";
+    private static final String KEY_PENDING_DECISION = "key_pending_decision";
 
     private BkgDialogApproveGuestBinding binding;
     private BookingViewModel viewModel;
@@ -53,6 +54,10 @@ public class ApproveGuestDialogFragment extends DialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         binding = BkgDialogApproveGuestBinding.inflate(getLayoutInflater());
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
+
+        if (savedInstanceState != null) {
+            pendingDecision = savedInstanceState.getString(KEY_PENDING_DECISION);
+        }
 
         Bundle args = getArguments();
         String bookingId = args != null ? args.getString(ARG_BOOKING_ID, "") : "";
@@ -119,6 +124,12 @@ public class ApproveGuestDialogFragment extends DialogFragment {
         });
 
         return alertDialog;
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_PENDING_DECISION, pendingDecision);
     }
 
     private void setSubmitting(boolean submitting) {

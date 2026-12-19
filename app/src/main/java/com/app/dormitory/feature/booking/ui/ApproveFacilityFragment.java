@@ -29,11 +29,15 @@ import java.util.List;
 
 public class ApproveFacilityFragment extends Fragment {
 
+    private static final String KEY_PENDING_DECISION = "key_pending_decision";
+
     private BkgFragmentApproveFacilityBinding binding;
     private BookingViewModel viewModel;
     private FacilityAdapter adapter;
     @Nullable
     private String pendingDecision;
+    private boolean isReviewing = false;
+    private boolean isListLoading = false;
 
     @Nullable
     @Override
@@ -47,6 +51,10 @@ public class ApproveFacilityFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        if (savedInstanceState != null) {
+            pendingDecision = savedInstanceState.getString(KEY_PENDING_DECISION);
+        }
+
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
         adapter = new FacilityAdapter(true, new FacilityAdapter.OnFacilityActionListener() {
@@ -56,12 +64,16 @@ public class ApproveFacilityFragment extends Fragment {
 
             @Override
             public void onApprove(@NonNull FacilityAppointment appointment) {
-                showReviewDialog(appointment, Constants.STATUS_APPROVED);
+                if (!isReviewing) {
+                    showReviewDialog(appointment, Constants.STATUS_APPROVED);
+                }
             }
 
             @Override
             public void onReject(@NonNull FacilityAppointment appointment) {
-                showReviewDialog(appointment, Constants.STATUS_REJECTED);
+                if (!isReviewing) {
+                    showReviewDialog(appointment, Constants.STATUS_REJECTED);
+                }
             }
         });
         binding.rvApproveFacilities.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -71,6 +83,12 @@ public class ApproveFacilityFragment extends Fragment {
 
         observeViewModel();
         viewModel.loadPendingFacilities();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_PENDING_DECISION, pendingDecision);
     }
 
     private void showReviewDialog(@NonNull FacilityAppointment appointment, @NonNull String decision) {
@@ -96,6 +114,9 @@ public class ApproveFacilityFragment extends Fragment {
                 .setView(dialogBinding.getRoot())
                 .setNegativeButton(R.string.common_cancel, null)
                 .setPositiveButton(confirmRes, (dialog, which) -> {
+                    if (isReviewing) {
+                        return;
+                    }
                     String reason = dialogBinding.etReviewFacilityReason.getText() != null
                             ? dialogBinding.etReviewFacilityReason.getText().toString().trim()
                             : null;
@@ -118,24 +139,34 @@ public class ApproveFacilityFragment extends Fragment {
         return session.getUid() != null ? session.getUid() : "";
     }
 
+    private void updateProgressVisibility() {
+        if (binding != null) {
+            binding.pbApproveLoading.setVisibility(
+                    (isListLoading || isReviewing) ? View.VISIBLE : View.GONE);
+        }
+    }
+
     private void observeViewModel() {
         viewModel.getPendingFacilitiesState().observe(getViewLifecycleOwner(), resource -> {
             if (binding == null || resource == null) {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                binding.pbApproveLoading.setVisibility(View.VISIBLE);
+                isListLoading = true;
+                updateProgressVisibility();
                 binding.layoutApproveError.setVisibility(View.GONE);
                 binding.tvApproveEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                binding.pbApproveLoading.setVisibility(View.GONE);
+                isListLoading = false;
+                updateProgressVisibility();
                 binding.layoutApproveError.setVisibility(View.GONE);
                 List<FacilityAppointment> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 adapter.submitList(list);
                 binding.tvApproveEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                binding.pbApproveLoading.setVisibility(View.GONE);
+                isListLoading = false;
+                updateProgressVisibility();
                 binding.layoutApproveError.setVisibility(View.VISIBLE);
                 binding.tvApproveError.setText(
                         BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), false));
@@ -146,7 +177,12 @@ public class ApproveFacilityFragment extends Fragment {
             if (resource == null) {
                 return;
             }
-            if (resource.getStatus() == Resource.Status.SUCCESS) {
+            if (resource.getStatus() == Resource.Status.LOADING) {
+                isReviewing = true;
+                updateProgressVisibility();
+            } else if (resource.getStatus() == Resource.Status.SUCCESS) {
+                isReviewing = false;
+                updateProgressVisibility();
                 viewModel.consumeReviewFacilityEvent();
                 int msgRes = Constants.STATUS_REJECTED.equals(pendingDecision)
                         ? R.string.bkg_msg_facility_rejected
@@ -154,6 +190,8 @@ public class ApproveFacilityFragment extends Fragment {
                 pendingDecision = null;
                 Toast.makeText(requireContext(), msgRes, Toast.LENGTH_SHORT).show();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
+                isReviewing = false;
+                updateProgressVisibility();
                 viewModel.consumeReviewFacilityEvent();
                 pendingDecision = null;
                 Toast.makeText(

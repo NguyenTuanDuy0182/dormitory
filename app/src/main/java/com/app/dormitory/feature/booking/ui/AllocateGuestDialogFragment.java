@@ -22,11 +22,13 @@ import com.app.dormitory.model.Room;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class AllocateGuestDialogFragment extends DialogFragment {
 
     private static final String ARG_BOOKING_ID = "arg_booking_id";
     private static final String ARG_PREFERRED_ROOM_ID = "arg_preferred_room_id";
+    private static final String KEY_SELECTED_ROOM_ID = "key_selected_room_id";
 
     private BkgDialogAllocateGuestBinding binding;
     private BookingViewModel viewModel;
@@ -64,6 +66,9 @@ public class AllocateGuestDialogFragment extends DialogFragment {
         Bundle args = getArguments();
         String bookingId = args != null ? args.getString(ARG_BOOKING_ID, "") : "";
         preferredRoomId = args != null ? args.getString(ARG_PREFERRED_ROOM_ID) : null;
+        if (savedInstanceState != null) {
+            selectedRoomId = savedInstanceState.getString(KEY_SELECTED_ROOM_ID);
+        }
 
         binding.actvAllocateGuestRoom.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < guestRooms.size()) {
@@ -107,15 +112,21 @@ public class AllocateGuestDialogFragment extends DialogFragment {
                 guestRooms.clear();
                 List<String> labels = new ArrayList<>();
                 String dash = getString(R.string.bkg_placeholder_dash);
-                int preferredIndex = -1;
+                int matchedSelectedIndex = -1;
+                int matchedPreferredIndex = -1;
 
                 for (Room room : resource.getData()) {
                     guestRooms.add(room);
                     String wing = !TextUtils.isEmpty(room.getWing()) ? room.getWing() : dash;
                     labels.add(getString(R.string.bkg_fmt_room_option, room.getRoomId(), wing));
+                    int idx = guestRooms.size() - 1;
+                    if (!TextUtils.isEmpty(selectedRoomId)
+                            && Objects.equals(selectedRoomId, room.getRoomId())) {
+                        matchedSelectedIndex = idx;
+                    }
                     if (!TextUtils.isEmpty(preferredRoomId)
-                            && preferredRoomId.equals(room.getRoomId())) {
-                        preferredIndex = guestRooms.size() - 1;
+                            && Objects.equals(preferredRoomId, room.getRoomId())) {
+                        matchedPreferredIndex = idx;
                     }
                 }
 
@@ -129,9 +140,15 @@ public class AllocateGuestDialogFragment extends DialogFragment {
                     binding.tvAllocateNoRooms.setVisibility(View.VISIBLE);
                 } else {
                     binding.tvAllocateNoRooms.setVisibility(View.GONE);
-                    if (TextUtils.isEmpty(selectedRoomId) && preferredIndex >= 0) {
-                        selectedRoomId = guestRooms.get(preferredIndex).getRoomId();
-                        binding.actvAllocateGuestRoom.setText(labels.get(preferredIndex), false);
+                    if (matchedSelectedIndex >= 0) {
+                        selectedRoomId = guestRooms.get(matchedSelectedIndex).getRoomId();
+                        binding.actvAllocateGuestRoom.setText(labels.get(matchedSelectedIndex), false);
+                    } else if (matchedPreferredIndex >= 0) {
+                        selectedRoomId = guestRooms.get(matchedPreferredIndex).getRoomId();
+                        binding.actvAllocateGuestRoom.setText(labels.get(matchedPreferredIndex), false);
+                    } else {
+                        selectedRoomId = null;
+                        binding.actvAllocateGuestRoom.setText("", false);
                     }
                 }
                 updateActionButtons();
@@ -163,6 +180,12 @@ public class AllocateGuestDialogFragment extends DialogFragment {
 
         viewModel.loadVacantGuestRooms();
         return alertDialog;
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_SELECTED_ROOM_ID, selectedRoomId);
     }
 
     private void showError(@NonNull String message) {

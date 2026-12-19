@@ -32,6 +32,9 @@ import java.util.Locale;
 
 public class FacilityScheduleFragment extends Fragment {
 
+    private static final String KEY_SELECTED_TYPE = "key_selected_type";
+    private static final String KEY_SELECTED_DATE = "key_selected_date";
+
     private BkgFragmentFacilityScheduleBinding binding;
     private BookingViewModel viewModel;
     private FacilityAdapter adapter;
@@ -40,6 +43,8 @@ public class FacilityScheduleFragment extends Fragment {
     private String selectedType = null;
     @Nullable
     private String selectedDate = null;
+    private boolean isListLoading = false;
+    private boolean isCancelling = false;
 
     @Nullable
     @Override
@@ -53,12 +58,19 @@ public class FacilityScheduleFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        if (savedInstanceState != null) {
+            selectedType = savedInstanceState.getString(KEY_SELECTED_TYPE);
+            selectedDate = savedInstanceState.getString(KEY_SELECTED_DATE);
+        }
+
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
         adapter = new FacilityAdapter(false, new FacilityAdapter.OnFacilityActionListener() {
             @Override
             public void onCancel(@NonNull FacilityAppointment appointment) {
-                confirmCancel(appointment);
+                if (!isCancelling) {
+                    confirmCancel(appointment);
+                }
             }
 
             @Override
@@ -81,6 +93,7 @@ public class FacilityScheduleFragment extends Fragment {
         binding.switchMyBookings.setVisibility(isStudent ? View.VISIBLE : View.GONE);
         binding.switchMyBookings.setOnCheckedChangeListener((btn, isChecked) -> reloadFacilities());
 
+        binding.etFacilityFilterDate.setText(selectedDate != null ? selectedDate : "");
         binding.etFacilityFilterDate.setOnClickListener(v -> openDatePicker());
         binding.btnClearFacilityDate.setOnClickListener(v -> {
             selectedDate = null;
@@ -90,6 +103,7 @@ public class FacilityScheduleFragment extends Fragment {
         });
         binding.btnRetryFacilities.setOnClickListener(v -> reloadFacilities());
 
+        restoreSelectedTypeChip();
         binding.chipGroupFacilityType.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
@@ -114,10 +128,40 @@ public class FacilityScheduleFragment extends Fragment {
         reloadFacilities();
     }
 
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_SELECTED_TYPE, selectedType);
+        outState.putString(KEY_SELECTED_DATE, selectedDate);
+    }
+
+    private void restoreSelectedTypeChip() {
+        int chipId;
+        if (Constants.FACILITY_GYM.equals(selectedType)) {
+            chipId = R.id.chip_fac_gym;
+        } else if (Constants.FACILITY_LAUNDRY.equals(selectedType)) {
+            chipId = R.id.chip_fac_laundry;
+        } else if (Constants.FACILITY_STUDY_HALL.equals(selectedType)) {
+            chipId = R.id.chip_fac_study;
+        } else if (Constants.FACILITY_SPORTS.equals(selectedType)) {
+            chipId = R.id.chip_fac_sports;
+        } else {
+            chipId = R.id.chip_fac_all;
+        }
+        binding.chipGroupFacilityType.check(chipId);
+    }
+
     private void updateClearDateVisibility() {
         if (binding != null) {
             binding.btnClearFacilityDate.setVisibility(
                     TextUtils.isEmpty(selectedDate) ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void updateProgressVisibility() {
+        if (binding != null) {
+            binding.pbFacilitiesLoading.setVisibility(
+                    (isListLoading || isCancelling) ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -149,8 +193,11 @@ public class FacilityScheduleFragment extends Fragment {
                 .setTitle(R.string.bkg_confirm_cancel_title)
                 .setMessage(message)
                 .setNegativeButton(R.string.common_cancel, null)
-                .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) ->
-                        viewModel.cancelFacility(appointment.getAppointmentId()))
+                .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) -> {
+                    if (!isCancelling) {
+                        viewModel.cancelFacility(appointment.getAppointmentId());
+                    }
+                })
                 .show();
     }
 
@@ -170,18 +217,21 @@ public class FacilityScheduleFragment extends Fragment {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                binding.pbFacilitiesLoading.setVisibility(View.VISIBLE);
+                isListLoading = true;
+                updateProgressVisibility();
                 binding.layoutFacilitiesError.setVisibility(View.GONE);
                 binding.tvFacilitiesEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                binding.pbFacilitiesLoading.setVisibility(View.GONE);
+                isListLoading = false;
+                updateProgressVisibility();
                 binding.layoutFacilitiesError.setVisibility(View.GONE);
                 List<FacilityAppointment> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 adapter.submitList(list);
                 binding.tvFacilitiesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                binding.pbFacilitiesLoading.setVisibility(View.GONE);
+                isListLoading = false;
+                updateProgressVisibility();
                 binding.layoutFacilitiesError.setVisibility(View.VISIBLE);
                 binding.tvFacilitiesError.setText(
                         BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), false));
@@ -192,10 +242,17 @@ public class FacilityScheduleFragment extends Fragment {
             if (resource == null) {
                 return;
             }
-            if (resource.getStatus() == Resource.Status.SUCCESS) {
+            if (resource.getStatus() == Resource.Status.LOADING) {
+                isCancelling = true;
+                updateProgressVisibility();
+            } else if (resource.getStatus() == Resource.Status.SUCCESS) {
+                isCancelling = false;
+                updateProgressVisibility();
                 viewModel.consumeCancelFacilityEvent();
                 Toast.makeText(requireContext(), R.string.bkg_msg_facility_cancelled, Toast.LENGTH_SHORT).show();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
+                isCancelling = false;
+                updateProgressVisibility();
                 viewModel.consumeCancelFacilityEvent();
                 Toast.makeText(
                         requireContext(),

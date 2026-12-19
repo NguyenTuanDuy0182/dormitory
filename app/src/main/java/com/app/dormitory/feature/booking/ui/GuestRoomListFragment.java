@@ -27,6 +27,10 @@ import java.util.List;
 
 public class GuestRoomListFragment extends Fragment {
 
+    private static final String KEY_SELECTED_STATUS = "key_selected_status";
+    private static final String TAG_APPROVE_GUEST = "approve_guest";
+    private static final String TAG_ALLOCATE_GUEST = "allocate_guest";
+
     private BkgFragmentGuestRoomListBinding binding;
     private BookingViewModel viewModel;
     private GuestRoomAdapter adapter;
@@ -46,21 +50,31 @@ public class GuestRoomListFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        if (savedInstanceState != null) {
+            selectedStatus = savedInstanceState.getString(KEY_SELECTED_STATUS);
+        }
+
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
         adapter = new GuestRoomAdapter(new GuestRoomAdapter.OnGuestBookingActionListener() {
             @Override
             public void onReview(@NonNull GuestRoomBooking booking) {
+                if (getChildFragmentManager().findFragmentByTag(TAG_APPROVE_GUEST) != null) {
+                    return;
+                }
                 String summary = buildBookingSummary(booking);
                 ApproveGuestDialogFragment.newInstance(booking.getBookingId(), summary)
-                        .show(getChildFragmentManager(), "approve_guest");
+                        .show(getChildFragmentManager(), TAG_APPROVE_GUEST);
             }
 
             @Override
             public void onAllocate(@NonNull GuestRoomBooking booking) {
+                if (getChildFragmentManager().findFragmentByTag(TAG_ALLOCATE_GUEST) != null) {
+                    return;
+                }
                 AllocateGuestDialogFragment.newInstance(
                         booking.getBookingId(), booking.getRequestedRoomId())
-                        .show(getChildFragmentManager(), "allocate_guest");
+                        .show(getChildFragmentManager(), TAG_ALLOCATE_GUEST);
             }
         });
         binding.rvGuestBookings.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -70,6 +84,7 @@ public class GuestRoomListFragment extends Fragment {
                 startActivity(new Intent(requireContext(), BookGuestRoomActivity.class)));
         binding.btnRetryGuest.setOnClickListener(v -> reloadGuestBookings());
 
+        restoreSelectedStatusChip();
         binding.chipGroupGuestStatus.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 return;
@@ -91,6 +106,28 @@ public class GuestRoomListFragment extends Fragment {
 
         observeViewModel();
         reloadGuestBookings();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_SELECTED_STATUS, selectedStatus);
+    }
+
+    private void restoreSelectedStatusChip() {
+        int chipId;
+        if (Constants.STATUS_PENDING.equals(selectedStatus)) {
+            chipId = R.id.chip_guest_pending;
+        } else if (Constants.STATUS_APPROVED.equals(selectedStatus)) {
+            chipId = R.id.chip_guest_approved;
+        } else if (Constants.STATUS_ALLOCATED.equals(selectedStatus)) {
+            chipId = R.id.chip_guest_allocated;
+        } else if (Constants.STATUS_REJECTED.equals(selectedStatus)) {
+            chipId = R.id.chip_guest_rejected;
+        } else {
+            chipId = R.id.chip_guest_all;
+        }
+        binding.chipGroupGuestStatus.check(chipId);
     }
 
     @NonNull

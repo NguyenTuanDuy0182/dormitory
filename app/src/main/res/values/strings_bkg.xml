@@ -87,7 +87,7 @@
     <string name="bkg_err_slot_conflict">Khung giờ này đã được duyệt cho người khác. Vui lòng chọn giờ khác.</string>
     <string name="bkg_err_invalid_duration_facility">Thời lượng sử dụng tiện ích phải từ 30 đến 240 phút.</string>
     <string name="bkg_err_invalid_duration_guest">Số ngày lưu trú phòng khách phải từ 1 đến 14 ngày.</string>
-    <string name="bkg_err_past_date">Không thể chọn ngày trong quá khứ.</string>
+    <string name="bkg_err_past_date">Không thể chọn thời gian trong quá khứ.</string>
     <string name="bkg_err_already_reviewed">Lịch hẹn này không còn ở trạng thái chờ duyệt.</string>
     <string name="bkg_err_cannot_cancel_approved">Không thể tự hủy lịch đã được duyệt.</string>
     <string name="bkg_err_not_found">Không tìm thấy thông tin đặt lịch.</string>

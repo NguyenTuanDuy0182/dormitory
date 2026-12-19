@@ -34,6 +34,9 @@ public class BookGuestRoomActivity extends AppCompatActivity {
     private static final int MIN_STAY_DAYS = 1;
     private static final int MAX_STAY_DAYS = 14;
 
+    private static final String KEY_DATE = "key_date";
+    private static final String KEY_REQUESTED_ROOM_ID = "key_requested_room_id";
+
     private BkgActivityBookGuestRoomBinding binding;
     private BookingViewModel viewModel;
     private LocalDate selectedDate = LocalDate.now();
@@ -54,12 +57,26 @@ public class BookGuestRoomActivity extends AppCompatActivity {
             return insets;
         });
 
+        if (savedInstanceState != null) {
+            String savedDate = savedInstanceState.getString(KEY_DATE);
+            if (!TextUtils.isEmpty(savedDate)) {
+                try {
+                    selectedDate = LocalDate.parse(savedDate);
+                } catch (Exception ignored) {
+                    selectedDate = LocalDate.now();
+                }
+            }
+            selectedRequestedRoomId = savedInstanceState.getString(KEY_REQUESTED_ROOM_ID);
+        }
+
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
         binding.btnBackBookGuest.setOnClickListener(v -> finish());
 
         binding.etGuestBookingDate.setText(selectedDate.toString());
-        binding.etGuestDuration.setText(String.valueOf(DEFAULT_STAY_DAYS));
-        binding.actvRequestedGuestRoom.setText(getString(R.string.bkg_option_room_any), false);
+        if (savedInstanceState == null) {
+            binding.etGuestDuration.setText(String.valueOf(DEFAULT_STAY_DAYS));
+            binding.actvRequestedGuestRoom.setText(getString(R.string.bkg_option_room_any), false);
+        }
 
         binding.etGuestBookingDate.setOnClickListener(v -> openDatePicker());
         binding.actvRequestedGuestRoom.setOnItemClickListener((parent, view, position, id) -> {
@@ -72,6 +89,13 @@ public class BookGuestRoomActivity extends AppCompatActivity {
 
         observeViewModel();
         viewModel.loadVacantGuestRooms();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_DATE, selectedDate.toString());
+        outState.putString(KEY_REQUESTED_ROOM_ID, selectedRequestedRoomId);
     }
 
     private void openDatePicker() {
@@ -95,14 +119,23 @@ public class BookGuestRoomActivity extends AppCompatActivity {
                 labels.add(getString(R.string.bkg_option_room_any));
 
                 String dash = getString(R.string.bkg_placeholder_dash);
+                int selectedIndex = 0;
                 for (Room room : resource.getData()) {
                     roomIds.add(room.getRoomId());
                     String wing = !TextUtils.isEmpty(room.getWing()) ? room.getWing() : dash;
                     labels.add(getString(R.string.bkg_fmt_room_option, room.getRoomId(), wing));
+                    if (selectedRequestedRoomId != null
+                            && selectedRequestedRoomId.equals(room.getRoomId())) {
+                        selectedIndex = roomIds.size() - 1;
+                    }
+                }
+                if (selectedRequestedRoomId != null && selectedIndex == 0) {
+                    selectedRequestedRoomId = null;
                 }
                 ArrayAdapter<String> adapter = new ArrayAdapter<>(
                         this, android.R.layout.simple_dropdown_item_1line, labels);
                 binding.actvRequestedGuestRoom.setAdapter(adapter);
+                binding.actvRequestedGuestRoom.setText(labels.get(selectedIndex), false);
             }
         });
 

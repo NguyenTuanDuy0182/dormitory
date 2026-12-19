@@ -27,6 +27,8 @@ public class UtilityHubFragment extends Fragment {
     public static final String TAB_KEY_GUEST_ROOMS = "guest_rooms";
     public static final String TAB_KEY_COMPLAINTS = "complaints";
 
+    private static final String KEY_CURRENT_TAB = "key_current_tab";
+
     private BkgFragmentUtilityHubBinding binding;
     private final List<String> tabKeys = new ArrayList<>();
     private String currentTabKey = TAB_KEY_FACILITIES;
@@ -69,7 +71,9 @@ public class UtilityHubFragment extends Fragment {
         addTab(TAB_KEY_GUEST_ROOMS, R.string.bkg_tab_guest_rooms);
         addTab(TAB_KEY_COMPLAINTS, R.string.bkg_tab_complaints);
 
-        if (Constants.ROLE_MAINTENANCE.equals(role)) {
+        if (savedInstanceState != null) {
+            currentTabKey = savedInstanceState.getString(KEY_CURRENT_TAB, TAB_KEY_FACILITIES);
+        } else if (Constants.ROLE_MAINTENANCE.equals(role)) {
             currentTabKey = TAB_KEY_COMPLAINTS;
         }
 
@@ -94,20 +98,27 @@ public class UtilityHubFragment extends Fragment {
         selectTabByKey(currentTabKey);
     }
 
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_CURRENT_TAB, currentTabKey);
+    }
+
     public void selectTabByKey(@NonNull String key) {
         currentTabKey = key;
-        if (binding == null) {
+        if (binding == null || tabKeys.isEmpty()) {
             return;
         }
-        int idx = tabKeys.indexOf(key);
-        if (idx < 0) {
-            idx = 0;
-        }
-        TabLayout.Tab tab = binding.tabUtilityHub.getTabAt(idx);
+        int targetIdx = Math.max(0, tabKeys.indexOf(key));
+        String resolvedKey = tabKeys.get(targetIdx);
+        currentTabKey = resolvedKey;
+
+        TabLayout.Tab tab = binding.tabUtilityHub.getTabAt(targetIdx);
         if (tab != null && !tab.isSelected()) {
             tab.select();
+        } else {
+            switchChild(resolvedKey);
         }
-        switchChild(tabKeys.get(idx));
     }
 
     private void addTab(@NonNull String key, int labelRes) {
@@ -117,16 +128,12 @@ public class UtilityHubFragment extends Fragment {
 
     private void switchChild(@NonNull String key) {
         currentTabKey = key;
-        Fragment child;
-        if (TAB_KEY_APPROVE_FACILITIES.equals(key)) {
-            child = new ApproveFacilityFragment();
-        } else if (TAB_KEY_GUEST_ROOMS.equals(key)) {
-            child = new GuestRoomListFragment();
-        } else if (TAB_KEY_COMPLAINTS.equals(key)) {
-            child = ComplaintListFragment.newInstance(true);
-        } else {
-            child = new FacilityScheduleFragment();
-        }
+        Fragment child = switch (key) {
+            case TAB_KEY_APPROVE_FACILITIES -> new ApproveFacilityFragment();
+            case TAB_KEY_GUEST_ROOMS -> new GuestRoomListFragment();
+            case TAB_KEY_COMPLAINTS -> ComplaintListFragment.newInstance(true);
+            default -> new FacilityScheduleFragment();
+        };
         getChildFragmentManager().beginTransaction()
                 .replace(R.id.container_utility_hub, child)
                 .commit();
