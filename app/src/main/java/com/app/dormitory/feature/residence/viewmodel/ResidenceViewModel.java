@@ -23,6 +23,8 @@ public class ResidenceViewModel extends ViewModel {
     private final ResidenceRepository repository = new ResidenceRepository();
 
     private final MutableLiveData<Resource<List<Student>>> studentsState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<List<Student>>> roommatesState = new MutableLiveData<>();
+    private final MutableLiveData<String> currentStudentRoomIdState = new MutableLiveData<>();
     private final MutableLiveData<Resource<StudentDetail>> studentDetailState = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> saveStudentEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> updateStudentEvent = new MutableLiveData<>();
@@ -36,6 +38,10 @@ public class ResidenceViewModel extends ViewModel {
     @Nullable
     private ListenerRegistration studentsListener;
     @Nullable
+    private ListenerRegistration roommatesListener;
+    @Nullable
+    private ListenerRegistration currentStudentRoomListener;
+    @Nullable
     private ListenerRegistration roomsListener;
     @Nullable
     private ListenerRegistration pendingRoomBookingsListener;
@@ -43,6 +49,14 @@ public class ResidenceViewModel extends ViewModel {
 
     public LiveData<Resource<List<Student>>> getStudentsState() {
         return studentsState;
+    }
+
+    public LiveData<Resource<List<Student>>> getRoommatesState() {
+        return roommatesState;
+    }
+
+    public LiveData<String> getCurrentStudentRoomIdState() {
+        return currentStudentRoomIdState;
     }
 
     public LiveData<Resource<StudentDetail>> getStudentDetailState() {
@@ -98,6 +112,51 @@ public class ResidenceViewModel extends ViewModel {
                 studentsState.postValue(Resource.error(errorMessage));
             }
         });
+    }
+
+    public void observeCurrentStudentRoomId(@NonNull String uid) {
+        stopCurrentStudentRoomId();
+        currentStudentRoomListener = repository.observeCurrentStudentRoomId(uid, new ResultCallback<>() {
+            @Override
+            public void onSuccess(@Nullable String roomId) {
+                currentStudentRoomIdState.postValue(roomId);
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                // Keep last known room state on transient listener errors
+            }
+        });
+    }
+
+    public void stopCurrentStudentRoomId() {
+        if (currentStudentRoomListener != null) {
+            currentStudentRoomListener.remove();
+            currentStudentRoomListener = null;
+        }
+    }
+
+    public void loadRoommates(@NonNull String roomId) {
+        stopRoommates();
+        roommatesState.setValue(Resource.loading());
+        roommatesListener = repository.observeRoommates(roomId, new ResultCallback<>() {
+            @Override
+            public void onSuccess(List<Student> data) {
+                roommatesState.postValue(Resource.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                roommatesState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void stopRoommates() {
+        if (roommatesListener != null) {
+            roommatesListener.remove();
+            roommatesListener = null;
+        }
     }
 
     public void createStudent(@NonNull Student student) {
@@ -280,6 +339,8 @@ public class ResidenceViewModel extends ViewModel {
             studentsListener.remove();
             studentsListener = null;
         }
+        stopCurrentStudentRoomId();
+        stopRoommates();
         stopRooms();
         stopPendingRoomBookingCounts();
     }

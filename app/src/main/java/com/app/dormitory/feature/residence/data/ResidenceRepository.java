@@ -110,6 +110,78 @@ public class ResidenceRepository {
         });
     }
 
+    // Theo doi roomId cua sinh vien hien tai theo thoi gian thuc de chuyen sang Dashboard ngay khi vao phong
+    public ListenerRegistration observeCurrentStudentRoomId(@NonNull String uid,
+                                                            @NonNull ResultCallback<String> cb) {
+        if (TextUtils.isEmpty(uid)) {
+            cb.onSuccess(null);
+            return () -> {
+            };
+        }
+        return firestore.collection(Constants.COLLECTION_STUDENTS)
+                .document(uid.trim())
+                .addSnapshotListener((snap, e) -> {
+                    if (e != null) {
+                        Log.w(TAG, "observeCurrentStudentRoomId failed", e);
+                        cb.onError(mapFirestoreError(e));
+                        return;
+                    }
+                    if (snap != null && snap.exists()) {
+                        String roomId = snap.getString("roomId");
+                        cb.onSuccess(!TextUtils.isEmpty(roomId) ? roomId.trim() : null);
+                        return;
+                    }
+                    String profileId = SessionManager.getInstance().getProfileId();
+                    if (!TextUtils.isEmpty(profileId) && !profileId.trim().equals(uid.trim())) {
+                        firestore.collection(Constants.COLLECTION_STUDENTS)
+                                .document(profileId.trim())
+                                .get()
+                                .addOnSuccessListener(altDoc -> {
+                                    String roomId = altDoc != null && altDoc.exists()
+                                            ? altDoc.getString("roomId") : null;
+                                    cb.onSuccess(!TextUtils.isEmpty(roomId) ? roomId.trim() : null);
+                                })
+                                .addOnFailureListener(err -> cb.onSuccess(null));
+                    } else {
+                        cb.onSuccess(null);
+                    }
+                });
+    }
+
+    // Theo doi danh sach ban cung phong theo roomId (cho phep ca sinh vien noi tru xem phong minh)
+    public ListenerRegistration observeRoommates(@NonNull String roomId,
+                                                 @NonNull ResultCallback<List<Student>> cb) {
+        if (TextUtils.isEmpty(roomId)) {
+            cb.onSuccess(Collections.emptyList());
+            return () -> {
+            };
+        }
+        return firestore.collection(Constants.COLLECTION_STUDENTS)
+                .whereEqualTo("roomId", roomId.trim())
+                .addSnapshotListener((snap, e) -> {
+                    if (e != null) {
+                        Log.e(TAG, "observeRoommates failed", e);
+                        cb.onError(mapFirestoreError(e));
+                        return;
+                    }
+                    List<Student> result = new ArrayList<>();
+                    if (snap != null) {
+                        for (DocumentSnapshot doc : snap.getDocuments()) {
+                            Student student = parseStudent(doc);
+                            if (student != null) {
+                                result.add(student);
+                            }
+                        }
+                    }
+                    result.sort((a, b) -> {
+                        String nameA = a.getName() != null ? a.getName() : "";
+                        String nameB = b.getName() != null ? b.getName() : "";
+                        return nameA.compareToIgnoreCase(nameB);
+                    });
+                    cb.onSuccess(result);
+                });
+    }
+
     // RES-02: Tao ho so sinh vien moi (chi ADMIN)
     public void createStudent(@NonNull Student student, @NonNull ResultCallback<Void> cb) {
         if (!Constants.ROLE_ADMIN.equals(SessionManager.getInstance().getRole())) {

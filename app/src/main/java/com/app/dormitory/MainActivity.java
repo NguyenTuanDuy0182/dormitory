@@ -2,6 +2,8 @@ package com.app.dormitory;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.MenuItem;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -28,6 +30,8 @@ import com.app.dormitory.feature.residence.ui.BookingFragment;
 import com.app.dormitory.feature.residence.ui.ProfileFragment;
 import com.app.dormitory.feature.residence.ui.ResidenceHubFragment;
 import com.app.dormitory.feature.residence.ui.RoomListFragment;
+import com.app.dormitory.feature.residence.ui.StudentDashboardFragment;
+import com.app.dormitory.feature.residence.viewmodel.ResidenceViewModel;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -37,6 +41,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG_MANAGEMENT = "tab_management";
     private static final String TAG_BOOKING = "tab_booking";
+    private static final String TAG_STUDENT_DASHBOARD = "tab_student_dashboard";
     private static final String TAG_RESIDENCE_HUB = "tab_residence_hub";
     private static final String TAG_ROOM_LIST = "tab_room_list";
     private static final String TAG_FINANCE_HUB = "tab_finance_hub";
@@ -45,11 +50,15 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG_STAFF = "tab_staff";
     private static final String TAG_PROFILE = "tab_profile";
     private static final String KEY_SELECTED_ITEM_ID = "selected_item_id";
+    private static final String KEY_STUDENT_HAS_ROOM = "student_has_room";
+    private static final String KEY_VIEWING_DORM_MAP = "viewing_dorm_map";
 
     private ActivityMainBinding binding;
     private AuthViewModel authViewModel;
     private boolean isStaffRole;
     private boolean isMaintenanceRole;
+    private boolean studentHasRoom;
+    private boolean viewingDormMapExplicitly;
     @IdRes
     private int currentItemId;
 
@@ -85,11 +94,51 @@ public class MainActivity extends AppCompatActivity {
         binding.bottomNavBar.setOnItemReselectedListener(item -> handleNavSelection(item.getItemId()));
 
         int defaultItemId = getHomeItemId();
-        int initialItemId = savedInstanceState != null
-                ? savedInstanceState.getInt(KEY_SELECTED_ITEM_ID, defaultItemId)
-                : defaultItemId;
+        int initialItemId = defaultItemId;
+        if (savedInstanceState != null) {
+            initialItemId = savedInstanceState.getInt(KEY_SELECTED_ITEM_ID, defaultItemId);
+            studentHasRoom = savedInstanceState.getBoolean(KEY_STUDENT_HAS_ROOM, false);
+            viewingDormMapExplicitly = savedInstanceState.getBoolean(KEY_VIEWING_DORM_MAP, false);
+        }
 
-        binding.bottomNavBar.setSelectedItemId(initialItemId);
+        if (!isStaffRole && Constants.ROLE_STUDENT.equals(role)) {
+            MenuItem firstTab = binding.bottomNavBar.getMenu().findItem(R.id.nav_booking);
+            if (firstTab != null) {
+                firstTab.setTitle(studentHasRoom ? R.string.nav_my_room : R.string.nav_booking);
+            }
+            observeStudentRoomState();
+        }
+
+        if (initialItemId == R.id.nav_booking && viewingDormMapExplicitly) {
+            openDormMap();
+        } else {
+            binding.bottomNavBar.setSelectedItemId(initialItemId);
+        }
+    }
+
+    private void observeStudentRoomState() {
+        String uid = SessionManager.getInstance().getUid();
+        if (TextUtils.isEmpty(uid)) {
+            return;
+        }
+        ResidenceViewModel residenceViewModel = new ViewModelProvider(this).get(ResidenceViewModel.class);
+        residenceViewModel.getCurrentStudentRoomIdState().observe(this, roomId -> {
+            boolean hasRoom = !TextUtils.isEmpty(roomId);
+            boolean changed = hasRoom != studentHasRoom;
+            studentHasRoom = hasRoom;
+            MenuItem firstTab = binding.bottomNavBar.getMenu().findItem(R.id.nav_booking);
+            if (firstTab != null) {
+                firstTab.setTitle(hasRoom ? R.string.nav_my_room : R.string.nav_booking);
+            }
+            if (currentItemId == R.id.nav_booking && !viewingDormMapExplicitly) {
+                if (hasRoom) {
+                    showFragment(TAG_STUDENT_DASHBOARD, StudentDashboardFragment.class);
+                } else if (changed) {
+                    showFragment(TAG_BOOKING, BookingFragment.class);
+                }
+            }
+        });
+        residenceViewModel.observeCurrentStudentRoomId(uid);
     }
 
     private void observeAuthEvents() {
@@ -105,6 +154,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt(KEY_SELECTED_ITEM_ID, currentItemId);
+        outState.putBoolean(KEY_STUDENT_HAS_ROOM, studentHasRoom);
+        outState.putBoolean(KEY_VIEWING_DORM_MAP, viewingDormMapExplicitly);
     }
 
     public void selectTab(int tabIndex) {
@@ -147,13 +198,27 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // Mo man ban do dat phong KTX
+    // Mo man ban do dat phong KTX (giu nguyen ban do ngay ca khi SV da co phong)
     public void openDormMap() {
+        viewingDormMapExplicitly = true;
+        currentItemId = R.id.nav_booking;
         showFragment(TAG_BOOKING, BookingFragment.class);
+    }
+
+    // Mo phan he Tien ich (san the thao, phong khach)
+    public void openUtility() {
+        viewingDormMapExplicitly = false;
+        currentItemId = R.id.nav_facility;
+        MenuItem item = binding.bottomNavBar.getMenu().findItem(R.id.nav_facility);
+        if (item != null) {
+            item.setChecked(true);
+        }
+        showFragment(TAG_UTILITY_HUB, UtilityHubFragment.class);
     }
 
     // Mo phan he Tai chinh tai tab Hoa don hoac Khoan phat
     public void openFinance(int childTab) {
+        viewingDormMapExplicitly = false;
         currentItemId = R.id.nav_finance;
         binding.bottomNavBar.getMenu().findItem(R.id.nav_finance).setChecked(true);
         showFragment(TAG_FINANCE_HUB, FinanceHubFragment.class);
@@ -182,6 +247,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean handleNavSelection(@IdRes int itemId) {
+        viewingDormMapExplicitly = false;
         if (itemId == R.id.nav_management) {
             showFragment(TAG_MANAGEMENT, ManagementFragment.class);
             currentItemId = itemId;
@@ -190,6 +256,8 @@ public class MainActivity extends AppCompatActivity {
         if (itemId == R.id.nav_booking) {
             if (isStaffRole) {
                 showFragment(TAG_RESIDENCE_HUB, ResidenceHubFragment.class);
+            } else if (studentHasRoom) {
+                showFragment(TAG_STUDENT_DASHBOARD, StudentDashboardFragment.class);
             } else {
                 showFragment(TAG_BOOKING, BookingFragment.class);
             }

@@ -6,6 +6,7 @@
     <string name="nav_home">Trang chủ</string>
     <string name="nav_management">Quản lý</string>
     <string name="nav_booking">Đặt phòng</string>
+    <string name="nav_my_room">Phòng của tôi</string>
     <string name="nav_residence">Cư trú</string>
     <string name="nav_finance">Tài chính</string>
     <string name="nav_facility">Tiện ích</string>

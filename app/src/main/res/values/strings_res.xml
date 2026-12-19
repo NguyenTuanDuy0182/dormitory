@@ -85,4 +85,36 @@
     <string name="res_err_permission_denied">Bạn không có quyền thực hiện thao tác này.</string>
     <string name="res_rooms_map_index">Firestore chưa có chỉ mục cho bộ lọc này.</string>
     <string name="res_rooms_map_error">Không tải được danh sách phòng.</string>
+
+    <!-- Student Dashboard (Assigned Room) -->
+    <string name="res_dashboard_title">Phòng của tôi</string>
+    <string name="res_dashboard_greeting">Xin chào, %1$s</string>
+    <string name="res_dashboard_btn_map">Bản đồ KTX</string>
+    <string name="res_dashboard_hero_eyebrow">PHÒNG NỘI TRÚ HIỆN TẠI</string>
+    <string name="res_dashboard_status_active">Đang nội trú</string>
+    <string name="res_dashboard_contract_label">Hợp đồng nội trú</string>
+    <string name="res_dashboard_contract_default">Đang hiệu lực (12 tháng)</string>
+    <string name="res_dashboard_card_finance">Tài chính</string>
+    <string name="res_dashboard_card_repairs">Sửa chữa</string>
+    <string name="res_dashboard_finance_clear">Đã hoàn tất</string>
+    <string name="res_dashboard_finance_clear_sub">Không có khoản nợ</string>
+    <string name="res_dashboard_finance_unpaid_sub">%1$d khoản chưa nộp</string>
+    <string name="res_dashboard_repairs_clear">Ổn định</string>
+    <string name="res_dashboard_repairs_clear_sub">Không có sự cố mở</string>
+    <string name="res_dashboard_repairs_open">%1$d yêu cầu</string>
+    <string name="res_dashboard_repairs_open_sub">Đang chờ xử lý</string>
+    <string name="res_dashboard_quick_actions">Tiện ích nhanh</string>
+    <string name="res_dashboard_action_repair">Báo sửa chữa</string>
+    <string name="res_dashboard_action_repair_sub">Gửi yêu cầu bảo trì</string>
+    <string name="res_dashboard_action_utility">Đặt tiện ích</string>
+    <string name="res_dashboard_action_utility_sub">Sân tập &amp; phòng khách</string>
+    <string name="res_dashboard_action_vehicle">Xe của tôi</string>
+    <string name="res_dashboard_action_vehicle_sub">Đăng ký gửi xe</string>
+    <string name="res_dashboard_action_staff">Liên hệ BQL</string>
+    <string name="res_dashboard_action_staff_sub">Danh bạ nhân sự KTX</string>
+    <string name="res_dashboard_roommates_title">Bạn cùng phòng</string>
+    <string name="res_dashboard_roommates_count">%1$d/%2$d sinh viên</string>
+    <string name="res_dashboard_roommate_me">Bạn</string>
+    <string name="res_dashboard_roommates_empty">Chưa có danh sách bạn cùng phòng.</string>
+    <string name="res_dashboard_loading">Đang tải…</string>
 </resources>
