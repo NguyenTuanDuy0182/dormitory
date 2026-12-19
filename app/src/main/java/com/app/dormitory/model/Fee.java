@@ -159,12 +159,7 @@ public class Fee {
         if (electricAmount != null) {
             return electricAmount;
         }
-        Double roomTotal = getEffectiveElectricRoomTotal();
-        if (roomTotal != null) {
-            int share = roomShareCount != null && roomShareCount > 1 ? roomShareCount : 1;
-            return Math.round(roomTotal / share) * 1.0;
-        }
-        return null;
+        return getEffectiveElectricRoomTotal();
     }
 
     @Exclude
@@ -216,12 +211,7 @@ public class Fee {
         if (waterAmount != null) {
             return waterAmount;
         }
-        Double roomTotal = getEffectiveWaterRoomTotal();
-        if (roomTotal != null) {
-            int share = roomShareCount != null && roomShareCount > 1 ? roomShareCount : 1;
-            return Math.round(roomTotal / share) * 1.0;
-        }
-        return null;
+        return getEffectiveWaterRoomTotal();
     }
 
     public String getFeeId() {

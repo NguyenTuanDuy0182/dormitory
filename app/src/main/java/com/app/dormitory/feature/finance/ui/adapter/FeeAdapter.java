@@ -6,6 +6,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -64,51 +65,45 @@ public class FeeAdapter extends ListAdapter<Fee, FeeAdapter.FeeViewHolder> {
             binding.tvFeeTitle.setText(title);
             binding.tvFeeAmount.setText(FormatUtils.formatCurrency(item.getAmount()));
 
-            if (showStudentInfo) {
-                String studentLine = !TextUtils.isEmpty(item.getStudentName())
-                        ? item.getStudentName() + " • " + item.getStudentId()
-                        : item.getStudentId();
-                if (!TextUtils.isEmpty(item.getRoomId())) {
-                    studentLine = !TextUtils.isEmpty(studentLine)
-                            ? studentLine + " • P. " + item.getRoomId()
-                            : "Phòng " + item.getRoomId();
-                }
-                binding.tvFeeSubtitle.setText(!TextUtils.isEmpty(studentLine) ? studentLine : "—");
-                binding.tvFeeSubtitle.setVisibility(View.VISIBLE);
-            } else if (!TextUtils.isEmpty(item.getDescription())) {
-                binding.tvFeeSubtitle.setText(item.getDescription());
-                binding.tvFeeSubtitle.setVisibility(View.VISIBLE);
-            } else if (!TextUtils.isEmpty(item.getRoomId())) {
-                binding.tvFeeSubtitle.setText("Phòng " + item.getRoomId());
-                binding.tvFeeSubtitle.setVisibility(View.VISIBLE);
-            } else {
-                binding.tvFeeSubtitle.setVisibility(View.GONE);
-            }
+            boolean isPaid = Constants.STATUS_PAID.equals(item.getStatus());
+            int amountColor = ContextCompat.getColor(
+                    binding.getRoot().getContext(),
+                    isPaid ? R.color.text_secondary : R.color.text_primary
+            );
+            binding.tvFeeAmount.setTextColor(amountColor);
 
-            String metaText;
-            if (Constants.STATUS_PAID.equals(item.getStatus()) && item.getCollectedTimeMillis() > 0) {
-                metaText = "Đã nộp: " + FormatUtils.formatDate(item.getCollectedTimeMillis());
+            // Keep list row to 1 short calm subtitle without verbose formulas or bullet spam
+            String subtitle;
+            if (showStudentInfo) {
+                String student = !TextUtils.isEmpty(item.getStudentName())
+                        ? item.getStudentName() : item.getStudentId();
+                if (!TextUtils.isEmpty(item.getRoomId())) {
+                    subtitle = !TextUtils.isEmpty(student)
+                            ? student + " · " + item.getRoomId()
+                            : "Phòng " + item.getRoomId();
+                } else {
+                    subtitle = !TextUtils.isEmpty(student) ? student : "—";
+                }
+            } else if (isPaid && item.getCollectedTimeMillis() > 0) {
+                subtitle = "Đã nộp " + FormatUtils.formatDate(item.getCollectedTimeMillis());
             } else {
                 String period = FormatUtils.resolveBillingPeriod(
                         item.getBillingPeriod(), item.getTitle(), item.getDescription());
-                if (!TextUtils.isEmpty(period)) {
-                    metaText = "Kỳ " + period;
-                    if (item.getBillingDays() != null && item.getBillingDays() > 0) {
-                        metaText += " (" + item.getBillingDays() + " ngày)";
-                    }
+                String resolvedType = FormatUtils.inferFeeType(item.getFeeType(), title);
+                if (Constants.FEE_TYPE_ROOM.equals(resolvedType)) {
+                    subtitle = !TextUtils.isEmpty(period) ? "12 tháng · " + period : "12 tháng";
+                } else if (!TextUtils.isEmpty(period)) {
+                    subtitle = period.contains("-") ? period : "Kỳ tháng " + period;
                 } else if (item.getCreatedTimeMillis() > 0) {
-                    metaText = "Lập ngày " + FormatUtils.formatDate(item.getCreatedTimeMillis());
+                    subtitle = FormatUtils.formatDate(item.getCreatedTimeMillis());
                 } else {
-                    metaText = FormatUtils.formatFeeTypeLabel(item.getFeeType(), title);
+                    subtitle = FormatUtils.formatFeeTypeLabel(item.getFeeType(), title);
                 }
             }
-            if (!TextUtils.isEmpty(item.getTxRef())) {
-                metaText += " • GD: " + item.getTxRef();
-            }
-            binding.tvFeeDueMeta.setText(metaText);
+            binding.tvFeeSubtitle.setText(subtitle);
+            binding.tvFeeSubtitle.setVisibility(View.VISIBLE);
 
-            FormatUtils.applyStatusBadge(binding.tvFeeStatus, item.getStatus());
-
+            FormatUtils.applyStatusInline(binding.viewFeeStatusDot, binding.tvFeeStatus, item.getStatus());
             binding.getRoot().setOnClickListener(v -> listener.onFeeClick(item));
         }
     }

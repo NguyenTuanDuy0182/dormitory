@@ -2,14 +2,16 @@ package com.app.dormitory.feature.finance.ui.adapter;
 
 import android.text.TextUtils;
 import android.view.LayoutInflater;
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.app.dormitory.R;
+import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.databinding.FinItemPenaltyBinding;
 import com.app.dormitory.model.Penalty;
@@ -60,28 +62,31 @@ public class PenaltyAdapter extends ListAdapter<Penalty, PenaltyAdapter.PenaltyV
             binding.tvPenaltyDesc.setText(!TextUtils.isEmpty(item.getDescription())
                     ? item.getDescription() : "—");
 
-            if (showStudentInfo) {
-                String student = !TextUtils.isEmpty(item.getStudentName())
-                        ? item.getStudentName() + " • " + item.getStudentId()
-                        : item.getStudentId();
-                binding.tvPenaltyStudent.setText(!TextUtils.isEmpty(student) ? student : "—");
-                binding.tvPenaltyStudent.setVisibility(View.VISIBLE);
-            } else {
-                binding.tvPenaltyStudent.setVisibility(View.GONE);
-            }
+            boolean isSettled = !Constants.STATUS_UNPAID.equals(item.getStatus());
+            int amountColor = ContextCompat.getColor(
+                    binding.getRoot().getContext(),
+                    isSettled ? R.color.text_secondary : R.color.text_primary
+            );
+            binding.tvPenaltyAmount.setTextColor(amountColor);
 
             long dateMillis = item.getDateTimeMillis();
-            String meta = dateMillis > 0 ? "Ngày lập: " + FormatUtils.formatDate(dateMillis) : "";
-            if (!TextUtils.isEmpty(item.getReceiptNo())) {
-                meta = meta.isEmpty()
-                        ? "Biên lai: " + item.getReceiptNo()
-                        : meta + " • Biên lai: " + item.getReceiptNo();
-            } else if (meta.isEmpty()) {
-                meta = "Nhấn để xem chi tiết";
+            String dateStr = dateMillis > 0 ? FormatUtils.formatDate(dateMillis) : "";
+            String meta;
+            if (showStudentInfo) {
+                String student = !TextUtils.isEmpty(item.getStudentName())
+                        ? item.getStudentName() : item.getStudentId();
+                if (!TextUtils.isEmpty(student) && !TextUtils.isEmpty(dateStr)) {
+                    meta = student + " · " + dateStr;
+                } else {
+                    meta = !TextUtils.isEmpty(student) ? student : dateStr;
+                }
+            } else {
+                meta = dateStr;
             }
-            binding.tvPenaltyMeta.setText(meta);
+            binding.tvPenaltyMeta.setText(!TextUtils.isEmpty(meta) ? meta : "—");
 
-            FormatUtils.applyStatusBadge(binding.tvPenaltyStatus, item.getStatus());
+            FormatUtils.applyStatusInline(
+                    binding.viewPenaltyStatusDot, binding.tvPenaltyStatus, item.getStatus());
             binding.getRoot().setOnClickListener(v -> listener.onPenaltyClick(item));
         }
     }

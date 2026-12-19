@@ -148,27 +148,20 @@ public class FeeDetailActivity extends AppCompatActivity {
         String taxCode = !TextUtils.isEmpty(fee.getTaxCode()) ? fee.getTaxCode() : Constants.DEFAULT_TAX_CODE;
 
         binding.tvFeeDetailType.setText(typeLabel);
-        FormatUtils.applyStatusBadge(binding.tvFeeDetailStatus, fee.getStatus());
+        FormatUtils.applyStatusInline(
+                binding.viewFeeDetailStatusDot, binding.tvFeeDetailStatus, fee.getStatus());
         binding.tvFeeDetailTitle.setText(title);
         binding.tvFeeDetailAmountTop.setText(FormatUtils.formatCurrency(fee.getAmount()));
 
-        String reasonSummary = buildReasonSummary(fee, period);
-        if (!TextUtils.isEmpty(reasonSummary)) {
-            binding.tvFeeDetailReasonSummary.setText(reasonSummary);
-            binding.tvFeeDetailReasonSummary.setVisibility(View.VISIBLE);
+        String periodMeta = buildPeriodSubtitle(fee, period);
+        if (!TextUtils.isEmpty(periodMeta)) {
+            binding.tvFeeDetailPeriodMeta.setText(periodMeta);
+            binding.tvFeeDetailPeriodMeta.setVisibility(View.VISIBLE);
         } else {
-            binding.tvFeeDetailReasonSummary.setVisibility(View.GONE);
-        }
-        binding.tvFeeDetailSerial.setText("Ký hiệu: " + serial + " • MST: " + taxCode);
-
-        if (!TextUtils.isEmpty(fee.getDescription())) {
-            binding.tvFeeDetailDesc.setText(fee.getDescription());
-            binding.tvFeeDetailDesc.setVisibility(View.VISIBLE);
-        } else {
-            binding.tvFeeDetailDesc.setVisibility(View.GONE);
+            binding.tvFeeDetailPeriodMeta.setVisibility(View.GONE);
         }
 
-        renderGeneralRows(fee, typeLabel, period, serial, taxCode);
+        renderGeneralRows(fee, resolvedType, period, serial, taxCode);
         renderBreakdownCard(fee, resolvedType, title);
         renderPaymentInfoCard(fee);
 
@@ -181,39 +174,42 @@ public class FeeDetailActivity extends AppCompatActivity {
     }
 
     private void renderGeneralRows(@NonNull Fee fee,
-                                   @NonNull String typeLabel,
+                                   @NonNull String resolvedType,
                                    @NonNull String period,
                                    @NonNull String serial,
                                    @NonNull String taxCode) {
         List<Pair<String, String>> rows = new ArrayList<>();
-        rows.add(Pair.create("Đơn vị phát hành",
-                !TextUtils.isEmpty(fee.getIssuerUnit())
-                        ? fee.getIssuerUnit() : Constants.DEFAULT_ISSUER_UNIT));
-        rows.add(Pair.create("Mã số thuế (MST)", taxCode));
-        rows.add(Pair.create("Ký hiệu / Mã HĐ", serial + " • " + nonEmpty(fee.getFeeId())));
-        rows.add(Pair.create("Loại hóa đơn", typeLabel));
-        if (!TextUtils.isEmpty(period)) {
-            rows.add(Pair.create("Kỳ tính cước", "Tháng " + period));
-        }
-        if (!TextUtils.isEmpty(fee.getPeriodStartDate()) || !TextUtils.isEmpty(fee.getPeriodEndDate())) {
-            String range = "Từ " + nonEmpty(fee.getPeriodStartDate())
-                    + " đến " + nonEmpty(fee.getPeriodEndDate());
-            rows.add(Pair.create("Thời gian sử dụng", range));
-        }
+        rows.add(Pair.create("Mã hóa đơn", serial + " - " + nonEmpty(fee.getFeeId())));
+        rows.add(Pair.create("Sinh viên", formatStudent(fee.getStudentName(), fee.getStudentId())));
+        rows.add(Pair.create("Phòng", formatRoomDisplay(fee.getBuilding(), fee.getRoomId())));
+
         Integer days = fee.getBillingDays();
         if (days == null) {
             days = FormatUtils.computeBillingDays(fee.getPeriodStartDate(), fee.getPeriodEndDate());
         }
-        if (days != null && days > 0) {
-            rows.add(Pair.create("Số ngày tính tiền", days + " ngày"));
+        if (Constants.FEE_TYPE_ROOM.equals(resolvedType)) {
+            String roomPeriod = !TextUtils.isEmpty(period)
+                    ? "12 tháng · " + period : "12 tháng";
+            rows.add(Pair.create("Kỳ thanh toán", roomPeriod));
+        } else if (!TextUtils.isEmpty(period)) {
+            String periodVal = period.contains("-")
+                    ? period
+                    : "Tháng " + period + (days != null && days > 0 ? " (" + days + " ngày)" : "");
+            rows.add(Pair.create("Kỳ thanh toán", periodVal));
         }
-        rows.add(Pair.create("Phòng / Tòa sử dụng", formatRoomDisplay(fee.getBuilding(), fee.getRoomId())));
-        rows.add(Pair.create("Sinh viên / Mã KH", formatStudent(fee.getStudentName(), fee.getStudentId())));
         if (fee.getCreatedTimeMillis() > 0) {
-            rows.add(Pair.create("Ngày lập hóa đơn",
-                    FormatUtils.formatDateTime(fee.getCreatedTimeMillis())));
+            rows.add(Pair.create("Ngày lập", FormatUtils.formatDateTime(fee.getCreatedTimeMillis())));
         }
-        rows.add(Pair.create("Trạng thái", FormatUtils.formatStatusLabel(this, fee.getStatus())));
+        rows.add(Pair.create("Đơn vị thu",
+                !TextUtils.isEmpty(fee.getIssuerUnit())
+                        ? fee.getIssuerUnit() : Constants.DEFAULT_ISSUER_UNIT));
+        rows.add(Pair.create("Mã số thuế", taxCode));
+
+        boolean isMeterFee = Constants.FEE_TYPE_ELECTRICITY.equals(resolvedType)
+                || Constants.FEE_TYPE_WATER.equals(resolvedType);
+        if (!isMeterFee && !TextUtils.isEmpty(fee.getDescription())) {
+            rows.add(Pair.create("Nội dung", fee.getDescription().trim()));
+        }
 
         FormatUtils.populateInfoRows(
                 getLayoutInflater(),
@@ -229,44 +225,24 @@ public class FeeDetailActivity extends AppCompatActivity {
     private void renderBreakdownCard(@NonNull Fee fee,
                                      @NonNull String resolvedType,
                                      @NonNull String title) {
-        Double mentionedKwh = FormatUtils.extractMentionedKwh(
-                fee.getDescription() + " " + title);
-        Double mentionedWaterM3 = FormatUtils.extractMentionedWaterM3(
-                fee.getDescription() + " " + title);
+        boolean hasElectricMeter = fee.getElectricOldIndex() != null && fee.getElectricNewIndex() != null;
+        boolean hasWaterMeter = fee.getWaterOldIndex() != null && fee.getWaterNewIndex() != null;
+        boolean showBothMeters = hasElectricMeter && hasWaterMeter;
 
-        boolean hasElectricBlock = fee.hasElectricDetails() || mentionedKwh != null;
-        if (hasElectricBlock) {
+        if (hasElectricMeter) {
             binding.groupElectricDetails.setVisibility(View.VISIBLE);
-            binding.tvElectricSectionTitle.setText("1. " + getString(R.string.fin_section_electric_meter));
+            binding.tvElectricSectionTitle.setVisibility(showBothMeters ? View.VISIBLE : View.GONE);
+            binding.tvElectricSectionTitle.setText(R.string.fin_section_electric_meter);
             bindElectricMeterTable(fee);
-            FormatUtils.populateInfoRows(
-                    getLayoutInflater(),
-                    binding.containerElectricRows,
-                    R.layout.fin_item_info_row,
-                    R.id.tv_fin_row_label,
-                    R.id.tv_fin_row_value,
-                    R.id.fin_row_divider,
-                    buildElectricRows(fee, mentionedKwh)
-            );
         } else {
             binding.groupElectricDetails.setVisibility(View.GONE);
         }
 
-        boolean hasWaterBlock = fee.hasWaterDetails() || mentionedWaterM3 != null;
-        if (hasWaterBlock) {
+        if (hasWaterMeter) {
             binding.groupWaterDetails.setVisibility(View.VISIBLE);
-            String prefix = hasElectricBlock ? "2. " : "1. ";
-            binding.tvWaterSectionTitle.setText(prefix + getString(R.string.fin_section_water_meter));
+            binding.tvWaterSectionTitle.setVisibility(showBothMeters ? View.VISIBLE : View.GONE);
+            binding.tvWaterSectionTitle.setText(R.string.fin_section_water_meter);
             bindWaterMeterTable(fee);
-            FormatUtils.populateInfoRows(
-                    getLayoutInflater(),
-                    binding.containerWaterRows,
-                    R.layout.fin_item_info_row,
-                    R.id.tv_fin_row_label,
-                    R.id.tv_fin_row_value,
-                    R.id.fin_row_divider,
-                    buildWaterRows(fee, mentionedWaterM3)
-            );
         } else {
             binding.groupWaterDetails.setVisibility(View.GONE);
         }
@@ -274,29 +250,12 @@ public class FeeDetailActivity extends AppCompatActivity {
         List<FeeLineItem> lineItems = resolveLineItems(fee, title);
         populateLineItems(lineItems);
 
-        Integer share = fee.getRoomShareCount();
-        if (share != null && share > 1 && fee.getRoomTotalAmount() != null
-                && fee.getRoomTotalAmount() > fee.getAmount()) {
-            binding.layoutRoomTotalRow.setVisibility(View.VISIBLE);
-            binding.tvFeeRoomTotal.setText(
-                    FormatUtils.formatCurrency(fee.getRoomTotalAmount())
-                            + " (chia " + share + " SV)");
-        } else {
-            binding.layoutRoomTotalRow.setVisibility(View.GONE);
-        }
-
         binding.tvFeeBreakdownTotal.setText(FormatUtils.formatCurrency(fee.getAmount()));
 
-        String amountWords = !TextUtils.isEmpty(fee.getAmountInWords())
-                ? fee.getAmountInWords()
-                : FormatUtils.formatAmountInWords(fee.getAmount());
-        binding.tvFeeDetailAmountWords.setText("Số tiền viết bằng chữ: " + amountWords + ".");
-
         boolean isMeterCategory = Constants.FEE_TYPE_ELECTRICITY.equals(resolvedType)
-                || Constants.FEE_TYPE_WATER.equals(resolvedType)
-                || Constants.FEE_TYPE_UTILITY.equals(resolvedType);
+                || Constants.FEE_TYPE_WATER.equals(resolvedType);
         binding.tvFeeLegacyNote.setVisibility(
-                isMeterCategory && !hasElectricBlock && !hasWaterBlock ? View.VISIBLE : View.GONE);
+                isMeterCategory && !hasElectricMeter && !hasWaterMeter ? View.VISIBLE : View.GONE);
     }
 
     private void bindElectricMeterTable(@NonNull Fee fee) {
@@ -329,112 +288,6 @@ public class FeeDetailActivity extends AppCompatActivity {
     }
 
     @NonNull
-    private List<Pair<String, String>> buildElectricRows(@NonNull Fee fee,
-                                                         @Nullable Double mentionedKwh) {
-        List<Pair<String, String>> rows = new ArrayList<>();
-        Double usage = fee.getElectricUsage();
-        if (usage != null) {
-            rows.add(Pair.create("Điện năng tiêu thụ", FormatUtils.formatNumber(usage) + " kWh"));
-        } else if (mentionedKwh != null) {
-            rows.add(Pair.create("Điện năng tiêu thụ", FormatUtils.formatNumber(mentionedKwh) + " kWh"));
-        }
-        if (fee.getElectricUnitPrice() != null) {
-            rows.add(Pair.create("Đơn giá điện",
-                    FormatUtils.formatCurrency(fee.getElectricUnitPrice()) + "/kWh"));
-        }
-        Double subtotal = fee.getEffectiveElectricSubtotal();
-        if (subtotal != null) {
-            String formula = (usage != null && fee.getElectricUnitPrice() != null)
-                    ? FormatUtils.formatNumber(usage) + " kWh × "
-                    + FormatUtils.formatCurrency(fee.getElectricUnitPrice()) + " = "
-                    : "";
-            rows.add(Pair.create("Tiền điện chưa thuế GTGT",
-                    formula + FormatUtils.formatCurrency(subtotal)));
-        }
-        if (fee.getElectricVatRate() != null) {
-            if (fee.getElectricVatRate() > 0) {
-                Double vatAmt = fee.getEffectiveElectricVatAmount();
-                String vatLabel = "Thuế GTGT (" + FormatUtils.formatNumber(fee.getElectricVatRate()) + "%)";
-                rows.add(Pair.create(vatLabel,
-                        vatAmt != null ? FormatUtils.formatCurrency(vatAmt) : "—"));
-            } else {
-                rows.add(Pair.create("Thuế GTGT (VAT)", "Đã bao gồm trong đơn giá"));
-            }
-        }
-        Integer share = fee.getRoomShareCount();
-        if (share != null && share > 1) {
-            Double roomElectricTotal = fee.getEffectiveElectricRoomTotal();
-            if (roomElectricTotal != null) {
-                rows.add(Pair.create("Tổng tiền điện phòng",
-                        FormatUtils.formatCurrency(roomElectricTotal)));
-            }
-            rows.add(Pair.create("Chia đều theo phòng", share + " sinh viên"));
-        }
-        Double electricAmount = fee.getEffectiveElectricAmount();
-        if (electricAmount != null) {
-            rows.add(Pair.create(
-                    share != null && share > 1 ? "Thành tiền điện (phần SV)" : "Thành tiền điện",
-                    FormatUtils.formatCurrency(electricAmount)));
-        }
-        return rows;
-    }
-
-    @NonNull
-    private List<Pair<String, String>> buildWaterRows(@NonNull Fee fee,
-                                                      @Nullable Double mentionedM3) {
-        List<Pair<String, String>> rows = new ArrayList<>();
-        Double usage = fee.getWaterUsage();
-        if (usage != null) {
-            rows.add(Pair.create("Lượng nước tiêu thụ", FormatUtils.formatNumber(usage) + " m³"));
-        } else if (mentionedM3 != null) {
-            rows.add(Pair.create("Lượng nước tiêu thụ", FormatUtils.formatNumber(mentionedM3) + " m³"));
-        }
-        if (fee.getWaterUnitPrice() != null) {
-            rows.add(Pair.create("Đơn giá nước sạch",
-                    FormatUtils.formatCurrency(fee.getWaterUnitPrice()) + "/m³"));
-        }
-        Double subtotal = fee.getEffectiveWaterSubtotal();
-        if (subtotal != null) {
-            String formula = (usage != null && fee.getWaterUnitPrice() != null)
-                    ? FormatUtils.formatNumber(usage) + " m³ × "
-                    + FormatUtils.formatCurrency(fee.getWaterUnitPrice()) + " = "
-                    : "";
-            rows.add(Pair.create("Tiền nước chưa thuế",
-                    formula + FormatUtils.formatCurrency(subtotal)));
-        }
-        if (fee.getWaterEnvFee() != null && fee.getWaterEnvFee() > 0) {
-            rows.add(Pair.create("Phí BVMT / Thoát nước",
-                    FormatUtils.formatCurrency(fee.getWaterEnvFee())));
-        }
-        if (fee.getWaterVatRate() != null) {
-            if (fee.getWaterVatRate() > 0) {
-                Double vatAmt = fee.getEffectiveWaterVatAmount();
-                String vatLabel = "Thuế GTGT (" + FormatUtils.formatNumber(fee.getWaterVatRate()) + "%)";
-                rows.add(Pair.create(vatLabel,
-                        vatAmt != null ? FormatUtils.formatCurrency(vatAmt) : "—"));
-            } else {
-                rows.add(Pair.create("Thuế GTGT & phí BVMT", "Đã bao gồm trong đơn giá"));
-            }
-        }
-        Integer share = fee.getRoomShareCount();
-        if (share != null && share > 1) {
-            Double roomWaterTotal = fee.getEffectiveWaterRoomTotal();
-            if (roomWaterTotal != null) {
-                rows.add(Pair.create("Tổng tiền nước phòng",
-                        FormatUtils.formatCurrency(roomWaterTotal)));
-            }
-            rows.add(Pair.create("Chia đều theo phòng", share + " sinh viên"));
-        }
-        Double waterAmount = fee.getEffectiveWaterAmount();
-        if (waterAmount != null) {
-            rows.add(Pair.create(
-                    share != null && share > 1 ? "Thành tiền nước (phần SV)" : "Thành tiền nước",
-                    FormatUtils.formatCurrency(waterAmount)));
-        }
-        return rows;
-    }
-
-    @NonNull
     private List<FeeLineItem> resolveLineItems(@NonNull Fee fee, @NonNull String fallbackTitle) {
         if (fee.getItems() != null && !fee.getItems().isEmpty()) {
             return fee.getItems();
@@ -449,7 +302,6 @@ public class FeeDetailActivity extends AppCompatActivity {
                     fee.getElectricNewIndex(),
                     fee.getElectricUsage(),
                     fee.getElectricUnitPrice(),
-                    fee.getRoomShareCount(),
                     "kWh"
             );
             derived.add(new FeeLineItem("Tiền điện tiêu thụ", detail, electricAmt));
@@ -460,7 +312,6 @@ public class FeeDetailActivity extends AppCompatActivity {
                     fee.getWaterNewIndex(),
                     fee.getWaterUsage(),
                     fee.getWaterUnitPrice(),
-                    fee.getRoomShareCount(),
                     "m³"
             );
             derived.add(new FeeLineItem("Tiền nước sinh hoạt", detail, waterAmt));
@@ -479,7 +330,6 @@ public class FeeDetailActivity extends AppCompatActivity {
                                           @Nullable Double newIdx,
                                           @Nullable Double usage,
                                           @Nullable Double unitPrice,
-                                          @Nullable Integer shareCount,
                                           @NonNull String unit) {
         StringBuilder sb = new StringBuilder();
         if (usage != null) {
@@ -498,12 +348,6 @@ public class FeeDetailActivity extends AppCompatActivity {
             }
             sb.append(FormatUtils.formatCurrency(unitPrice)).append("/").append(unit);
         }
-        if (shareCount != null && shareCount > 1) {
-            if (sb.length() > 0) {
-                sb.append(" ÷ ");
-            }
-            sb.append(shareCount).append(" SV");
-        }
         return sb.toString();
     }
 
@@ -514,17 +358,17 @@ public class FeeDetailActivity extends AppCompatActivity {
             FeeLineItem item = items.get(i);
             FinItemFeeLineBinding rowBinding = FinItemFeeLineBinding.inflate(
                     inflater, binding.containerFeeLineItems, false);
-            rowBinding.tvFeeLineName.setText(nonEmpty(item.getName()));
-            if (!TextUtils.isEmpty(item.getDetail())) {
-                rowBinding.tvFeeLineDetail.setText(item.getDetail());
-                rowBinding.tvFeeLineDetail.setVisibility(View.VISIBLE);
-            } else {
-                rowBinding.tvFeeLineDetail.setVisibility(View.GONE);
-            }
+            rowBinding.tvFeeLineName.setText(stripParentheses(nonEmpty(item.getName())));
             rowBinding.tvFeeLineAmount.setText(FormatUtils.formatCurrency(item.getAmount()));
             rowBinding.finLineDivider.setVisibility(i == items.size() - 1 ? View.GONE : View.VISIBLE);
             binding.containerFeeLineItems.addView(rowBinding.getRoot());
         }
+    }
+
+    @NonNull
+    private String stripParentheses(@NonNull String raw) {
+        String cleaned = raw.replaceAll("\\s*\\([^)]*\\)", "").trim();
+        return cleaned.isEmpty() ? raw : cleaned;
     }
 
     private void renderPaymentInfoCard(@NonNull Fee fee) {
@@ -567,47 +411,25 @@ public class FeeDetailActivity extends AppCompatActivity {
     }
 
     @NonNull
-    private String buildReasonSummary(@NonNull Fee fee, @NonNull String period) {
-        StringBuilder sb = new StringBuilder();
-        Double elecUsage = fee.getElectricUsage();
-        Double waterUsage = fee.getWaterUsage();
-        if (elecUsage != null) {
-            sb.append("Dùng ").append(FormatUtils.formatNumber(elecUsage)).append(" kWh điện");
-        }
-        if (waterUsage != null) {
-            if (sb.length() > 0) {
-                sb.append(" • ");
-            }
-            sb.append("Dùng ").append(FormatUtils.formatNumber(waterUsage)).append(" m³ nước");
-        }
-        if (fee.getRoomShareCount() != null && fee.getRoomShareCount() > 1) {
-            if (sb.length() > 0) {
-                sb.append(" • ");
-            }
-            sb.append("Chia ").append(fee.getRoomShareCount()).append(" SV");
+    private String buildPeriodSubtitle(@NonNull Fee fee, @NonNull String period) {
+        if (!TextUtils.isEmpty(fee.getPeriodStartDate()) && !TextUtils.isEmpty(fee.getPeriodEndDate())) {
+            return fee.getPeriodStartDate() + " - " + fee.getPeriodEndDate();
         }
         if (!TextUtils.isEmpty(period)) {
-            if (sb.length() > 0) {
-                sb.append(" • ");
-            }
-            sb.append("Kỳ ").append(period);
-            Integer days = fee.getBillingDays() != null
-                    ? fee.getBillingDays()
-                    : FormatUtils.computeBillingDays(fee.getPeriodStartDate(), fee.getPeriodEndDate());
-            if (days != null && days > 0) {
-                sb.append(" (").append(days).append(" ngày)");
-            }
+            return "Kỳ tháng " + period;
         }
-        return sb.toString();
+        return "";
     }
 
     @NonNull
     private String formatRoomDisplay(@Nullable String building, @Nullable String roomId) {
-        if (!TextUtils.isEmpty(building) && !TextUtils.isEmpty(roomId)) {
-            return "Tòa " + building + " • Phòng " + roomId;
-        }
         if (!TextUtils.isEmpty(roomId)) {
-            return "Phòng " + roomId;
+            String trimmedRoom = roomId.trim();
+            if (!TextUtils.isEmpty(building)
+                    && !trimmedRoom.toUpperCase().startsWith(building.trim().toUpperCase())) {
+                return "Tòa " + building.trim() + ", Phòng " + trimmedRoom;
+            }
+            return "Phòng " + trimmedRoom;
         }
         return "Chưa gắn phòng";
     }

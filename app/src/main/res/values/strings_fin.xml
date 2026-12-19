@@ -19,11 +19,11 @@
     <string name="fin_summary_penalty_title">Tiền phạt chưa nộp</string>
 
     <string name="fin_section_fee_info">Thông tin hóa đơn</string>
-    <string name="fin_section_fee_breakdown">Chi tiết chỉ số &amp; khoản thu</string>
-    <string name="fin_section_electric_meter">Chi tiết chỉ số điện</string>
-    <string name="fin_section_water_meter">Chi tiết chỉ số nước</string>
-    <string name="fin_section_line_items">Bảng kê khoản thu</string>
-    <string name="fin_section_payment_info">Thông tin thanh toán &amp; đối soát</string>
+    <string name="fin_section_fee_breakdown">Chi tiết khoản thu</string>
+    <string name="fin_section_electric_meter">Điện</string>
+    <string name="fin_section_water_meter">Nước</string>
+    <string name="fin_section_line_items">Khoản thu</string>
+    <string name="fin_section_payment_info">Thanh toán</string>
     <string name="fin_section_fee_collect">Xác nhận thu phí</string>
     <string name="fin_label_total">Tổng cộng</string>
     <string name="fin_legacy_meter_note">Hóa đơn này chưa ghi nhận chi tiết chỉ số công tơ trên hệ thống.</string>

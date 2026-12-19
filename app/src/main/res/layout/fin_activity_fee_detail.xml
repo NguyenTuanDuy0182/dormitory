@@ -7,33 +7,33 @@
     android:background="@color/bg_screen"
     android:orientation="vertical">
 
-    <!-- Top App Bar -->
+    <!-- Minimal Top Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="56dp"
         android:background="@color/white"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="8dp">
 
         <ImageButton
             android:id="@+id/btn_back_fee_detail"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:background="@drawable/bg_circle_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/cd_back"
-            android:padding="9dp"
+            android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_back" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:text="@string/fin_title_fee_detail"
             android:textColor="@color/text_primary"
-            android:textSize="19sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -58,97 +58,93 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingBottom="28dp">
 
-                <!-- Invoice Header & General Metadata Card -->
+                <!-- Section 1: Flat Hero Summary & General Info -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_card_rounded"
+                    android:background="@color/white"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="8dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/tv_fee_detail_type"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:background="@drawable/bg_fin_pill_active"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="3dp"
-                            android:textColor="@color/primary_blue"
-                            android:textSize="11.5sp"
-                            android:textStyle="bold" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="0dp"
-                            android:layout_weight="1" />
+                            <TextView
+                                android:id="@+id/tv_fee_detail_type"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_muted"
+                                android:textSize="12.5sp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:paddingHorizontal="6dp"
+                                android:text="·"
+                                android:textColor="@color/text_hint"
+                                android:textSize="12.5sp" />
+
+                            <View
+                                android:id="@+id/view_fee_detail_status_dot"
+                                android:layout_width="6dp"
+                                android:layout_height="6dp"
+                                android:layout_marginEnd="5dp"
+                                android:background="@drawable/bg_fin_status_dot" />
+
+                            <TextView
+                                android:id="@+id/tv_fee_detail_status"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <TextView
-                            android:id="@+id/tv_fee_detail_status"
+                            android:id="@+id/tv_fee_detail_amount_top"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:background="@drawable/bg_badge_active"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="4dp"
-                            android:textSize="11.5sp"
+                            android:layout_marginTop="8dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="30sp"
                             android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_fee_detail_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13.5sp" />
+
+                        <TextView
+                            android:id="@+id/tv_fee_detail_period_meta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:gravity="center"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tv_fee_detail_title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:textColor="@color/text_primary"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tv_fee_detail_amount_top"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:textColor="@color/primary_blue"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tv_fee_detail_reason_summary"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/tv_fee_detail_serial"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textColor="@color/text_muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tv_fee_detail_desc"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="18dp"
                         android:background="@color/divider_hairline" />
 
                     <LinearLayout
@@ -158,13 +154,13 @@
                         android:orientation="vertical" />
                 </LinearLayout>
 
-                <!-- Utility Meter Readings & EVN-style Calculation Card -->
+                <!-- Section 2: Meter Readings & Line Items -->
                 <LinearLayout
                     android:id="@+id/card_fee_breakdown"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card_rounded"
+                    android:layout_marginTop="8dp"
+                    android:background="@color/white"
                     android:orientation="vertical"
                     android:padding="16dp">
 
@@ -173,10 +169,10 @@
                         android:layout_height="wrap_content"
                         android:text="@string/fin_section_fee_breakdown"
                         android:textColor="@color/text_primary"
-                        android:textSize="15sp"
+                        android:textSize="14.5sp"
                         android:textStyle="bold" />
 
-                    <!-- Electricity Meter Sub-block -->
+                    <!-- Electricity Meter Table -->
                     <LinearLayout
                         android:id="@+id/group_electric_details"
                         android:layout_width="match_parent"
@@ -190,20 +186,18 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/fin_section_electric_meter"
-                            android:textColor="@color/primary_blue"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp" />
 
-                        <!-- EVN-style Meter Index Table -->
                         <LinearLayout
                             android:id="@+id/table_electric_meter"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_fin_instruction_box"
+                            android:layout_marginTop="6dp"
+                            android:background="@color/bg_surface_subtle"
                             android:orientation="vertical"
                             android:paddingHorizontal="10dp"
-                            android:paddingVertical="8dp"
+                            android:paddingVertical="10dp"
                             android:visibility="gone">
 
                             <LinearLayout
@@ -214,58 +208,53 @@
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.2"
+                                    android:layout_weight="1.15"
                                     android:text="Công tơ"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11sp" />
 
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.9"
+                                    android:layout_weight="0.95"
                                     android:gravity="end"
-                                    android:text="CS cũ"
+                                    android:text="Chỉ số cũ"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11sp" />
 
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.9"
+                                    android:layout_weight="0.95"
                                     android:gravity="end"
-                                    android:text="CS mới"
+                                    android:text="Chỉ số mới"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11sp" />
 
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.55"
+                                    android:layout_weight="0.65"
                                     android:gravity="end"
-                                    android:text="HS"
+                                    android:text="Hệ số"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11sp" />
 
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.1"
+                                    android:layout_weight="1.05"
                                     android:gravity="end"
-                                    android:text="Sản lượng"
+                                    android:text="Tiêu thụ"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11sp" />
                             </LinearLayout>
 
                             <View
                                 android:layout_width="match_parent"
                                 android:layout_height="1dp"
-                                android:layout_marginVertical="5dp"
-                                android:background="@color/divider_hairline" />
+                                android:layout_marginVertical="6dp"
+                                android:background="@color/border_subtle" />
 
                             <LinearLayout
                                 android:layout_width="match_parent"
@@ -276,7 +265,7 @@
                                     android:id="@+id/tv_elec_tbl_code"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.2"
+                                    android:layout_weight="1.15"
                                     android:ellipsize="end"
                                     android:maxLines="1"
                                     android:textColor="@color/text_primary"
@@ -287,7 +276,7 @@
                                     android:id="@+id/tv_elec_tbl_old"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.9"
+                                    android:layout_weight="0.95"
                                     android:gravity="end"
                                     android:textColor="@color/text_primary"
                                     android:textSize="12sp" />
@@ -296,7 +285,7 @@
                                     android:id="@+id/tv_elec_tbl_new"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.9"
+                                    android:layout_weight="0.95"
                                     android:gravity="end"
                                     android:textColor="@color/text_primary"
                                     android:textSize="12sp" />
@@ -305,7 +294,7 @@
                                     android:id="@+id/tv_elec_tbl_mult"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.55"
+                                    android:layout_weight="0.65"
                                     android:gravity="end"
                                     android:textColor="@color/text_primary"
                                     android:textSize="12sp" />
@@ -314,23 +303,16 @@
                                     android:id="@+id/tv_elec_tbl_usage"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.1"
+                                    android:layout_weight="1.05"
                                     android:gravity="end"
                                     android:textColor="@color/primary_blue"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
                         </LinearLayout>
-
-                        <LinearLayout
-                            android:id="@+id/container_electric_rows"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:orientation="vertical" />
                     </LinearLayout>
 
-                    <!-- Water Meter Sub-block -->
+                    <!-- Water Meter Table -->
                     <LinearLayout
                         android:id="@+id/group_water_details"
                         android:layout_width="match_parent"
@@ -344,20 +326,18 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/fin_section_water_meter"
-                            android:textColor="@color/primary_blue"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp" />
 
-                        <!-- Water Meter Index Table -->
                         <LinearLayout
                             android:id="@+id/table_water_meter"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_fin_instruction_box"
+                            android:layout_marginTop="6dp"
+                            android:background="@color/bg_surface_subtle"
                             android:orientation="vertical"
                             android:paddingHorizontal="10dp"
-                            android:paddingVertical="8dp"
+                            android:paddingVertical="10dp"
                             android:visibility="gone">
 
                             <LinearLayout
@@ -368,48 +348,44 @@
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.2"
+                                    android:layout_weight="1.15"
                                     android:text="Đồng hồ"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11.5sp" />
 
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.95"
+                                    android:layout_weight="1.0"
                                     android:gravity="end"
-                                    android:text="CS cũ"
+                                    android:text="Chỉ số cũ"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11.5sp" />
 
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.95"
+                                    android:layout_weight="1.0"
                                     android:gravity="end"
-                                    android:text="CS mới"
+                                    android:text="Chỉ số mới"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11.5sp" />
 
                                 <TextView
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.1"
+                                    android:layout_weight="1.05"
                                     android:gravity="end"
                                     android:text="Tiêu thụ"
                                     android:textColor="@color/text_muted"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold" />
+                                    android:textSize="11.5sp" />
                             </LinearLayout>
 
                             <View
                                 android:layout_width="match_parent"
                                 android:layout_height="1dp"
-                                android:layout_marginVertical="5dp"
-                                android:background="@color/divider_hairline" />
+                                android:layout_marginVertical="6dp"
+                                android:background="@color/border_subtle" />
 
                             <LinearLayout
                                 android:layout_width="match_parent"
@@ -420,52 +396,45 @@
                                     android:id="@+id/tv_water_tbl_code"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.2"
+                                    android:layout_weight="1.15"
                                     android:ellipsize="end"
                                     android:maxLines="1"
                                     android:textColor="@color/text_primary"
-                                    android:textSize="12sp"
+                                    android:textSize="12.5sp"
                                     android:textStyle="bold" />
 
                                 <TextView
                                     android:id="@+id/tv_water_tbl_old"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.95"
+                                    android:layout_weight="1.0"
                                     android:gravity="end"
                                     android:textColor="@color/text_primary"
-                                    android:textSize="12sp" />
+                                    android:textSize="12.5sp" />
 
                                 <TextView
                                     android:id="@+id/tv_water_tbl_new"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="0.95"
+                                    android:layout_weight="1.0"
                                     android:gravity="end"
                                     android:textColor="@color/text_primary"
-                                    android:textSize="12sp" />
+                                    android:textSize="12.5sp" />
 
                                 <TextView
                                     android:id="@+id/tv_water_tbl_usage"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1.1"
+                                    android:layout_weight="1.05"
                                     android:gravity="end"
                                     android:textColor="@color/primary_blue"
-                                    android:textSize="12sp"
+                                    android:textSize="12.5sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
                         </LinearLayout>
-
-                        <LinearLayout
-                            android:id="@+id/container_water_rows"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:orientation="vertical" />
                     </LinearLayout>
 
-                    <!-- Line Items & Grand Total Sub-block -->
+                    <!-- Line Items & Total -->
                     <LinearLayout
                         android:id="@+id/group_fee_line_items"
                         android:layout_width="match_parent"
@@ -473,19 +442,10 @@
                         android:layout_marginTop="12dp"
                         android:orientation="vertical">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/fin_section_line_items"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
-
                         <LinearLayout
                             android:id="@+id/container_fee_line_items"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
                             android:orientation="vertical" />
 
                         <View
@@ -495,35 +455,9 @@
                             android:background="@color/border_subtle" />
 
                         <LinearLayout
-                            android:id="@+id/layout_room_total_row"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:visibility="gone">
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="Tổng tiền toàn phòng"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tv_fee_room_total"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="@color/text_primary"
-                                android:textSize="13.5sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="10dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -531,7 +465,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Thành tiền thanh toán"
+                                android:text="@string/fin_label_total"
                                 android:textColor="@color/text_primary"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
@@ -540,28 +474,16 @@
                                 android:id="@+id/tv_fee_breakdown_total"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/primary_blue"
-                                android:textSize="18sp"
+                                android:textColor="@color/text_primary"
+                                android:textSize="17sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/tv_fee_detail_amount_words"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_fin_instruction_box"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="9dp"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12.5sp"
-                            android:textStyle="italic" />
 
                         <TextView
                             android:id="@+id/tv_fee_legacy_note"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="6dp"
                             android:text="@string/fin_legacy_meter_note"
                             android:textColor="@color/text_muted"
                             android:textSize="12sp"
@@ -569,13 +491,13 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Payment Info Card (Shown after paid/submitted) -->
+                <!-- Section 3: Payment Info -->
                 <LinearLayout
                     android:id="@+id/card_fee_payment_info"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card_rounded"
+                    android:layout_marginTop="8dp"
+                    android:background="@color/white"
                     android:orientation="vertical"
                     android:padding="16dp"
                     android:visibility="gone">
@@ -586,7 +508,7 @@
                         android:layout_marginBottom="4dp"
                         android:text="@string/fin_section_payment_info"
                         android:textColor="@color/text_primary"
-                        android:textSize="15sp"
+                        android:textSize="14.5sp"
                         android:textStyle="bold" />
 
                     <LinearLayout
@@ -596,26 +518,26 @@
                         android:orientation="vertical" />
                 </LinearLayout>
 
-                <!-- Paid Notice Banner -->
+                <!-- Paid Notice -->
                 <TextView
                     android:id="@+id/tv_fee_paid_notice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_fin_instruction_box"
-                    android:padding="14dp"
+                    android:layout_marginTop="12dp"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="8dp"
                     android:text="@string/fin_paid_notice"
                     android:textAlignment="center"
                     android:textColor="@color/status_paid_text"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold"
+                    android:textSize="13sp"
                     android:visibility="gone" />
 
-                <!-- Primary Pay Action (Inside Detail Only) -->
+                <!-- Primary Pay Action -->
                 <FrameLayout
                     android:id="@+id/btn_open_pay_fee"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
+                    android:layout_marginHorizontal="16dp"
                     android:layout_marginTop="16dp"
                     android:background="@drawable/bg_primary_button"
                     android:clickable="true"
@@ -632,31 +554,22 @@
                         android:textStyle="bold" />
                 </FrameLayout>
 
-                <!-- Admin Collection Action Card -->
+                <!-- Admin Collection Action -->
                 <LinearLayout
                     android:id="@+id/group_admin_collect"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card_rounded"
+                    android:layout_marginTop="8dp"
+                    android:background="@color/white"
                     android:orientation="vertical"
                     android:padding="16dp"
                     android:visibility="gone">
 
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
-                        android:text="@string/fin_section_fee_collect"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
                         android:id="@+id/tv_collect_fee_error"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="10dp"
                         android:background="@drawable/bg_error_banner"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="10dp"
@@ -680,7 +593,7 @@
                             android:textSize="15sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/btn_green"
-                            app:cornerRadius="8dp" />
+                            app:cornerRadius="6dp" />
 
                         <ProgressBar
                             android:id="@+id/pb_confirm_collect"
@@ -697,8 +610,8 @@
 
         <ProgressBar
             android:id="@+id/pb_fee_detail"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:layout_gravity="center"
             android:indeterminateTint="@color/primary_blue"
             android:visibility="gone" />

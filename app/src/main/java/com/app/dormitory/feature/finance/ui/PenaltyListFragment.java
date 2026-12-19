@@ -129,11 +129,9 @@ public class PenaltyListFragment extends Fragment {
             return;
         }
         int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
-        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_secondary);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
         for (int i = 0; i < filterPills.length; i++) {
             boolean selected = (i == filterIndex);
-            filterPills[i].setBackgroundResource(
-                    selected ? R.drawable.bg_fin_pill_active : R.drawable.bg_fin_pill_inactive);
             filterPills[i].setTextColor(selected ? activeColor : inactiveColor);
             filterPills[i].setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
         }
@@ -188,7 +186,6 @@ public class PenaltyListFragment extends Fragment {
         List<Penalty> filtered = new ArrayList<>();
         double unpaidSum = 0;
         int unpaidCount = 0;
-        double settledSum = 0;
 
         for (Penalty penalty : latestPenalties) {
             if (!matchesKeyword(penalty)) {
@@ -197,8 +194,6 @@ public class PenaltyListFragment extends Fragment {
             if (Constants.STATUS_UNPAID.equals(penalty.getStatus())) {
                 unpaidSum += penalty.getAmount();
                 unpaidCount++;
-            } else {
-                settledSum += penalty.getAmount();
             }
             if (matchesFilter(penalty)) {
                 filtered.add(penalty);
@@ -206,10 +201,7 @@ public class PenaltyListFragment extends Fragment {
         }
 
         binding.tvPenaltyStatUnpaidAmount.setText(FormatUtils.formatCurrency(unpaidSum));
-        binding.tvPenaltyStatUnpaidCount.setText(unpaidCount + " khoản phạt");
-        binding.tvPenaltyStatSettledSummary.setVisibility(View.VISIBLE);
-        binding.tvPenaltyStatSettledSummary.setText(
-                "Đã xử lý: " + FormatUtils.formatCurrency(settledSum));
+        binding.tvPenaltyStatUnpaidCount.setText(unpaidCount > 0 ? unpaidCount + " chưa nộp" : "Không có nợ");
 
         adapter.submitList(filtered);
         binding.tvPenaltiesEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);

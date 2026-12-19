@@ -151,14 +151,14 @@ public class PenaltyDetailActivity extends AppCompatActivity {
 
     private void renderPenalty(@NonNull Penalty p) {
         binding.tvPenaltyDetailAmount.setText(FormatUtils.formatCurrency(p.getAmount()));
-        FormatUtils.applyStatusBadge(binding.tvPenaltyDetailStatus, p.getStatus());
+        FormatUtils.applyStatusInline(
+                binding.viewPenaltyDetailStatusDot, binding.tvPenaltyDetailStatus, p.getStatus());
 
         List<Pair<String, String>> rows = new ArrayList<>();
         rows.add(Pair.create("Mã biên bản", nonEmpty(p.getPenaltyId())));
         rows.add(Pair.create("Sinh viên", formatStudent(p.getStudentName(), p.getStudentId())));
         rows.add(Pair.create("Ngày lập", FormatUtils.formatDateTime(p.getDateTimeMillis())));
-        rows.add(Pair.create("Trạng thái", FormatUtils.formatStatusLabel(this, p.getStatus())));
-        rows.add(Pair.create("Nội dung vi phạm", nonEmpty(p.getDescription())));
+        rows.add(Pair.create("Nội dung", nonEmpty(p.getDescription())));
 
         if (!TextUtils.isEmpty(p.getPaymentMethod())) {
             rows.add(Pair.create("Phương thức", FormatUtils.formatPaymentMethod(p.getPaymentMethod())));

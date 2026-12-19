@@ -126,11 +126,9 @@ public class FeeListFragment extends Fragment {
             return;
         }
         int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
-        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_secondary);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
         for (int i = 0; i < filterPills.length; i++) {
             boolean selected = (i == filterIndex);
-            filterPills[i].setBackgroundResource(
-                    selected ? R.drawable.bg_fin_pill_active : R.drawable.bg_fin_pill_inactive);
             filterPills[i].setTextColor(selected ? activeColor : inactiveColor);
             filterPills[i].setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
         }
@@ -185,15 +183,12 @@ public class FeeListFragment extends Fragment {
         List<Fee> filtered = new ArrayList<>();
         double unpaidSum = 0;
         int unpaidCount = 0;
-        double paidSum = 0;
 
         for (Fee fee : latestFees) {
             if (!matchesKeyword(fee)) {
                 continue;
             }
-            if (Constants.STATUS_PAID.equals(fee.getStatus())) {
-                paidSum += fee.getAmount();
-            } else {
+            if (!Constants.STATUS_PAID.equals(fee.getStatus())) {
                 unpaidSum += fee.getAmount();
                 unpaidCount++;
             }
@@ -203,9 +198,7 @@ public class FeeListFragment extends Fragment {
         }
 
         binding.tvFeeStatUnpaidAmount.setText(FormatUtils.formatCurrency(unpaidSum));
-        binding.tvFeeStatUnpaidCount.setText(unpaidCount + " hóa đơn");
-        binding.tvFeeStatPaidSummary.setVisibility(View.VISIBLE);
-        binding.tvFeeStatPaidSummary.setText("Đã nộp: " + FormatUtils.formatCurrency(paidSum));
+        binding.tvFeeStatUnpaidCount.setText(unpaidCount > 0 ? unpaidCount + " chưa nộp" : "Đã hoàn tất");
 
         adapter.submitList(filtered);
         binding.tvFeesEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);

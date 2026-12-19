@@ -7,33 +7,33 @@
     android:background="@color/bg_screen"
     android:orientation="vertical">
 
-    <!-- Top App Bar -->
+    <!-- Minimal Top Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="56dp"
         android:background="@color/white"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="8dp">
 
         <ImageButton
             android:id="@+id/btn_back_penalty_detail"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:background="@drawable/bg_circle_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/cd_back"
-            android:padding="9dp"
+            android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_back" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:text="@string/fin_title_penalty_detail"
             android:textColor="@color/text_primary"
-            android:textSize="19sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -58,54 +58,59 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingBottom="28dp">
 
-                <!-- Penalty Info Card -->
+                <!-- Flat Hero & Info Section -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_card_rounded"
+                    android:background="@color/white"
                     android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/fin_section_penalty_info"
-                        android:textColor="@color/text_muted"
-                        android:textSize="12.5sp" />
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="8dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <View
+                                android:id="@+id/view_penalty_detail_status_dot"
+                                android:layout_width="6dp"
+                                android:layout_height="6dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_fin_status_dot" />
+
+                            <TextView
+                                android:id="@+id/tv_penalty_detail_status"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/tv_penalty_detail_amount"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:textColor="@color/text_primary"
-                            android:textSize="23sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tv_penalty_detail_status"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:background="@drawable/bg_badge_active"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="4dp"
-                            android:textSize="11.5sp"
+                            android:layout_marginTop="8dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="30sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="18dp"
                         android:background="@color/divider_hairline" />
 
                     <LinearLayout
@@ -115,18 +120,18 @@
                         android:orientation="vertical" />
                 </LinearLayout>
 
-                <!-- Settled / Student Payment Instruction Banner -->
+                <!-- Subtle Notice -->
                 <TextView
                     android:id="@+id/tv_penalty_settled_notice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_fin_instruction_box"
-                    android:lineSpacingExtra="3dp"
-                    android:padding="14dp"
+                    android:layout_marginTop="12dp"
+                    android:lineSpacingExtra="2dp"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="6dp"
                     android:textAlignment="center"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13.5sp"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12.5sp"
                     android:visibility="gone" />
 
                 <!-- Student Primary QR Pay Action -->
@@ -134,6 +139,7 @@
                     android:id="@+id/btn_open_pay_penalty"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
+                    android:layout_marginHorizontal="16dp"
                     android:layout_marginTop="16dp"
                     android:background="@drawable/bg_primary_button"
                     android:clickable="true"
@@ -150,13 +156,13 @@
                         android:textStyle="bold" />
                 </FrameLayout>
 
-                <!-- Warden / Admin Action Card -->
+                <!-- Warden / Admin Actions Section -->
                 <LinearLayout
                     android:id="@+id/group_warden_actions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_card_rounded"
+                    android:layout_marginTop="8dp"
+                    android:background="@color/white"
                     android:orientation="vertical"
                     android:padding="16dp"
                     android:visibility="gone">
@@ -164,17 +170,17 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="10dp"
                         android:text="@string/fin_section_penalty_actions"
                         android:textColor="@color/text_primary"
-                        android:textSize="15sp"
+                        android:textSize="14.5sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tv_collect_penalty_error"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="10dp"
                         android:background="@drawable/bg_error_banner"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="10dp"
@@ -188,10 +194,10 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/fin_hint_receipt_no"
-                        app:boxCornerRadiusBottomEnd="8dp"
-                        app:boxCornerRadiusBottomStart="8dp"
-                        app:boxCornerRadiusTopEnd="8dp"
-                        app:boxCornerRadiusTopStart="8dp"
+                        app:boxCornerRadiusBottomEnd="6dp"
+                        app:boxCornerRadiusBottomStart="6dp"
+                        app:boxCornerRadiusTopEnd="6dp"
+                        app:boxCornerRadiusTopStart="6dp"
                         app:boxStrokeColor="@color/primary_blue">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -208,7 +214,7 @@
                         android:id="@+id/layout_collect_penalty"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp">
+                        android:layout_marginTop="12dp">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_collect_penalty"
@@ -222,7 +228,7 @@
                             android:textSize="15sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/btn_green"
-                            app:cornerRadius="8dp" />
+                            app:cornerRadius="6dp" />
 
                         <ProgressBar
                             android:id="@+id/pb_collect_penalty"
@@ -246,7 +252,7 @@
                         android:textColor="@color/primary_blue"
                         android:textSize="15sp"
                         android:textStyle="bold"
-                        app:cornerRadius="8dp"
+                        app:cornerRadius="6dp"
                         app:strokeColor="@color/primary_blue" />
                 </LinearLayout>
             </LinearLayout>
@@ -254,8 +260,8 @@
 
         <ProgressBar
             android:id="@+id/pb_penalty_detail"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:layout_gravity="center"
             android:indeterminateTint="@color/primary_blue"
             android:visibility="gone" />

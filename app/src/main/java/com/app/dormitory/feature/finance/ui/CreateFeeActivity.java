@@ -39,18 +39,18 @@ public class CreateFeeActivity extends AppCompatActivity {
     private static final String[] FEE_TYPE_CODES = {
             Constants.FEE_TYPE_ELECTRICITY,
             Constants.FEE_TYPE_WATER,
-            Constants.FEE_TYPE_UTILITY,
             Constants.FEE_TYPE_ROOM,
             Constants.FEE_TYPE_SERVICE,
+            Constants.FEE_TYPE_INTERNET,
             Constants.FEE_TYPE_OTHER
     };
 
     private static final String[] FEE_TYPE_LABELS = {
             "Tiền điện",
             "Tiền nước",
-            "Tiền điện & nước",
-            "Tiền phòng KTX",
-            "Phí dịch vụ & Internet",
+            "Tiền phòng 12 tháng",
+            "Phí dịch vụ",
+            "Phí Internet",
             "Khoản thu khác"
     };
 
@@ -154,19 +154,26 @@ public class CreateFeeActivity extends AppCompatActivity {
         binding.etWaterUnitPrice.addTextChangedListener(meterWatcher);
         binding.etWaterEnvFee.addTextChangedListener(meterWatcher);
         binding.etWaterVat.addTextChangedListener(meterWatcher);
-        binding.etRoomShareCount.addTextChangedListener(meterWatcher);
     }
 
     private void applyFeeTypeVisibility() {
         String code = FEE_TYPE_CODES[selectedTypeIndex];
-        boolean showElectric = Constants.FEE_TYPE_ELECTRICITY.equals(code)
-                || Constants.FEE_TYPE_UTILITY.equals(code);
-        boolean showWater = Constants.FEE_TYPE_WATER.equals(code)
-                || Constants.FEE_TYPE_UTILITY.equals(code);
+        boolean showElectric = Constants.FEE_TYPE_ELECTRICITY.equals(code);
+        boolean showWater = Constants.FEE_TYPE_WATER.equals(code);
 
         binding.groupCreateElectric.setVisibility(showElectric ? View.VISIBLE : View.GONE);
         binding.groupCreateWater.setVisibility(showWater ? View.VISIBLE : View.GONE);
-        binding.tilRoomShareCount.setVisibility(showElectric || showWater ? View.VISIBLE : View.GONE);
+
+        // Room fees always default to a 12-month billing period
+        if (Constants.FEE_TYPE_ROOM.equals(code)) {
+            int year = LocalDate.now().getYear();
+            LocalDate start = LocalDate.of(year, 9, 1);
+            LocalDate end = LocalDate.of(year + 1, 8, 31);
+            binding.etFeeBillingPeriod.setText(year + " - " + (year + 1));
+            binding.etPeriodStart.setText(start.format(VN_DATE_FMT));
+            binding.etPeriodEnd.setText(end.format(VN_DATE_FMT));
+            updateBillingDaysFromDates();
+        }
     }
 
     private void updateSuggestedTitle() {
@@ -175,28 +182,27 @@ public class CreateFeeActivity extends AppCompatActivity {
         }
         String code = FEE_TYPE_CODES[selectedTypeIndex];
         String period = readText(binding.etFeeBillingPeriod);
-        String prefix;
+        String suggested;
         switch (code) {
             case Constants.FEE_TYPE_ELECTRICITY:
-                prefix = "Tiền điện";
+                suggested = !TextUtils.isEmpty(period) ? "Tiền điện tháng " + period : "Tiền điện";
                 break;
             case Constants.FEE_TYPE_WATER:
-                prefix = "Tiền nước";
-                break;
-            case Constants.FEE_TYPE_UTILITY:
-                prefix = "Tiền điện, nước";
+                suggested = !TextUtils.isEmpty(period) ? "Tiền nước tháng " + period : "Tiền nước";
                 break;
             case Constants.FEE_TYPE_ROOM:
-                prefix = "Tiền phòng KTX";
+                suggested = "Tiền phòng KTX 12 tháng";
                 break;
             case Constants.FEE_TYPE_SERVICE:
-                prefix = "Phí dịch vụ & Internet";
+                suggested = !TextUtils.isEmpty(period) ? "Phí dịch vụ tháng " + period : "Phí dịch vụ";
+                break;
+            case Constants.FEE_TYPE_INTERNET:
+                suggested = !TextUtils.isEmpty(period) ? "Phí Internet tháng " + period : "Phí Internet";
                 break;
             default:
-                prefix = "Hóa đơn phí KTX";
+                suggested = !TextUtils.isEmpty(period) ? "Khoản thu KTX tháng " + period : "Khoản thu KTX";
                 break;
         }
-        String suggested = !TextUtils.isEmpty(period) ? prefix + " tháng " + period : prefix;
         programmaticTextUpdate = true;
         binding.etFeeTitle.setText(suggested);
         programmaticTextUpdate = false;
@@ -204,17 +210,14 @@ public class CreateFeeActivity extends AppCompatActivity {
 
     private void recalculateMeterTotals() {
         String code = FEE_TYPE_CODES[selectedTypeIndex];
-        boolean showElectric = Constants.FEE_TYPE_ELECTRICITY.equals(code)
-                || Constants.FEE_TYPE_UTILITY.equals(code);
-        boolean showWater = Constants.FEE_TYPE_WATER.equals(code)
-                || Constants.FEE_TYPE_UTILITY.equals(code);
+        boolean showElectric = Constants.FEE_TYPE_ELECTRICITY.equals(code);
+        boolean showWater = Constants.FEE_TYPE_WATER.equals(code);
 
-        int share = parseShareCountOrDefault();
         double roomTotal = 0;
         boolean hasComputed = false;
 
         if (showElectric) {
-            Double elecRoom = updateElectricPreview(share);
+            Double elecRoom = updateElectricPreview();
             if (elecRoom != null) {
                 roomTotal += elecRoom;
                 hasComputed = true;
@@ -224,7 +227,7 @@ public class CreateFeeActivity extends AppCompatActivity {
         }
 
         if (showWater) {
-            Double waterRoom = updateWaterPreview(share);
+            Double waterRoom = updateWaterPreview();
             if (waterRoom != null) {
                 roomTotal += waterRoom;
                 hasComputed = true;
@@ -234,14 +237,13 @@ public class CreateFeeActivity extends AppCompatActivity {
         }
 
         if (hasComputed && roomTotal > 0) {
-            long perStudent = Math.round(roomTotal / share);
-            binding.etFeeAmount.setText(String.valueOf(perStudent));
+            binding.etFeeAmount.setText(String.valueOf(Math.round(roomTotal)));
             binding.tilFeeAmount.setError(null);
         }
     }
 
     @Nullable
-    private Double updateElectricPreview(int share) {
+    private Double updateElectricPreview() {
         Double oldIdx = parseOptionalDouble(binding.etElectricOldIndex);
         Double newIdx = parseOptionalDouble(binding.etElectricNewIndex);
         Double price = parseOptionalDouble(binding.etElectricUnitPrice);
@@ -258,22 +260,20 @@ public class CreateFeeActivity extends AppCompatActivity {
         double subtotal = Math.round(usage * price);
         double vatAmt = Math.round(subtotal * vatRate / 100.0);
         double roomTotal = subtotal + vatAmt;
-        double perStudent = Math.round(roomTotal / share);
 
         StringBuilder msg = new StringBuilder();
         msg.append("Tiêu thụ: ").append(FormatUtils.formatNumber(usage)).append(" kWh");
         if (vatRate > 0) {
-            msg.append(" • Trước thuế: ").append(FormatUtils.formatCurrency(subtotal))
-                    .append(" • VAT: ").append(FormatUtils.formatCurrency(vatAmt));
+            msg.append(" · VAT: ").append(FormatUtils.formatCurrency(vatAmt));
         }
-        msg.append(" • Phần SV: ").append(FormatUtils.formatCurrency(perStudent));
+        msg.append(" · Tổng: ").append(FormatUtils.formatCurrency(roomTotal));
         binding.tvElectricCalcPreview.setText(msg.toString());
         binding.tvElectricCalcPreview.setVisibility(View.VISIBLE);
         return roomTotal;
     }
 
     @Nullable
-    private Double updateWaterPreview(int share) {
+    private Double updateWaterPreview() {
         Double oldIdx = parseOptionalDouble(binding.etWaterOldIndex);
         Double newIdx = parseOptionalDouble(binding.etWaterNewIndex);
         Double price = parseOptionalDouble(binding.etWaterUnitPrice);
@@ -287,14 +287,10 @@ public class CreateFeeActivity extends AppCompatActivity {
         double subtotal = Math.round(usage * price);
         double vatAmt = Math.round((subtotal + envFee) * vatRate / 100.0);
         double roomTotal = subtotal + envFee + vatAmt;
-        double perStudent = Math.round(roomTotal / share);
 
         StringBuilder msg = new StringBuilder();
         msg.append("Tiêu thụ: ").append(FormatUtils.formatNumber(usage)).append(" m³");
-        if (envFee > 0 || vatRate > 0) {
-            msg.append(" • Tổng phòng: ").append(FormatUtils.formatCurrency(roomTotal));
-        }
-        msg.append(" • Phần SV: ").append(FormatUtils.formatCurrency(perStudent));
+        msg.append(" · Tổng: ").append(FormatUtils.formatCurrency(roomTotal));
         binding.tvWaterCalcPreview.setText(msg.toString());
         binding.tvWaterCalcPreview.setVisibility(View.VISIBLE);
         return roomTotal;
@@ -331,29 +327,8 @@ public class CreateFeeActivity extends AppCompatActivity {
             valid = false;
         }
 
-        int shareCount = 1;
-        boolean usesMeter = Constants.FEE_TYPE_ELECTRICITY.equals(feeType)
-                || Constants.FEE_TYPE_WATER.equals(feeType)
-                || Constants.FEE_TYPE_UTILITY.equals(feeType);
-        if (usesMeter) {
-            String shareStr = readText(binding.etRoomShareCount);
-            if (!TextUtils.isEmpty(shareStr)) {
-                try {
-                    shareCount = Integer.parseInt(shareStr);
-                    if (shareCount < 1) {
-                        binding.tilRoomShareCount.setError("Số sinh viên phải từ 1 trở lên");
-                        valid = false;
-                    }
-                } catch (NumberFormatException ex) {
-                    binding.tilRoomShareCount.setError("Số sinh viên không hợp lệ");
-                    valid = false;
-                }
-            }
-        }
-
         MeterInput electricInput = null;
-        if (Constants.FEE_TYPE_ELECTRICITY.equals(feeType)
-                || Constants.FEE_TYPE_UTILITY.equals(feeType)) {
+        if (Constants.FEE_TYPE_ELECTRICITY.equals(feeType)) {
             electricInput = validateMeterInputs(
                     binding.etElectricMeterCode,
                     binding.etElectricOldIndex, binding.tilElectricOldIndex,
@@ -369,8 +344,7 @@ public class CreateFeeActivity extends AppCompatActivity {
         }
 
         MeterInput waterInput = null;
-        if (Constants.FEE_TYPE_WATER.equals(feeType)
-                || Constants.FEE_TYPE_UTILITY.equals(feeType)) {
+        if (Constants.FEE_TYPE_WATER.equals(feeType)) {
             waterInput = validateMeterInputs(
                     binding.etWaterMeterCode,
                     binding.etWaterOldIndex, binding.tilWaterOldIndex,
@@ -453,7 +427,6 @@ public class CreateFeeActivity extends AppCompatActivity {
             double subtotal = Math.round(usage * electricInput.unitPrice);
             double vatAmt = Math.round(subtotal * electricInput.vatRate / 100.0);
             double roomElecTotal = subtotal + vatAmt;
-            double elecShare = Math.round(roomElecTotal / shareCount);
             computedRoomTotal += roomElecTotal;
 
             fee.setElectricMeterCode(electricInput.meterCode);
@@ -464,23 +437,19 @@ public class CreateFeeActivity extends AppCompatActivity {
             fee.setElectricSubtotal(subtotal);
             fee.setElectricVatRate(electricInput.vatRate);
             fee.setElectricVatAmount(vatAmt);
-            fee.setElectricAmount(elecShare);
-            fee.setRoomShareCount(shareCount);
+            fee.setElectricAmount(roomElecTotal);
+            fee.setRoomShareCount(1);
 
-            String detail = FormatUtils.formatNumber(usage) + " kWh ("
-                    + FormatUtils.formatNumber(electricInput.oldIndex) + " → "
-                    + FormatUtils.formatNumber(electricInput.newIndex) + ") × "
-                    + FormatUtils.formatCurrency(electricInput.unitPrice) + "/kWh"
-                    + (shareCount > 1 ? " ÷ " + shareCount + " SV" : "");
-            double subShare = Math.round(subtotal / shareCount);
-            items.add(new FeeLineItem("Tiền điện tiêu thụ", detail, subShare));
+            String detail = FormatUtils.formatNumber(usage) + " kWh × "
+                    + FormatUtils.formatCurrency(electricInput.unitPrice) + "/kWh";
+            items.add(new FeeLineItem("Tiền điện sinh hoạt", detail, subtotal));
             if (vatAmt > 0) {
                 items.add(new FeeLineItem(
-                        "Thuế GTGT tiền điện (" + FormatUtils.formatNumber(electricInput.vatRate) + "%)",
-                        shareCount > 1 ? "Phần sinh viên (" + shareCount + " SV)" : "VAT theo hóa đơn điện",
-                        Math.round(vatAmt / shareCount)));
+                        "Thuế GTGT tiền điện",
+                        FormatUtils.formatNumber(electricInput.vatRate) + "%",
+                        vatAmt));
             }
-            autoDesc.append("Chỉ số điện: ").append(FormatUtils.formatNumber(usage)).append(" kWh");
+            autoDesc.append("Điện tiêu thụ ").append(FormatUtils.formatNumber(usage)).append(" kWh");
         }
 
         if (waterInput != null && waterInput.hasReadings()) {
@@ -488,7 +457,6 @@ public class CreateFeeActivity extends AppCompatActivity {
             double subtotal = Math.round(usage * waterInput.unitPrice);
             double vatAmt = Math.round((subtotal + waterInput.envFee) * waterInput.vatRate / 100.0);
             double roomWaterTotal = subtotal + waterInput.envFee + vatAmt;
-            double waterShare = Math.round(roomWaterTotal / shareCount);
             computedRoomTotal += roomWaterTotal;
 
             fee.setWaterMeterCode(waterInput.meterCode);
@@ -499,31 +467,22 @@ public class CreateFeeActivity extends AppCompatActivity {
             fee.setWaterEnvFee(waterInput.envFee);
             fee.setWaterVatRate(waterInput.vatRate);
             fee.setWaterVatAmount(vatAmt);
-            fee.setWaterAmount(waterShare);
-            fee.setRoomShareCount(shareCount);
+            fee.setWaterAmount(roomWaterTotal);
+            fee.setRoomShareCount(1);
 
-            String detail = FormatUtils.formatNumber(usage) + " m³ ("
-                    + FormatUtils.formatNumber(waterInput.oldIndex) + " → "
-                    + FormatUtils.formatNumber(waterInput.newIndex) + ") × "
-                    + FormatUtils.formatCurrency(waterInput.unitPrice) + "/m³"
-                    + (shareCount > 1 ? " ÷ " + shareCount + " SV" : "");
-            items.add(new FeeLineItem("Tiền nước sinh hoạt", detail, Math.round(subtotal / shareCount)));
+            String detail = FormatUtils.formatNumber(usage) + " m³ × "
+                    + FormatUtils.formatCurrency(waterInput.unitPrice) + "/m³";
+            items.add(new FeeLineItem("Tiền nước sạch", detail, subtotal));
             if (waterInput.envFee > 0) {
-                items.add(new FeeLineItem(
-                        "Phí BVMT / Thoát nước",
-                        shareCount > 1 ? "Phần sinh viên (" + shareCount + " SV)" : "Phí thoát nước thải",
-                        Math.round(waterInput.envFee / shareCount)));
+                items.add(new FeeLineItem("Phí BVMT / Thoát nước thải", "Phí bảo vệ môi trường", waterInput.envFee));
             }
             if (vatAmt > 0) {
                 items.add(new FeeLineItem(
-                        "Thuế GTGT tiền nước (" + FormatUtils.formatNumber(waterInput.vatRate) + "%)",
-                        shareCount > 1 ? "Phần sinh viên (" + shareCount + " SV)" : "VAT theo hóa đơn nước",
-                        Math.round(vatAmt / shareCount)));
+                        "Thuế GTGT tiền nước",
+                        FormatUtils.formatNumber(waterInput.vatRate) + "%",
+                        vatAmt));
             }
-            if (autoDesc.length() > 0) {
-                autoDesc.append(" • ");
-            }
-            autoDesc.append("Nước: ").append(FormatUtils.formatNumber(usage)).append(" m³");
+            autoDesc.append("Nước tiêu thụ ").append(FormatUtils.formatNumber(usage)).append(" m³");
         }
 
         if (computedRoomTotal > 0) {
@@ -653,23 +612,10 @@ public class CreateFeeActivity extends AppCompatActivity {
         return value != null && value >= 0 ? value : fallback;
     }
 
-    private int parseShareCountOrDefault() {
-        String raw = readText(binding.etRoomShareCount);
-        if (TextUtils.isEmpty(raw)) {
-            return 1;
-        }
-        try {
-            return Math.max(1, Integer.parseInt(raw));
-        } catch (NumberFormatException ex) {
-            return 1;
-        }
-    }
-
     private void clearAllErrors() {
         binding.tvCreateFeeError.setVisibility(View.GONE);
         binding.tilFeeStudentId.setError(null);
         binding.tilFeeAmount.setError(null);
-        binding.tilRoomShareCount.setError(null);
         binding.tilElectricOldIndex.setError(null);
         binding.tilElectricNewIndex.setError(null);
         binding.tilElectricMultiplier.setError(null);

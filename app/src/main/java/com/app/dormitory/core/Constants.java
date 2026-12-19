@@ -49,9 +49,9 @@ public final class Constants {
     // Fee Categories
     public static final String FEE_TYPE_ELECTRICITY = "ELECTRICITY";
     public static final String FEE_TYPE_WATER = "WATER";
-    public static final String FEE_TYPE_UTILITY = "UTILITY";
     public static final String FEE_TYPE_ROOM = "ROOM";
     public static final String FEE_TYPE_SERVICE = "SERVICE";
+    public static final String FEE_TYPE_INTERNET = "INTERNET";
     public static final String FEE_TYPE_OTHER = "OTHER";
     public static final String DEFAULT_ISSUER_UNIT = "Ban Quản lý Ký túc xá Sinh viên";
     public static final String DEFAULT_TAX_CODE = "0300942001";

@@ -11,29 +11,13 @@
         android:orientation="horizontal"
         android:paddingVertical="10dp">
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/tv_fee_line_name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/tv_fee_line_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="@color/text_primary"
-                android:textSize="13.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_fee_line_detail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="@color/text_muted"
-                android:textSize="12sp"
-                android:visibility="gone" />
-        </LinearLayout>
+            android:textColor="@color/text_secondary"
+            android:textSize="13.5sp" />
 
         <TextView
             android:id="@+id/tv_fee_line_amount"
@@ -52,4 +36,3 @@
         android:background="@color/divider_hairline" />
 
 </LinearLayout>
-

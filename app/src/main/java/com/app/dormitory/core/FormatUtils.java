@@ -80,22 +80,19 @@ public final class FormatUtils {
             return feeType.trim().toUpperCase(Locale.ROOT);
         }
         String lower = titleFallback != null ? titleFallback.toLowerCase(VI_VN) : "";
-        boolean hasElectric = lower.contains("điện");
-        boolean hasWater = lower.contains("nước");
-        if (hasElectric && hasWater) {
-            return Constants.FEE_TYPE_UTILITY;
-        }
-        if (hasElectric) {
+        if (lower.contains("điện")) {
             return Constants.FEE_TYPE_ELECTRICITY;
         }
-        if (hasWater) {
+        if (lower.contains("nước")) {
             return Constants.FEE_TYPE_WATER;
         }
         if (lower.contains("phòng")) {
             return Constants.FEE_TYPE_ROOM;
         }
-        if (lower.contains("dịch vụ") || lower.contains("internet") || lower.contains("wifi")
-                || lower.contains("gửi xe")) {
+        if (lower.contains("internet") || lower.contains("wifi") || lower.contains("mạng")) {
+            return Constants.FEE_TYPE_INTERNET;
+        }
+        if (lower.contains("dịch vụ") || lower.contains("gửi xe") || lower.contains("vệ sinh")) {
             return Constants.FEE_TYPE_SERVICE;
         }
         return Constants.FEE_TYPE_OTHER;
@@ -106,17 +103,17 @@ public final class FormatUtils {
         String resolved = inferFeeType(feeType, titleFallback);
         switch (resolved) {
             case Constants.FEE_TYPE_ELECTRICITY:
-                return "Hóa đơn tiền điện";
+                return "Tiền điện";
             case Constants.FEE_TYPE_WATER:
-                return "Hóa đơn tiền nước";
-            case Constants.FEE_TYPE_UTILITY:
-                return "Hóa đơn điện & nước";
+                return "Tiền nước";
             case Constants.FEE_TYPE_ROOM:
-                return "Hóa đơn tiền phòng";
+                return "Tiền phòng 12 tháng";
             case Constants.FEE_TYPE_SERVICE:
-                return "Phí dịch vụ & Internet";
+                return "Phí dịch vụ";
+            case Constants.FEE_TYPE_INTERNET:
+                return "Phí Internet";
             default:
-                return "Hóa đơn phí KTX";
+                return "Khoản thu KTX";
         }
     }
 
@@ -331,6 +328,31 @@ public final class FormatUtils {
             textColor = R.color.status_unpaid_text;
         }
         applyBadgeStyle(badgeView, formatStatusLabel(ctx, status), bgColor, textColor);
+    }
+
+    // Minimalist dot + colored text status indicator without rounded pill container
+    public static void applyStatusInline(@NonNull View dotView,
+                                         @NonNull TextView labelView,
+                                         @Nullable String status) {
+        Context ctx = labelView.getContext();
+        int colorRes;
+        if (Constants.STATUS_PAID.equals(status)
+                || Constants.STATUS_APPROVED.equals(status)
+                || Constants.STATUS_RESOLVED.equals(status)) {
+            colorRes = R.color.status_paid_text;
+        } else if (Constants.STATUS_PENDING_VERIFY.equals(status)
+                || Constants.STATUS_PENDING.equals(status)) {
+            colorRes = R.color.status_pending_text;
+        } else if (Constants.STATUS_WAIVED.equals(status)
+                || Constants.COMPLAINT_STATUS_CLOSED.equals(status)) {
+            colorRes = R.color.status_closed_text;
+        } else {
+            colorRes = R.color.status_unpaid_text;
+        }
+        int color = ContextCompat.getColor(ctx, colorRes);
+        dotView.setBackgroundTintList(ColorStateList.valueOf(color));
+        labelView.setText(formatStatusLabel(ctx, status));
+        labelView.setTextColor(color);
     }
 
     public static void populateInfoRows(@NonNull LayoutInflater inflater,

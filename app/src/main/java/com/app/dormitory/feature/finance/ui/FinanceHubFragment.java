@@ -41,12 +41,12 @@ public class FinanceHubFragment extends Fragment {
             }
         });
 
-        binding.tabFinanceFees.setOnClickListener(v -> {
+        binding.tabBoxFees.setOnClickListener(v -> {
             if (currentTab != TAB_FEES) {
                 selectChildTab(TAB_FEES);
             }
         });
-        binding.tabFinancePenalties.setOnClickListener(v -> {
+        binding.tabBoxPenalties.setOnClickListener(v -> {
             if (currentTab != TAB_PENALTIES) {
                 selectChildTab(TAB_PENALTIES);
             }
@@ -68,15 +68,16 @@ public class FinanceHubFragment extends Fragment {
     private void applyTabUi(int index) {
         int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
         int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
+        int transparent = ContextCompat.getColor(requireContext(), android.R.color.transparent);
         boolean isPenalties = index == TAB_PENALTIES;
 
-        binding.tabFinanceFees.setBackgroundResource(isPenalties ? 0 : R.drawable.bg_segment_active);
         binding.tabFinanceFees.setTextColor(isPenalties ? inactiveColor : activeColor);
         binding.tabFinanceFees.setTypeface(null, isPenalties ? Typeface.NORMAL : Typeface.BOLD);
+        binding.indicatorFinanceFees.setBackgroundColor(isPenalties ? transparent : activeColor);
 
-        binding.tabFinancePenalties.setBackgroundResource(isPenalties ? R.drawable.bg_segment_active : 0);
         binding.tabFinancePenalties.setTextColor(isPenalties ? activeColor : inactiveColor);
         binding.tabFinancePenalties.setTypeface(null, isPenalties ? Typeface.BOLD : Typeface.NORMAL);
+        binding.indicatorFinancePenalties.setBackgroundColor(isPenalties ? activeColor : transparent);
     }
 
     private void switchChildTab(int index) {
