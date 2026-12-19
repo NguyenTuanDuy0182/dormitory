@@ -14,6 +14,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.FinActivityCreateFeeBinding;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
@@ -65,7 +66,7 @@ public class CreateFeeActivity extends AppCompatActivity {
                 setLoading(false);
                 viewModel.consumeCreateFeeEvent();
                 binding.tvCreateFeeError.setText(
-                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Không thể tạo hóa đơn."));
+                        FormatUtils.mapError(resource.getMessage(), "Không thể tạo hóa đơn."));
                 binding.tvCreateFeeError.setVisibility(View.VISIBLE);
             }
         });
@@ -129,6 +130,7 @@ public class CreateFeeActivity extends AppCompatActivity {
 
     private void setLoading(boolean loading) {
         binding.pbCreateFee.setVisibility(loading ? View.VISIBLE : View.GONE);
+        binding.tvSubmitCreateFee.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
         binding.btnSubmitCreateFee.setEnabled(!loading);
     }
 }
