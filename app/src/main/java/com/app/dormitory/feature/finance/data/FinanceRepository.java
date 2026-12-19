@@ -13,6 +13,7 @@ import com.app.dormitory.core.ResultCallback;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.model.Fee;
 import com.app.dormitory.model.Penalty;
+import com.app.dormitory.model.Room;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -277,12 +278,7 @@ public class FinanceRepository {
                     updates.put("collectedAt", FieldValue.serverTimestamp());
                     updates.put("collectedNote", FieldValue.delete());
 
-                    ref.update(updates)
-                            .addOnSuccessListener(unused -> cb.onSuccess(null))
-                            .addOnFailureListener(ex -> {
-                                Log.e(TAG, "completeFeePayment update failed", ex);
-                                cb.onError(mapFirestoreError(ex));
-                            });
+                    markFeePaidAndAssignRoomIfNeeded(ref, doc, updates, cb);
                 })
                 .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
     }
@@ -372,14 +368,109 @@ public class FinanceRepository {
                     }
                     updates.put("collectedAt", FieldValue.serverTimestamp());
 
-                    ref.update(updates)
-                            .addOnSuccessListener(unused -> cb.onSuccess(null))
-                            .addOnFailureListener(ex -> {
-                                Log.e(TAG, "confirmFeeCollection failed", ex);
-                                cb.onError(mapFirestoreError(ex));
-                            });
+                    markFeePaidAndAssignRoomIfNeeded(ref, doc, updates, cb);
                 })
                 .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+    }
+
+    // Khi hoa don tien phong (ROOM) hoan tat thanh toan, xep sinh vien vao phong nguyen tu neu chua co phong
+    private void markFeePaidAndAssignRoomIfNeeded(@NonNull DocumentReference feeRef,
+                                                  @NonNull DocumentSnapshot feeDoc,
+                                                  @NonNull Map<String, Object> feeUpdates,
+                                                  @NonNull ResultCallback<Void> cb) {
+        String feeType = feeDoc.getString("feeType");
+        String targetRoomId = feeDoc.getString("roomId");
+        String ownerStudentId = feeDoc.getString("studentId");
+
+        if (!Constants.FEE_TYPE_ROOM.equals(feeType)
+                || TextUtils.isEmpty(targetRoomId)
+                || TextUtils.isEmpty(ownerStudentId)) {
+            feeRef.update(feeUpdates)
+                    .addOnSuccessListener(unused -> cb.onSuccess(null))
+                    .addOnFailureListener(ex -> {
+                        Log.e(TAG, "fee status update failed", ex);
+                        cb.onError(mapFirestoreError(ex));
+                    });
+            return;
+        }
+
+        final String trimmedRoomId = targetRoomId.trim();
+        resolveStudent(ownerStudentId.trim(), new ResultCallback<DocumentSnapshot>() {
+            @Override
+            public void onSuccess(DocumentSnapshot resolvedStudent) {
+                DocumentReference studentRef = resolvedStudent.getReference();
+                DocumentReference roomRef = firestore
+                        .collection(Constants.COLLECTION_ROOMS)
+                        .document(trimmedRoomId);
+
+                firestore.<Void>runTransaction(tx -> {
+                    DocumentSnapshot latestFee = tx.get(feeRef);
+                    DocumentSnapshot studentSnap = tx.get(studentRef);
+                    DocumentSnapshot roomSnap = tx.get(roomRef);
+
+                    if (!latestFee.exists()) {
+                        throw new FirebaseFirestoreException(
+                                Constants.ERR_FEE_NOT_FOUND,
+                                FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+                    }
+                    if (Constants.STATUS_PAID.equals(latestFee.getString("status"))) {
+                        throw new FirebaseFirestoreException(
+                                Constants.ERR_ALREADY_PAID,
+                                FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+                    }
+
+                    String existingRoomId = studentSnap.exists() ? studentSnap.getString("roomId") : null;
+                    if (studentSnap.exists() && TextUtils.isEmpty(existingRoomId)) {
+                        Room room = roomSnap.exists() ? roomSnap.toObject(Room.class) : null;
+                        if (room == null
+                                || Constants.ROOM_TYPE_GUEST.equals(room.getType())
+                                || Constants.ROOM_STATUS_MAINTENANCE.equals(room.getOccupancyStatus())
+                                || room.getCurrentCount() >= room.getCapacity()) {
+                            throw new FirebaseFirestoreException(
+                                    Constants.ERR_ROOM_FULL,
+                                    FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+                        }
+                        int newCount = room.getCurrentCount() + 1;
+                        String newStatus = newCount >= room.getCapacity()
+                                ? Constants.ROOM_STATUS_FULL
+                                : Constants.ROOM_STATUS_PARTIAL;
+                        tx.update(roomRef,
+                                "currentCount", newCount,
+                                "occupancyStatus", newStatus);
+                        tx.update(studentRef, "roomId", trimmedRoomId);
+                    }
+
+                    tx.update(feeRef, feeUpdates);
+                    return null;
+                }).addOnSuccessListener(unused -> cb.onSuccess(null))
+                        .addOnFailureListener(ex -> {
+                            Log.e(TAG, "markFeePaidAndAssignRoomIfNeeded transaction failed", ex);
+                            cb.onError(extractTransactionError(ex));
+                        });
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(errorMessage);
+            }
+        });
+    }
+
+    @NonNull
+    private String extractTransactionError(@Nullable Exception ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof FirebaseFirestoreException firestoreError
+                    && firestoreError.getCode() == FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
+                String code = firestoreError.getMessage();
+                if (Constants.ERR_ROOM_FULL.equals(code)
+                        || Constants.ERR_ALREADY_PAID.equals(code)
+                        || Constants.ERR_FEE_NOT_FOUND.equals(code)
+                        || Constants.ERR_NOT_FOUND.equals(code)) {
+                    return code;
+                }
+            }
+        }
+        return mapFirestoreError(ex);
     }
 
     // FIN-05: Theo doi danh sach khoan phat realtime tu collection penalties tren Firestore

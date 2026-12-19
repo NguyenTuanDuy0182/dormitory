@@ -129,6 +129,7 @@ public final class Constants {
     public static final String ERR_INVALID_CAPACITY = "INVALID_CAPACITY";
     public static final String ERR_ROOM_FULL = "ROOM_FULL";
     public static final String ERR_SAME_ROOM = "SAME_ROOM";
+    public static final String ERR_ALREADY_HAS_ROOM = "ALREADY_HAS_ROOM";
     public static final String ERR_DUPLICATE_PLATE = "DUPLICATE_PLATE";
 
     // Error Codes (Finance)

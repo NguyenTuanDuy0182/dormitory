@@ -27,14 +27,18 @@ public class ResidenceViewModel extends ViewModel {
     private final MutableLiveData<Resource<Void>> saveStudentEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> updateStudentEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<List<Room>>> roomsState = new MutableLiveData<>();
+    private final MutableLiveData<Map<String, Integer>> pendingRoomCountsState = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> createRoomEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> allocateRoomEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<String>> bookRoomEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> vehicleSaveEvent = new MutableLiveData<>();
 
     @Nullable
     private ListenerRegistration studentsListener;
     @Nullable
     private ListenerRegistration roomsListener;
+    @Nullable
+    private ListenerRegistration pendingRoomBookingsListener;
     private int roomRequest;
 
     public LiveData<Resource<List<Student>>> getStudentsState() {
@@ -57,12 +61,20 @@ public class ResidenceViewModel extends ViewModel {
         return roomsState;
     }
 
+    public LiveData<Map<String, Integer>> getPendingRoomCountsState() {
+        return pendingRoomCountsState;
+    }
+
     public LiveData<Resource<Void>> getCreateRoomEvent() {
         return createRoomEvent;
     }
 
     public LiveData<Resource<Void>> getAllocateRoomEvent() {
         return allocateRoomEvent;
+    }
+
+    public LiveData<Resource<String>> getBookRoomEvent() {
+        return bookRoomEvent;
     }
 
     public LiveData<Resource<Void>> getVehicleSaveEvent() {
@@ -154,6 +166,29 @@ public class ResidenceViewModel extends ViewModel {
         });
     }
 
+    public void loadPendingRoomBookingCounts() {
+        stopPendingRoomBookingCounts();
+        pendingRoomBookingsListener = repository.observePendingRoomBookingCounts(
+                new ResultCallback<Map<String, Integer>>() {
+                    @Override
+                    public void onSuccess(Map<String, Integer> data) {
+                        pendingRoomCountsState.postValue(data);
+                    }
+
+                    @Override
+                    public void onError(@NonNull String errorMessage) {
+                        // Fallback gracefully
+                    }
+                });
+    }
+
+    public void stopPendingRoomBookingCounts() {
+        if (pendingRoomBookingsListener != null) {
+            pendingRoomBookingsListener.remove();
+            pendingRoomBookingsListener = null;
+        }
+    }
+
     public void createRoom(@NonNull Room room) {
         createRoomEvent.setValue(Resource.loading());
         repository.createRoom(room, new ResultCallback<Void>() {
@@ -180,6 +215,21 @@ public class ResidenceViewModel extends ViewModel {
             @Override
             public void onError(@NonNull String errorMessage) {
                 allocateRoomEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void bookRoomForCurrentStudent(@NonNull String roomId) {
+        bookRoomEvent.setValue(Resource.loading());
+        repository.bookRoomForCurrentStudent(roomId, new ResultCallback<String>() {
+            @Override
+            public void onSuccess(String feeId) {
+                bookRoomEvent.postValue(Resource.success(feeId));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                bookRoomEvent.postValue(Resource.error(errorMessage));
             }
         });
     }
@@ -215,6 +265,10 @@ public class ResidenceViewModel extends ViewModel {
         allocateRoomEvent.setValue(null);
     }
 
+    public void consumeBookRoomEvent() {
+        bookRoomEvent.setValue(null);
+    }
+
     public void consumeVehicleSaveEvent() {
         vehicleSaveEvent.setValue(null);
     }
@@ -227,6 +281,7 @@ public class ResidenceViewModel extends ViewModel {
             studentsListener = null;
         }
         stopRooms();
+        stopPendingRoomBookingCounts();
     }
 
     public void stopRooms() {

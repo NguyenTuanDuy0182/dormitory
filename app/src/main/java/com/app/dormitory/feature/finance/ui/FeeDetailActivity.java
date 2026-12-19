@@ -33,12 +33,15 @@ import java.util.List;
 public class FeeDetailActivity extends AppCompatActivity {
 
     public static final String EXTRA_FEE_ID = "extra_fee_id";
+    public static final String EXTRA_AUTO_OPEN_PAY = "extra_auto_open_pay";
+    private static final String KEY_AUTO_OPEN_PAY = "key_auto_open_pay";
 
     private FinActivityFeeDetailBinding binding;
     private FinanceViewModel viewModel;
     private String feeId;
     @Nullable
     private Fee currentFee;
+    private boolean autoOpenPayPending;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -58,21 +61,14 @@ public class FeeDetailActivity extends AppCompatActivity {
             finish();
             return;
         }
+        autoOpenPayPending = savedInstanceState != null
+                ? savedInstanceState.getBoolean(KEY_AUTO_OPEN_PAY, false)
+                : getIntent().getBooleanExtra(EXTRA_AUTO_OPEN_PAY, false);
 
         viewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
         binding.btnBackFeeDetail.setOnClickListener(v -> finish());
 
-        binding.btnOpenPayFee.setOnClickListener(v -> {
-            if (currentFee == null) {
-                return;
-            }
-            double amount = currentFee.getAmount();
-            String stuId = currentFee.getStudentId();
-            String title = !TextUtils.isEmpty(currentFee.getTitle())
-                    ? currentFee.getTitle() : getString(R.string.fin_default_fee_title);
-            FeePayDialogFragment.newInstanceForFee(feeId, amount, stuId, title)
-                    .show(getSupportFragmentManager(), "fee_pay");
-        });
+        binding.btnOpenPayFee.setOnClickListener(v -> openPayDialog());
 
         binding.btnConfirmCollect.setOnClickListener(v -> {
             binding.tvCollectFeeError.setVisibility(View.GONE);
@@ -92,6 +88,27 @@ public class FeeDetailActivity extends AppCompatActivity {
 
         observeViewModel();
         viewModel.loadFeeDetail(feeId);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(KEY_AUTO_OPEN_PAY, autoOpenPayPending);
+    }
+
+    private void openPayDialog() {
+        if (currentFee == null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (getSupportFragmentManager().findFragmentByTag("fee_pay") != null) {
+            return;
+        }
+        double amount = currentFee.getAmount();
+        String stuId = currentFee.getStudentId();
+        String title = !TextUtils.isEmpty(currentFee.getTitle())
+                ? currentFee.getTitle() : getString(R.string.fin_default_fee_title);
+        FeePayDialogFragment.newInstanceForFee(feeId, amount, stuId, title)
+                .show(getSupportFragmentManager(), "fee_pay");
     }
 
     private void observeViewModel() {
@@ -171,6 +188,11 @@ public class FeeDetailActivity extends AppCompatActivity {
         binding.btnOpenPayFee.setVisibility(!isPaid ? View.VISIBLE : View.GONE);
         binding.groupAdminCollect.setVisibility(!isPaid && Constants.ROLE_ADMIN.equals(role)
                 ? View.VISIBLE : View.GONE);
+
+        if (autoOpenPayPending && !isPaid) {
+            autoOpenPayPending = false;
+            openPayDialog();
+        }
     }
 
     private void renderGeneralRows(@NonNull Fee fee,

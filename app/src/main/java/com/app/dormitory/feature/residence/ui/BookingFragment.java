@@ -1,29 +1,43 @@
 package com.app.dormitory.feature.residence.ui;
 
+import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.PopupMenu;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.app.dormitory.MainActivity;
 import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
+import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.ResFragmentBookingBinding;
 import com.app.dormitory.databinding.ResItemRoomCardBinding;
+import com.app.dormitory.feature.finance.ui.FeeDetailActivity;
+import com.app.dormitory.feature.residence.data.ResidenceRepository;
 import com.app.dormitory.feature.residence.viewmodel.ResidenceViewModel;
 import com.app.dormitory.model.Room;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public class BookingFragment extends Fragment {
@@ -50,6 +64,16 @@ public class BookingFragment extends Fragment {
     private ResidenceViewModel model;
     private String selectedBuilding = "D02";
     private String selectedType;
+    private boolean isStudentRole;
+    @Nullable
+    private String currentStudentRoomId;
+    private boolean isBooking;
+    @Nullable
+    private String pendingBookingRoomId;
+    @Nullable
+    private Resource<List<Room>> lastRoomsResult;
+    @NonNull
+    private Map<String, Integer> pendingRoomCounts = Collections.emptyMap();
 
     @Nullable
     @Override
@@ -67,6 +91,8 @@ public class BookingFragment extends Fragment {
             selectedType = state.getString(TYPE_KEY);
         }
         model = new ViewModelProvider(this).get(ResidenceViewModel.class);
+        isStudentRole = Constants.ROLE_STUDENT.equals(SessionManager.getInstance().getRole());
+
         binding.btnBackBooking.setOnClickListener(button -> {
             if (getActivity() instanceof MainActivity main) {
                 main.selectTab(MainActivity.TAB_HOME);
@@ -87,9 +113,29 @@ public class BookingFragment extends Fragment {
         });
 
         syncLabels();
-        model.getRoomsState().observe(getViewLifecycleOwner(), this::renderRooms);
+        model.getRoomsState().observe(getViewLifecycleOwner(), result -> {
+            lastRoomsResult = result;
+            renderRooms(result);
+        });
+        model.getPendingRoomCountsState().observe(getViewLifecycleOwner(), counts -> {
+            pendingRoomCounts = counts != null ? counts : Collections.emptyMap();
+            if (lastRoomsResult != null) {
+                renderRooms(lastRoomsResult);
+            }
+        });
+        observeStudentAndBookingEvents();
         if (!isHidden()) {
             loadRooms();
+            model.loadPendingRoomBookingCounts();
+            loadCurrentStudentStatus();
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!isHidden()) {
+            loadCurrentStudentStatus();
         }
     }
 
@@ -108,14 +154,18 @@ public class BookingFragment extends Fragment {
         }
         if (hidden) {
             model.stopRooms();
+            model.stopPendingRoomBookingCounts();
         } else {
             loadRooms();
+            model.loadPendingRoomBookingCounts();
+            loadCurrentStudentStatus();
         }
     }
 
     @Override
     public void onDestroyView() {
         model.stopRooms();
+        model.stopPendingRoomBookingCounts();
         binding.dormMapView.setOnBuildingSelectedListener(null);
         binding = null;
         super.onDestroyView();
@@ -204,16 +254,169 @@ public class BookingFragment extends Fragment {
         LayoutInflater inflater = LayoutInflater.from(requireContext());
         for (Room room : rooms) {
             ResItemRoomCardBinding card = ResItemRoomCardBinding.inflate(inflater, binding.roomsListContainer, false);
-            int available = room.getCapacity() - room.getCurrentCount();
+            int capacity = Math.max(0, room.getCapacity());
+            int occupied = Math.max(0, Math.min(capacity, room.getCurrentCount()));
+            Integer pendingObj = pendingRoomCounts.get(room.getRoomId());
+            int rawPending = pendingObj != null ? pendingObj : 0;
+            int pending = Math.max(0, Math.min(capacity - occupied, rawPending));
+            int vacant = Math.max(0, capacity - occupied - pending);
+
             card.tvRoomCode.setText(room.getRoomId());
+            renderBedPersonIcons(card.personIconsContainer, capacity, occupied, pending);
             card.tvRoomSubtitle.setText(roomTypeLabel(room.getType()));
-            card.btnRoomStatus.setText(getString(R.string.res_rooms_map_status, available));
-            card.btnRoomStatus.setOnClickListener(view -> new MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(room.getRoomId())
-                    .setMessage(getString(R.string.res_room_map_detail, available, room.getCapacity()))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show());
+            card.btnRoomStatus.setText(getString(R.string.res_rooms_map_status, vacant));
+            View.OnClickListener clickListener = v -> onRoomClicked(room, vacant);
+            card.btnRoomStatus.setOnClickListener(clickListener);
+            card.getRoot().setOnClickListener(clickListener);
             binding.roomsListContainer.addView(card.getRoot());
         }
+    }
+
+    // Hien thi bieu tuong nua than nguoi tu trai sang phai: Do (da o) -> Cam (dang dat) -> Xanh la (con trong)
+    private void renderBedPersonIcons(@NonNull LinearLayout container,
+                                      int capacity,
+                                      int occupiedCount,
+                                      int pendingCount) {
+        container.removeAllViews();
+        if (capacity <= 0) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        int iconSizePx = Math.round((capacity <= 4 ? 16f : (capacity <= 6 ? 14f : 12.5f)) * density);
+        int spacingPx = Math.round((capacity <= 6 ? 1.5f : 0.5f) * density);
+
+        int redColor = ContextCompat.getColor(requireContext(), R.color.bed_occupied);
+        int orangeColor = ContextCompat.getColor(requireContext(), R.color.bed_pending);
+        int greenColor = ContextCompat.getColor(requireContext(), R.color.bed_vacant);
+
+        for (int i = 0; i < capacity; i++) {
+            ImageView icon = new ImageView(requireContext());
+            icon.setImageResource(R.drawable.ic_person_filled);
+            int tintColor;
+            if (i < occupiedCount) {
+                tintColor = redColor;
+            } else if (i < occupiedCount + pendingCount) {
+                tintColor = orangeColor;
+            } else {
+                tintColor = greenColor;
+            }
+            ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(tintColor));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(iconSizePx, iconSizePx);
+            if (i < capacity - 1) {
+                params.setMarginEnd(spacingPx);
+            }
+            icon.setLayoutParams(params);
+            container.addView(icon);
+        }
+    }
+
+    private void loadCurrentStudentStatus() {
+        if (!isStudentRole || model == null) {
+            return;
+        }
+        String uid = SessionManager.getInstance().getUid();
+        if (!TextUtils.isEmpty(uid)) {
+            model.loadStudentDetail(uid);
+        }
+    }
+
+    private void observeStudentAndBookingEvents() {
+        model.getStudentDetailState().observe(getViewLifecycleOwner(), resource -> {
+            if (resource != null && resource.getStatus() == Resource.Status.SUCCESS
+                    && resource.getData() != null) {
+                currentStudentRoomId = resource.getData().getStudent().getRoomId();
+            }
+        });
+
+        model.getBookRoomEvent().observe(getViewLifecycleOwner(), resource -> {
+            if (resource == null) {
+                return;
+            }
+            if (resource.getStatus() == Resource.Status.LOADING) {
+                isBooking = true;
+            } else if (resource.getStatus() == Resource.Status.SUCCESS) {
+                isBooking = false;
+                String bookedId = pendingBookingRoomId;
+                String feeId = resource.getData();
+                pendingBookingRoomId = null;
+                model.consumeBookRoomEvent();
+                if (!TextUtils.isEmpty(bookedId)) {
+                    Toast.makeText(requireContext(),
+                            getString(R.string.res_msg_book_bed_success, bookedId),
+                            Toast.LENGTH_SHORT).show();
+                }
+                if (!TextUtils.isEmpty(feeId)) {
+                    Intent payIntent = new Intent(requireContext(), FeeDetailActivity.class);
+                    payIntent.putExtra(FeeDetailActivity.EXTRA_FEE_ID, feeId);
+                    payIntent.putExtra(FeeDetailActivity.EXTRA_AUTO_OPEN_PAY, true);
+                    startActivity(payIntent);
+                }
+            } else if (resource.getStatus() == Resource.Status.ERROR) {
+                isBooking = false;
+                pendingBookingRoomId = null;
+                model.consumeBookRoomEvent();
+                if (Constants.ERR_ALREADY_HAS_ROOM.equals(resource.getMessage())) {
+                    loadCurrentStudentStatus();
+                }
+                Toast.makeText(requireContext(),
+                        mapBookingError(resource.getMessage()), Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void onRoomClicked(@NonNull Room room, int available) {
+        if (isBooking) {
+            return;
+        }
+        if (isStudentRole) {
+            if (!TextUtils.isEmpty(currentStudentRoomId)) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(room.getRoomId())
+                        .setMessage(getString(R.string.res_room_map_already_assigned,
+                                available, room.getCapacity(), currentStudentRoomId))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+                return;
+            }
+            double monthlyRate = ResidenceRepository.getMonthlyRoomRate(room.getType());
+            double annualFee = ResidenceRepository.getAnnualRoomFee(room.getType());
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(room.getRoomId())
+                    .setMessage(getString(R.string.res_room_map_book_confirm,
+                            roomTypeLabel(room.getType()),
+                            available,
+                            room.getCapacity(),
+                            FormatUtils.formatCurrency(annualFee),
+                            FormatUtils.formatCurrency(monthlyRate)))
+                    .setNegativeButton(R.string.common_cancel, null)
+                    .setPositiveButton(R.string.res_btn_book_bed, (dialog, which) -> {
+                        pendingBookingRoomId = room.getRoomId();
+                        model.bookRoomForCurrentStudent(room.getRoomId());
+                    })
+                    .show();
+            return;
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(room.getRoomId())
+                .setMessage(getString(R.string.res_room_map_detail, available, room.getCapacity()))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    @NonNull
+    private String mapBookingError(@Nullable String code) {
+        if (Constants.ERR_ALREADY_HAS_ROOM.equals(code)) {
+            return getString(R.string.res_err_already_has_room);
+        }
+        if (Constants.ERR_ROOM_FULL.equals(code)) {
+            return getString(R.string.res_err_room_unavailable);
+        }
+        if (Constants.ERR_NETWORK.equals(code)) {
+            return getString(R.string.common_error_network);
+        }
+        if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
+            return getString(R.string.res_err_permission_denied);
+        }
+        return code != null ? code : getString(R.string.res_rooms_map_error);
     }
 }

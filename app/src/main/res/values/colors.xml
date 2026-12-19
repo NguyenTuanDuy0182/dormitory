@@ -12,6 +12,11 @@
     <color name="stat_blue">#0E8BE5</color>
     <color name="stat_red">#E83E3E</color>
 
+    <!-- Bed Occupancy Icons (Room Map) -->
+    <color name="bed_occupied">#E53935</color>
+    <color name="bed_pending">#FB8C00</color>
+    <color name="bed_vacant">#2E9E44</color>
+
     <!-- Action & Status Colors -->
     <color name="btn_green">#5B8A56</color>
     <color name="btn_green_pressed">#4A7346</color>

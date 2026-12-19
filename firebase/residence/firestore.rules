@@ -61,13 +61,24 @@ service cloud.firestore {
         || (roleIs(['SUPERVISOR', 'WARDEN'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomId']))
         || (signedIn() && resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['contact', 'address']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['contact', 'address']))
+        || (signedIn() && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomId'])
+          && (resource.data.get('roomId', '') == '' || resource.data.roomId == null)
+          && request.resource.data.roomId is string
+          && request.resource.data.roomId.size() > 0);
     }
 
     match /rooms/{roomId} {
       allow read: if signedIn();
       allow create, delete: if admin();
-      allow update: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN']);
+      allow update: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN'])
+        || (roleIs(['STUDENT'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentCount', 'occupancyStatus'])
+          && resource.data.type != 'GUEST'
+          && resource.data.occupancyStatus != 'MAINTENANCE'
+          && resource.data.currentCount < resource.data.capacity
+          && request.resource.data.currentCount == resource.data.currentCount + 1);
     }
 
     match /vehicles/{studentId} {

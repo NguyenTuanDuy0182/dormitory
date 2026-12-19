@@ -127,8 +127,21 @@ public class ProfileFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        refreshStudentDetailIfVisible();
+    }
+
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden) {
+            refreshStudentDetailIfVisible();
+        }
+    }
+
+    private void refreshStudentDetailIfVisible() {
         UserSession session = authViewModel != null ? authViewModel.getCurrentSession() : null;
-        if (isStudentRole && session != null && !TextUtils.isEmpty(session.getUid())) {
+        if (isStudentRole && session != null && !TextUtils.isEmpty(session.getUid())
+                && residenceViewModel != null) {
             residenceViewModel.loadStudentDetail(session.getUid());
         }
     }

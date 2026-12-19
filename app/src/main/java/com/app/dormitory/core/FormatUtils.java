@@ -407,6 +407,9 @@ public final class FormatUtils {
         if (Constants.ERR_ALREADY_PAID.equals(code)) {
             return "Hóa đơn đã được xác nhận thanh toán trước đó.";
         }
+        if (Constants.ERR_ROOM_FULL.equals(code)) {
+            return "Phòng này đã hết chỗ hoặc không thể xếp ở. Vui lòng chọn phòng khác.";
+        }
         if (Constants.ERR_ALREADY_SETTLED.equals(code)) {
             return "Khoản phạt này đã thu hoặc đã được miễn.";
         }

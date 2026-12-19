@@ -9,14 +9,18 @@ import androidx.annotation.Nullable;
 import com.app.dormitory.core.AcademicCohortUtils;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.FirebaseProvider;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.ResultCallback;
 import com.app.dormitory.core.SessionManager;
+import com.app.dormitory.model.Fee;
+import com.app.dormitory.model.FeeLineItem;
 import com.app.dormitory.model.Room;
 import com.app.dormitory.model.Student;
 import com.app.dormitory.model.StudentDetail;
 import com.app.dormitory.model.Vehicle;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -26,10 +30,13 @@ import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.SetOptions;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -360,6 +367,47 @@ public class ResidenceRepository {
         });
     }
 
+    // Dem so giuong dang duoc dat (hoa don ROOM chua thanh toan / cho xac nhan) theo tung roomId realtime
+    public ListenerRegistration observePendingRoomBookingCounts(
+            @NonNull ResultCallback<Map<String, Integer>> cb) {
+        return firestore.collection(Constants.COLLECTION_FEES)
+                .whereEqualTo("feeType", Constants.FEE_TYPE_ROOM)
+                .addSnapshotListener((snap, e) -> {
+                    if (e != null) {
+                        Log.w(TAG, "observePendingRoomBookingCounts fallback empty", e);
+                        cb.onSuccess(Collections.emptyMap());
+                        return;
+                    }
+                    Map<String, Set<String>> pendingStudentsByRoom = new HashMap<>();
+                    if (snap != null) {
+                        for (DocumentSnapshot doc : snap.getDocuments()) {
+                            String status = doc.getString("status");
+                            if (!Constants.STATUS_UNPAID.equals(status)
+                                    && !Constants.STATUS_PENDING_VERIFY.equals(status)) {
+                                continue;
+                            }
+                            String roomId = doc.getString("roomId");
+                            if (TextUtils.isEmpty(roomId)) {
+                                continue;
+                            }
+                            String trimmedRoomId = roomId.trim();
+                            String studentKey = doc.getString("studentId");
+                            if (TextUtils.isEmpty(studentKey)) {
+                                studentKey = doc.getId();
+                            }
+                            pendingStudentsByRoom
+                                    .computeIfAbsent(trimmedRoomId, k -> new HashSet<>())
+                                    .add(studentKey.trim());
+                        }
+                    }
+                    Map<String, Integer> counts = new HashMap<>();
+                    for (Map.Entry<String, Set<String>> entry : pendingStudentsByRoom.entrySet()) {
+                        counts.put(entry.getKey(), entry.getValue().size());
+                    }
+                    cb.onSuccess(counts);
+                });
+    }
+
     // RES-06: Tao phong KTX moi (chi ADMIN)
     public void createRoom(@NonNull Room room, @NonNull ResultCallback<Void> cb) {
         if (!Constants.ROLE_ADMIN.equals(SessionManager.getInstance().getRole())) {
@@ -479,6 +527,184 @@ public class ResidenceRepository {
                         ? Constants.ERR_NOT_FOUND : errorMessage);
             }
         });
+    }
+
+    public static final int ROOM_BILLING_MONTHS = 12;
+    private static final double RATE_ROOM_8_MONTHLY = 240_000.0;
+    private static final double RATE_ROOM_6_MONTHLY = 320_000.0;
+    private static final double RATE_SERVICE_4_MONTHLY = 650_000.0;
+    private static final double RATE_DEFAULT_MONTHLY = 350_000.0;
+    private static final DateTimeFormatter VN_DATE_FMT =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT);
+
+    public static double getMonthlyRoomRate(@Nullable String roomType) {
+        if (Constants.ROOM_TYPE_8_STUDENTS.equals(roomType)) {
+            return RATE_ROOM_8_MONTHLY;
+        }
+        if (Constants.ROOM_TYPE_6_STUDENTS.equals(roomType)) {
+            return RATE_ROOM_6_MONTHLY;
+        }
+        if (Constants.ROOM_TYPE_SERVICE_4.equals(roomType)) {
+            return RATE_SERVICE_4_MONTHLY;
+        }
+        return RATE_DEFAULT_MONTHLY;
+    }
+
+    public static double getAnnualRoomFee(@Nullable String roomType) {
+        return getMonthlyRoomRate(roomType) * ROOM_BILLING_MONTHS;
+    }
+
+    // RES-07b: Tao (hoac cap nhat) hoa don tien phong 12 thang UNPAID; sinh vien chi duoc xep vao phong sau khi thanh toan xong
+    public void bookRoomForCurrentStudent(@NonNull String roomId, @NonNull ResultCallback<String> cb) {
+        SessionManager session = SessionManager.getInstance();
+        if (!session.hasSession()) {
+            cb.onError(Constants.ERR_UNAUTHENTICATED);
+            return;
+        }
+        if (!Constants.ROLE_STUDENT.equals(session.getRole())) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+        String uid = session.getUid();
+        String targetRoomId = roomId.trim();
+        if (TextUtils.isEmpty(uid) || !validDocumentId(targetRoomId)) {
+            cb.onError(Constants.ERR_NOT_FOUND);
+            return;
+        }
+
+        resolveStudentDocument(uid, new ResultCallback<DocumentSnapshot>() {
+            @Override
+            public void onSuccess(DocumentSnapshot studentSnap) {
+                if (!studentSnap.exists()) {
+                    cb.onError(Constants.ERR_NOT_FOUND);
+                    return;
+                }
+                String existingRoomId = studentSnap.getString("roomId");
+                if (!TextUtils.isEmpty(existingRoomId)) {
+                    cb.onError(Constants.ERR_ALREADY_HAS_ROOM);
+                    return;
+                }
+
+                String canonicalStudentId = studentSnap.getString("studentId");
+                if (TextUtils.isEmpty(canonicalStudentId)) {
+                    canonicalStudentId = !TextUtils.isEmpty(session.getProfileId())
+                            ? session.getProfileId() : studentSnap.getId();
+                }
+                String resolvedName = studentSnap.getString("name");
+                if (TextUtils.isEmpty(resolvedName)) {
+                    resolvedName = session.getName() != null ? session.getName() : "";
+                }
+                final String finalStudentId = canonicalStudentId;
+                final String finalStudentName = resolvedName;
+
+                firestore.collection(Constants.COLLECTION_ROOMS)
+                        .document(targetRoomId)
+                        .get()
+                        .addOnSuccessListener(roomSnap -> {
+                            if (!roomSnap.exists()) {
+                                cb.onError(Constants.ERR_NOT_FOUND);
+                                return;
+                            }
+                            Room targetRoom = parseRoom(roomSnap);
+                            if (targetRoom == null
+                                    || Constants.ROOM_TYPE_GUEST.equals(targetRoom.getType())
+                                    || Constants.ROOM_STATUS_MAINTENANCE.equals(targetRoom.getOccupancyStatus())
+                                    || targetRoom.getCurrentCount() >= targetRoom.getCapacity()) {
+                                cb.onError(Constants.ERR_ROOM_FULL);
+                                return;
+                            }
+
+                            // Tai su dung hoa don tien phong 12 thang UNPAID (neu SV tung bam dat nhung chua thanh toan) de tranh tao trung
+                            firestore.collection(Constants.COLLECTION_FEES)
+                                    .whereEqualTo("studentId", finalStudentId)
+                                    .get()
+                                    .addOnSuccessListener(feeSnap -> {
+                                        DocumentReference feeRef = null;
+                                        if (feeSnap != null) {
+                                            for (DocumentSnapshot existingFee : feeSnap.getDocuments()) {
+                                                if (Constants.FEE_TYPE_ROOM.equals(existingFee.getString("feeType"))
+                                                        && Constants.STATUS_UNPAID.equals(existingFee.getString("status"))) {
+                                                    feeRef = existingFee.getReference();
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        if (feeRef == null) {
+                                            feeRef = firestore.collection(Constants.COLLECTION_FEES).document();
+                                        }
+
+                                        final String feeId = feeRef.getId();
+                                        Fee roomFee = buildAnnualRoomFee(
+                                                feeId, finalStudentId, finalStudentName, targetRoom);
+                                        feeRef.set(roomFee)
+                                                .addOnSuccessListener(unused -> cb.onSuccess(feeId))
+                                                .addOnFailureListener(ex -> {
+                                                    Log.e(TAG, "bookRoomForCurrentStudent fee write failed", ex);
+                                                    cb.onError(mapFirestoreError(ex));
+                                                });
+                                    })
+                                    .addOnFailureListener(ex -> {
+                                        Log.e(TAG, "bookRoomForCurrentStudent fee query failed", ex);
+                                        cb.onError(mapFirestoreError(ex));
+                                    });
+                        })
+                        .addOnFailureListener(ex -> {
+                            Log.e(TAG, "bookRoomForCurrentStudent room read failed", ex);
+                            cb.onError(mapFirestoreError(ex));
+                        });
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(Constants.ERR_STUDENT_NOT_FOUND.equals(errorMessage)
+                        ? Constants.ERR_NOT_FOUND : errorMessage);
+            }
+        });
+    }
+
+    @NonNull
+    private Fee buildAnnualRoomFee(@NonNull String feeId,
+                                   @NonNull String studentId,
+                                   @NonNull String studentName,
+                                   @NonNull Room room) {
+        LocalDate start = LocalDate.now();
+        LocalDate end = start.plusMonths(ROOM_BILLING_MONTHS).minusDays(1);
+        int billingDays = (int) ChronoUnit.DAYS.between(start, end) + 1;
+        String billingPeriod = start.getYear() + " - " + (start.getYear() + 1);
+
+        double monthlyRate = getMonthlyRoomRate(room.getType());
+        double totalAmount = monthlyRate * ROOM_BILLING_MONTHS;
+        String roomTypeLabel = Room.formatType(room.getType());
+
+        Fee fee = new Fee();
+        fee.setFeeId(feeId);
+        fee.setIssuerUnit(Constants.DEFAULT_ISSUER_UNIT);
+        fee.setTaxCode(Constants.DEFAULT_TAX_CODE);
+        fee.setInvoiceSerial("KTX/26E");
+        fee.setStudentId(studentId);
+        fee.setStudentName(studentName);
+        fee.setFeeType(Constants.FEE_TYPE_ROOM);
+        fee.setTitle("Tiền phòng KTX 12 tháng");
+        fee.setDescription("Tiền phòng nội trú 12 tháng (" + roomTypeLabel + " - " + room.getRoomId() + ")");
+        fee.setBillingPeriod(billingPeriod);
+        fee.setPeriodStartDate(start.format(VN_DATE_FMT));
+        fee.setPeriodEndDate(end.format(VN_DATE_FMT));
+        fee.setBillingDays(billingDays);
+        fee.setBuilding(room.getWing());
+        fee.setRoomId(room.getRoomId());
+        fee.setAmount(totalAmount);
+        fee.setRoomTotalAmount(totalAmount);
+        fee.setAmountInWords(FormatUtils.formatAmountInWords(totalAmount));
+        fee.setCreatedAt(Timestamp.now());
+        fee.setDueDate(new Timestamp(new Date(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000)));
+        fee.setStatus(Constants.STATUS_UNPAID);
+        fee.setAdminId(null);
+        fee.setItems(Collections.singletonList(new FeeLineItem(
+                "Tiền phòng " + roomTypeLabel + " (" + room.getRoomId() + ")",
+                ROOM_BILLING_MONTHS + " tháng × " + FormatUtils.formatCurrency(monthlyRate),
+                totalAmount
+        )));
+        return fee;
     }
 
     // RES-08: Dang ky / Cap nhat phuong tien 1:1 cho sinh vien
@@ -835,6 +1061,7 @@ public class ResidenceRepository {
                     && firestoreError.getCode() == FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
                 String code = firestoreError.getMessage();
                 if (Constants.ERR_ROOM_FULL.equals(code) || Constants.ERR_SAME_ROOM.equals(code)
+                        || Constants.ERR_ALREADY_HAS_ROOM.equals(code)
                         || Constants.ERR_NOT_FOUND.equals(code) || Constants.ERR_DUPLICATE_PLATE.equals(code)
                         || Constants.ERR_DUPLICATE_ROOM_ID.equals(code)
                         || Constants.ERR_DUPLICATE_STUDENT_ID.equals(code)) {
