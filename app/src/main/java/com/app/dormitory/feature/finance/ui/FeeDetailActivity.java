@@ -2,6 +2,7 @@ package com.app.dormitory.feature.finance.ui;
 
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Pair;
 import android.view.View;
 import android.widget.Toast;
 
@@ -14,11 +15,12 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.FinActivityFeeDetailBinding;
-import com.app.dormitory.feature.finance.ui.FinanceUiHelper.InfoRow;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
 import com.app.dormitory.model.Fee;
 
@@ -32,6 +34,8 @@ public class FeeDetailActivity extends AppCompatActivity {
     private FinActivityFeeDetailBinding binding;
     private FinanceViewModel viewModel;
     private String feeId;
+    @Nullable
+    private Fee currentFee;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -55,9 +59,12 @@ public class FeeDetailActivity extends AppCompatActivity {
         viewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
         binding.btnBackFeeDetail.setOnClickListener(v -> finish());
 
-        binding.btnOpenPayFee.setOnClickListener(v ->
-                FeePayDialogFragment.newInstance(feeId)
-                        .show(getSupportFragmentManager(), "fee_pay"));
+        binding.btnOpenPayFee.setOnClickListener(v -> {
+            double amount = currentFee != null ? currentFee.getAmount() : 0;
+            String stuId = currentFee != null ? currentFee.getStudentId() : null;
+            FeePayDialogFragment.newInstance(feeId, amount, stuId)
+                    .show(getSupportFragmentManager(), "fee_pay");
+        });
 
         binding.btnConfirmCollect.setOnClickListener(v -> {
             binding.tvCollectFeeError.setVisibility(View.GONE);
@@ -96,7 +103,7 @@ public class FeeDetailActivity extends AppCompatActivity {
                 binding.pbFeeDetail.setVisibility(View.GONE);
                 Toast.makeText(
                         this,
-                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Lỗi xử lý hóa đơn."),
+                        FormatUtils.mapError(resource.getMessage(), "Lỗi xử lý hóa đơn."),
                         Toast.LENGTH_LONG
                 ).show();
             }
@@ -107,53 +114,62 @@ public class FeeDetailActivity extends AppCompatActivity {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                binding.btnConfirmCollect.setEnabled(false);
+                setCollectLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                binding.btnConfirmCollect.setEnabled(true);
+                setCollectLoading(false);
                 viewModel.consumeCollectFeeEvent();
                 Toast.makeText(this, "Đã xác nhận thu tiền thành công", Toast.LENGTH_SHORT).show();
                 viewModel.loadFeeDetail(feeId);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                binding.btnConfirmCollect.setEnabled(true);
+                setCollectLoading(false);
                 viewModel.consumeCollectFeeEvent();
                 binding.tvCollectFeeError.setText(
-                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Xác nhận thu tiền thất bại."));
+                        FormatUtils.mapError(resource.getMessage(), "Xác nhận thu tiền thất bại."));
                 binding.tvCollectFeeError.setVisibility(View.VISIBLE);
             }
         });
     }
 
     private void renderFee(@NonNull Fee fee) {
-        binding.tvFeeDetailAmount.setText(FinanceUiHelper.formatCurrency(fee.getAmount()));
-        FinanceUiHelper.applyOverdueBadge(this, binding.tvFeeDetailOverdue, fee.isOverdue());
-        FinanceUiHelper.applyFeeStatusBadge(this, binding.tvFeeDetailStatus, fee.getStatus());
+        currentFee = fee;
+        binding.tvFeeDetailAmount.setText(FormatUtils.formatCurrency(fee.getAmount()));
+        FormatUtils.applyOverdueBadge(binding.tvFeeDetailOverdue, fee.isOverdue());
+        FormatUtils.applyStatusBadge(binding.tvFeeDetailStatus, fee.getStatus());
 
-        List<InfoRow> rows = new ArrayList<>();
-        rows.add(new InfoRow("Mã hóa đơn", nonEmpty(fee.getFeeId())));
-        rows.add(new InfoRow("Sinh viên", formatStudent(fee.getStudentName(), fee.getStudentId())));
-        rows.add(new InfoRow("Hạn thanh toán", FinanceUiHelper.formatDate(fee.getDueTimeMillis())));
-        rows.add(new InfoRow("Trạng thái", FinanceUiHelper.formatFeeStatusLabel(this, fee.getStatus())));
+        List<Pair<String, String>> rows = new ArrayList<>();
+        rows.add(Pair.create("Mã hóa đơn", nonEmpty(fee.getFeeId())));
+        rows.add(Pair.create("Sinh viên", formatStudent(fee.getStudentName(), fee.getStudentId())));
+        rows.add(Pair.create("Hạn thanh toán", FormatUtils.formatDate(fee.getDueTimeMillis())));
+        rows.add(Pair.create("Trạng thái", FormatUtils.formatStatusLabel(this, fee.getStatus())));
 
         if (!TextUtils.isEmpty(fee.getPaymentMethod())) {
-            rows.add(new InfoRow("Phương thức", FinanceUiHelper.formatPaymentMethod(fee.getPaymentMethod())));
+            rows.add(Pair.create("Phương thức", FormatUtils.formatPaymentMethod(fee.getPaymentMethod())));
         }
         if (!TextUtils.isEmpty(fee.getTxRef())) {
-            rows.add(new InfoRow("Mã giao dịch", fee.getTxRef()));
+            rows.add(Pair.create("Mã giao dịch", fee.getTxRef()));
         }
         if (!TextUtils.isEmpty(fee.getAdminId())) {
             String collector = !TextUtils.isEmpty(fee.getAdminName())
                     ? fee.getAdminName() + " (" + fee.getAdminId() + ")"
                     : fee.getAdminId();
-            rows.add(new InfoRow("Người thu", collector));
+            rows.add(Pair.create("Người thu", collector));
         }
         if (fee.getCollectedTimeMillis() > 0) {
-            rows.add(new InfoRow("Thời gian thu", FinanceUiHelper.formatDateTime(fee.getCollectedTimeMillis())));
+            rows.add(Pair.create("Thời gian thu", FormatUtils.formatDateTime(fee.getCollectedTimeMillis())));
         }
         if (!TextUtils.isEmpty(fee.getCollectedNote())) {
-            rows.add(new InfoRow("Ghi chú đối soát", fee.getCollectedNote()));
+            rows.add(Pair.create("Ghi chú đối soát", fee.getCollectedNote()));
         }
 
-        FinanceUiHelper.renderInfoRows(getLayoutInflater(), binding.containerFeeRows, rows);
+        FormatUtils.populateInfoRows(
+                getLayoutInflater(),
+                binding.containerFeeRows,
+                R.layout.fin_item_info_row,
+                R.id.tv_fin_row_label,
+                R.id.tv_fin_row_value,
+                R.id.fin_row_divider,
+                rows
+        );
 
         boolean isPaid = Constants.STATUS_PAID.equals(fee.getStatus());
         String role = SessionManager.getInstance().getRole();
@@ -170,6 +186,14 @@ public class FeeDetailActivity extends AppCompatActivity {
             return name + " (" + id + ")";
         }
         return !TextUtils.isEmpty(name) ? name : nonEmpty(id);
+    }
+
+    private void setCollectLoading(boolean loading) {
+        binding.btnConfirmCollect.setClickable(!loading);
+        binding.btnConfirmCollect.setFocusable(!loading);
+        binding.btnConfirmCollect.setAlpha(loading ? 0.85f : 1f);
+        binding.btnConfirmCollect.setText(loading ? "" : getString(R.string.fin_btn_confirm_collect));
+        binding.pbConfirmCollect.setVisibility(loading ? View.VISIBLE : View.GONE);
     }
 
     @NonNull
