@@ -25,8 +25,11 @@ import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.SetOptions;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,6 +40,7 @@ import java.util.Set;
 public class ResidenceRepository {
 
     private static final String TAG = "ResidenceRepository";
+    private static final String PLATE_CLAIMS = "residence_vehicle_plates";
     private static final String STUDENT_ID_REGEX = "^[A-Z0-9-]+$";
     private static final String DATE_REGEX = "^\\d{4}-\\d{2}-\\d{2}$";
     private static final Set<String> ALLOWED_STUDENT_SELF_FIELDS =
@@ -162,23 +166,16 @@ public class ResidenceRepository {
         student.setRoomId(null);
 
         DocumentReference docRef = firestore.collection(Constants.COLLECTION_STUDENTS).document(studentId);
-        docRef.get()
-                .addOnSuccessListener(doc -> {
-                    if (doc.exists()) {
+        firestore.collection(Constants.COLLECTION_STUDENTS)
+                .whereEqualTo("studentId", studentId).limit(1).get()
+                .addOnSuccessListener(existing -> {
+                    if (existing.isEmpty()) {
+                        createIfAbsent(docRef, student, Constants.ERR_DUPLICATE_STUDENT_ID, cb);
+                    } else {
                         cb.onError(Constants.ERR_DUPLICATE_STUDENT_ID);
-                        return;
                     }
-                    docRef.set(student)
-                            .addOnSuccessListener(unused -> cb.onSuccess(null))
-                            .addOnFailureListener(ex -> {
-                                Log.e(TAG, "createStudent write failed", ex);
-                                cb.onError(mapFirestoreError(ex));
-                            });
                 })
-                .addOnFailureListener(ex -> {
-                    Log.e(TAG, "createStudent lookup failed", ex);
-                    cb.onError(mapFirestoreError(ex));
-                });
+                .addOnFailureListener(error -> cb.onError(mapFirestoreError(error)));
     }
 
     // RES-03: Doc chi tiet sinh vien + ghep song song Room & Vehicle
@@ -227,7 +224,7 @@ public class ResidenceRepository {
                         })
                         .addOnFailureListener(ex -> {
                             Log.e(TAG, "getStudentDetail whenAll failed", ex);
-                            cb.onError(Constants.ERR_NETWORK);
+                            cb.onError(mapFirestoreError(ex));
                         });
             }
 
@@ -374,7 +371,7 @@ public class ResidenceRepository {
         String wing = room.getWing() != null ? room.getWing().trim().toUpperCase(Locale.ROOT) : "";
         String type = room.getType() != null ? room.getType().trim().toUpperCase(Locale.ROOT) : "";
 
-        if (roomId.isEmpty() || wing.isEmpty() || !VALID_ROOM_TYPES.contains(type)) {
+        if (!validDocumentId(roomId) || wing.isEmpty() || !VALID_ROOM_TYPES.contains(type)) {
             cb.onError(Constants.ERR_VALIDATION);
             return;
         }
@@ -390,23 +387,7 @@ public class ResidenceRepository {
         room.setOccupancyStatus(Constants.ROOM_STATUS_VACANT);
 
         DocumentReference ref = firestore.collection(Constants.COLLECTION_ROOMS).document(roomId);
-        ref.get()
-                .addOnSuccessListener(doc -> {
-                    if (doc.exists()) {
-                        cb.onError(Constants.ERR_DUPLICATE_ROOM_ID);
-                        return;
-                    }
-                    ref.set(room)
-                            .addOnSuccessListener(unused -> cb.onSuccess(null))
-                            .addOnFailureListener(ex -> {
-                                Log.e(TAG, "createRoom write failed", ex);
-                                cb.onError(mapFirestoreError(ex));
-                            });
-                })
-                .addOnFailureListener(ex -> {
-                    Log.e(TAG, "createRoom check failed", ex);
-                    cb.onError(mapFirestoreError(ex));
-                });
+        createIfAbsent(ref, room, Constants.ERR_DUPLICATE_ROOM_ID, cb);
     }
 
     // RES-07: Xep / Chuyen phong nguyen tu bang Transaction
@@ -421,7 +402,7 @@ public class ResidenceRepository {
             cb.onError(Constants.ERR_PERMISSION_DENIED);
             return;
         }
-        if (TextUtils.isEmpty(studentId) || TextUtils.isEmpty(newRoomId)) {
+        if (!validDocumentId(studentId.trim()) || !validDocumentId(newRoomId.trim())) {
             cb.onError(Constants.ERR_NOT_FOUND);
             return;
         }
@@ -440,7 +421,12 @@ public class ResidenceRepository {
                     DocumentSnapshot newRoomSnap = tx.get(newRoomRef);
 
                     if (!studentSnap.exists() || !newRoomSnap.exists()) {
-                        throw new IllegalStateException(Constants.ERR_NOT_FOUND);
+                        throw rejected(Constants.ERR_NOT_FOUND);
+                    }
+
+                    String oldRoomId = studentSnap.getString("roomId");
+                    if (targetRoomId.equals(oldRoomId)) {
+                        throw rejected(Constants.ERR_SAME_ROOM);
                     }
 
                     Room newRoom = parseRoom(newRoomSnap);
@@ -448,12 +434,7 @@ public class ResidenceRepository {
                             || Constants.ROOM_TYPE_GUEST.equals(newRoom.getType())
                             || Constants.ROOM_STATUS_MAINTENANCE.equals(newRoom.getOccupancyStatus())
                             || newRoom.getCurrentCount() >= newRoom.getCapacity()) {
-                        throw new IllegalStateException(Constants.ERR_ROOM_FULL);
-                    }
-
-                    String oldRoomId = studentSnap.getString("roomId");
-                    if (targetRoomId.equals(oldRoomId)) {
-                        throw new IllegalStateException(Constants.ERR_SAME_ROOM);
+                        throw rejected(Constants.ERR_ROOM_FULL);
                     }
 
                     // Doc phong cu truoc moi thao tac ghi trong transaction
@@ -462,23 +443,24 @@ public class ResidenceRepository {
                     if (!TextUtils.isEmpty(oldRoomId)) {
                         oldRoomRef = firestore.collection(Constants.COLLECTION_ROOMS).document(oldRoomId);
                         DocumentSnapshot oldRoomSnap = tx.get(oldRoomRef);
-                        if (oldRoomSnap.exists()) {
-                            oldRoom = parseRoom(oldRoomSnap);
+                        oldRoom = parseRoom(oldRoomSnap);
+                        if (oldRoom == null) {
+                            throw rejected(Constants.ERR_NOT_FOUND);
                         }
                     }
 
                     if (oldRoomRef != null && oldRoom != null) {
                         int oldCount = Math.max(0, oldRoom.getCurrentCount() - 1);
-                        String oldStatus = oldCount == 0
-                                ? Constants.ROOM_STATUS_VACANT : Constants.ROOM_STATUS_PARTIAL;
+                        String oldStatus = Constants.ROOM_STATUS_MAINTENANCE.equals(oldRoom.getOccupancyStatus())
+                                ? Constants.ROOM_STATUS_MAINTENANCE
+                                : occupancyStatus(oldCount, oldRoom.getCapacity());
                         tx.update(oldRoomRef,
                                 "currentCount", oldCount,
                                 "occupancyStatus", oldStatus);
                     }
 
                     int newCount = newRoom.getCurrentCount() + 1;
-                    String newStatus = newCount >= newRoom.getCapacity()
-                            ? Constants.ROOM_STATUS_FULL : Constants.ROOM_STATUS_PARTIAL;
+                    String newStatus = occupancyStatus(newCount, newRoom.getCapacity());
                     tx.update(newRoomRef,
                             "currentCount", newCount,
                             "occupancyStatus", newStatus);
@@ -508,13 +490,14 @@ public class ResidenceRepository {
             return;
         }
         String license = trimOrEmpty(vehicle.getLicense());
-        String plate = trimOrEmpty(vehicle.getRegistrationNo()).toUpperCase(Locale.ROOT);
+        String enteredPlate = trimOrEmpty(vehicle.getRegistrationNo()).toUpperCase(Locale.ROOT);
+        String plate = normalizePlate(enteredPlate);
         String insurance = trimOrEmpty(vehicle.getInsurance());
         String puc = trimOrEmpty(vehicle.getPuc());
         String regDate = trimOrEmpty(vehicle.getRegistrationDate());
 
-        if (license.isEmpty() || plate.isEmpty() || insurance.isEmpty()
-                || puc.isEmpty() || !regDate.matches(DATE_REGEX)) {
+        if (license.isEmpty() || plate.isEmpty() || !enteredPlate.matches("[A-Z0-9 .-]+")
+                || insurance.isEmpty() || puc.isEmpty() || !isValidRegistrationDate(regDate)) {
             cb.onError(Constants.ERR_VALIDATION);
             return;
         }
@@ -541,38 +524,15 @@ public class ResidenceRepository {
                 }
 
                 String docKey = studentDoc.getId();
-                firestore.collection(Constants.COLLECTION_VEHICLES)
-                        .whereEqualTo("registrationNo", plate)
-                        .get()
-                        .addOnSuccessListener(snap -> {
-                            for (DocumentSnapshot existing : snap.getDocuments()) {
-                                if (!docKey.equals(existing.getId())) {
-                                    cb.onError(Constants.ERR_DUPLICATE_PLATE);
-                                    return;
-                                }
-                            }
-                            vehicle.setStudentId(docKey);
-                            vehicle.setVehicleId("VEH-" + docKey);
-                            vehicle.setStudentName(student.getName());
-                            vehicle.setLicense(license);
-                            vehicle.setRegistrationNo(plate);
-                            vehicle.setInsurance(insurance);
-                            vehicle.setPuc(puc);
-                            vehicle.setRegistrationDate(regDate);
-
-                            firestore.collection(Constants.COLLECTION_VEHICLES)
-                                    .document(docKey)
-                                    .set(vehicle, SetOptions.merge())
-                                    .addOnSuccessListener(unused -> cb.onSuccess(null))
-                                    .addOnFailureListener(ex -> {
-                                        Log.e(TAG, "upsertVehicle write failed", ex);
-                                        cb.onError(mapFirestoreError(ex));
-                                    });
-                        })
-                        .addOnFailureListener(ex -> {
-                            Log.e(TAG, "upsertVehicle plate check failed", ex);
-                            cb.onError(mapFirestoreError(ex));
-                        });
+                vehicle.setStudentId(docKey);
+                vehicle.setVehicleId("VEH-" + docKey);
+                vehicle.setStudentName(student.getName());
+                vehicle.setLicense(license);
+                vehicle.setRegistrationNo(plate);
+                vehicle.setInsurance(insurance);
+                vehicle.setPuc(puc);
+                vehicle.setRegistrationDate(regDate);
+                saveVehicleAndPlate(docKey, vehicle, cb);
             }
 
             @Override
@@ -582,42 +542,136 @@ public class ResidenceRepository {
         });
     }
 
+    private void saveVehicleAndPlate(String studentId, Vehicle vehicle, ResultCallback<Void> cb) {
+        DocumentReference vehicleRef = firestore.collection(Constants.COLLECTION_VEHICLES).document(studentId);
+        DocumentReference claimRef = firestore.collection(PLATE_CLAIMS).document(vehicle.getRegistrationNo());
+        firestore.<Void>runTransaction(tx -> {
+            Vehicle previous = parseVehicle(tx.get(vehicleRef));
+            DocumentSnapshot claim;
+            try {
+                claim = tx.get(claimRef);
+            } catch (FirebaseFirestoreException error) {
+                if (error.getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    throw rejected(Constants.ERR_DUPLICATE_PLATE);
+                }
+                throw error;
+            }
+            if (claim.exists() && !studentId.equals(claim.getString("studentId"))) {
+                throw rejected(Constants.ERR_DUPLICATE_PLATE);
+            }
+
+            String oldPlate = previous == null ? "" : normalizePlate(previous.getRegistrationNo());
+            if (!oldPlate.isEmpty() && !oldPlate.equals(vehicle.getRegistrationNo())) {
+                DocumentReference oldRef = firestore.collection(PLATE_CLAIMS).document(oldPlate);
+                DocumentSnapshot oldClaim = tx.get(oldRef);
+                if (oldClaim.exists() && studentId.equals(oldClaim.getString("studentId"))) {
+                    tx.delete(oldRef);
+                }
+            }
+            if (!claim.exists()) {
+                tx.set(claimRef, Collections.singletonMap("studentId", studentId));
+            }
+            tx.set(vehicleRef, vehicle, SetOptions.merge());
+            return null;
+        }).addOnSuccessListener(unused -> cb.onSuccess(null))
+                .addOnFailureListener(error -> {
+                    Log.e(TAG, "saveVehicleAndPlate failed", error);
+                    cb.onError(extractTransactionError(error));
+                });
+    }
+
+    private void createIfAbsent(DocumentReference ref, Object value, String duplicate,
+                                ResultCallback<Void> cb) {
+        firestore.<Void>runTransaction(tx -> {
+            if (tx.get(ref).exists()) {
+                throw rejected(duplicate);
+            }
+            tx.set(ref, value);
+            return null;
+        }).addOnSuccessListener(unused -> cb.onSuccess(null))
+                .addOnFailureListener(error -> cb.onError(extractTransactionError(error)));
+    }
+
+    private static FirebaseFirestoreException rejected(String code) {
+        return new FirebaseFirestoreException(code, FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+    }
+
+    private static String normalizePlate(@Nullable String value) {
+        return trimOrEmpty(value).toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+    }
+
+    private static boolean isValidRegistrationDate(String value) {
+        if (!value.matches(DATE_REGEX)) {
+            return false;
+        }
+        try {
+            return LocalDate.parse(value).getYear() > 0;
+        } catch (DateTimeParseException error) {
+            return false;
+        }
+    }
+
+    private static String occupancyStatus(int count, int capacity) {
+        if (count == 0) {
+            return Constants.ROOM_STATUS_VACANT;
+        }
+        return count >= capacity ? Constants.ROOM_STATUS_FULL : Constants.ROOM_STATUS_PARTIAL;
+    }
+
+    private static boolean validDocumentId(String value) {
+        return !value.isEmpty() && !value.contains("/") && !".".equals(value) && !"..".equals(value)
+                && !value.matches("__.*__");
+    }
+
     // Ho tro tra cuu sinh vien theo docId, studentId (MSSV) hoac uid
     private void resolveStudentDocument(@NonNull String identifier,
                                         @NonNull ResultCallback<DocumentSnapshot> cb) {
-        firestore.collection(Constants.COLLECTION_STUDENTS)
-                .document(identifier)
-                .get()
+        if (!validDocumentId(identifier)) {
+            cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
+            return;
+        }
+        SessionManager session = SessionManager.getInstance();
+        String uid = session.getUid();
+        if (Constants.ROLE_STUDENT.equals(session.getRole()) && !TextUtils.isEmpty(uid)) {
+            if (!identifier.equals(uid) && !identifier.equals(session.getProfileId())) {
+                cb.onError(Constants.ERR_PERMISSION_DENIED);
+                return;
+            }
+            // This query is scoped to the signed-in owner even for older documents keyed by MSSV.
+            findStudentByUid(uid, cb);
+            return;
+        }
+
+        firestore.collection(Constants.COLLECTION_STUDENTS).document(identifier).get()
                 .addOnSuccessListener(doc -> {
                     if (doc.exists()) {
                         cb.onSuccess(doc);
                         return;
                     }
                     firestore.collection(Constants.COLLECTION_STUDENTS)
-                            .whereEqualTo("studentId", identifier)
-                            .limit(1)
-                            .get()
+                            .whereEqualTo("studentId", identifier).limit(1).get()
                             .addOnSuccessListener(snap -> {
                                 if (!snap.isEmpty()) {
                                     cb.onSuccess(snap.getDocuments().get(0));
-                                    return;
+                                } else {
+                                    findStudentByUid(identifier, cb);
                                 }
-                                firestore.collection(Constants.COLLECTION_STUDENTS)
-                                        .whereEqualTo("uid", identifier)
-                                        .limit(1)
-                                        .get()
-                                        .addOnSuccessListener(uidSnap -> {
-                                            if (!uidSnap.isEmpty()) {
-                                                cb.onSuccess(uidSnap.getDocuments().get(0));
-                                            } else {
-                                                cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
-                                            }
-                                        })
-                                        .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
                             })
-                            .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+                            .addOnFailureListener(error -> cb.onError(mapFirestoreError(error)));
                 })
-                .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+                .addOnFailureListener(error -> cb.onError(mapFirestoreError(error)));
+    }
+
+    private void findStudentByUid(String uid, ResultCallback<DocumentSnapshot> cb) {
+        firestore.collection(Constants.COLLECTION_STUDENTS).whereEqualTo("uid", uid).limit(1).get()
+                .addOnSuccessListener(snapshot -> {
+                    if (snapshot.isEmpty()) {
+                        cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
+                    } else {
+                        cb.onSuccess(snapshot.getDocuments().get(0));
+                    }
+                })
+                .addOnFailureListener(error -> cb.onError(mapFirestoreError(error)));
     }
 
     // Parse Student an toan voi ca du lieu year dang so (1..6) va du lieu cu dang chuoi ("2024 - 2028")
@@ -641,6 +695,9 @@ public class ResidenceRepository {
         s.setEmail(doc.getString("email"));
         s.setSchool(doc.getString("school"));
         s.setDob(doc.getString("dob"));
+        s.setAvatarUrl(doc.getString("avatarUrl"));
+        s.setCccdFrontUrl(doc.getString("cccdFrontUrl"));
+        s.setCccdBackUrl(doc.getString("cccdBackUrl"));
 
         int entryYear = toInt(doc.get("entryYear"), 0);
         int gradYear = toInt(doc.get("graduationYear"), 0);
@@ -773,16 +830,16 @@ public class ResidenceRepository {
 
     @NonNull
     private String extractTransactionError(@Nullable Exception ex) {
-        if (ex != null && ex.getMessage() != null) {
-            String msg = ex.getMessage();
-            if (msg.contains(Constants.ERR_ROOM_FULL)) {
-                return Constants.ERR_ROOM_FULL;
-            }
-            if (msg.contains(Constants.ERR_SAME_ROOM)) {
-                return Constants.ERR_SAME_ROOM;
-            }
-            if (msg.contains(Constants.ERR_NOT_FOUND)) {
-                return Constants.ERR_NOT_FOUND;
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof FirebaseFirestoreException firestoreError
+                    && firestoreError.getCode() == FirebaseFirestoreException.Code.FAILED_PRECONDITION) {
+                String code = firestoreError.getMessage();
+                if (Constants.ERR_ROOM_FULL.equals(code) || Constants.ERR_SAME_ROOM.equals(code)
+                        || Constants.ERR_NOT_FOUND.equals(code) || Constants.ERR_DUPLICATE_PLATE.equals(code)
+                        || Constants.ERR_DUPLICATE_ROOM_ID.equals(code)
+                        || Constants.ERR_DUPLICATE_STUDENT_ID.equals(code)) {
+                    return code;
+                }
             }
         }
         return mapFirestoreError(ex);

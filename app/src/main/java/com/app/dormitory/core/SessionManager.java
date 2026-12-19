@@ -1,7 +1,6 @@
 package com.app.dormitory.core;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
@@ -11,29 +10,20 @@ import com.app.dormitory.model.UserSession;
 
 public final class SessionManager {
 
-    private static final String PREF_NAME = "dormitory_session_prefs";
-    private static final String KEY_UID = "uid";
-    private static final String KEY_CCCD = "cccd";
-    private static final String KEY_EMAIL = "email";
-    private static final String KEY_ROLE = "role";
-    private static final String KEY_PROFILE_ID = "profile_id";
-    private static final String KEY_NAME = "name";
-    private static final String KEY_IS_HMC_MEMBER = "is_hmc_member";
-    private static final String KEY_DOB = "dob";
-    private static final String KEY_GENDER = "gender";
-    private static final String KEY_SCHOOL = "school";
-    private static final String KEY_MAJOR = "major";
-    private static final String KEY_ACADEMIC_YEAR = "academic_year";
-    private static final String KEY_PHONE = "phone";
-    private static final String KEY_ADDRESS = "address";
+    private static final String LEGACY_PREF_NAME = "dormitory_session_prefs";
 
     private static volatile SessionManager instance;
 
-    private final SharedPreferences prefs;
+    // Store active session in memory only so closing the app never restores login cache
+    private volatile UserSession currentSession;
 
     private SessionManager(@NonNull Context context) {
-        this.prefs = context.getApplicationContext()
-                .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        // Clear any legacy cached session previously persisted on disk
+        context.getApplicationContext()
+                .getSharedPreferences(LEGACY_PREF_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .apply();
     }
 
     public static void init(@NonNull Context context) {
@@ -55,47 +45,17 @@ public final class SessionManager {
     }
 
     public void save(@NonNull UserSession session) {
-        prefs.edit()
-                .putString(KEY_UID, session.getUid())
-                .putString(KEY_CCCD, session.getCccd())
-                .putString(KEY_EMAIL, session.getEmail())
-                .putString(KEY_ROLE, session.getRole())
-                .putString(KEY_PROFILE_ID, session.getProfileId())
-                .putString(KEY_NAME, session.getName())
-                .putBoolean(KEY_IS_HMC_MEMBER, session.isHmcMember())
-                .putString(KEY_DOB, session.getDob())
-                .putString(KEY_GENDER, session.getGender())
-                .putString(KEY_SCHOOL, session.getSchool())
-                .putString(KEY_MAJOR, session.getMajor())
-                .putString(KEY_ACADEMIC_YEAR, session.getAcademicYear())
-                .putString(KEY_PHONE, session.getPhone())
-                .putString(KEY_ADDRESS, session.getAddress())
-                .apply();
+        currentSession = session;
     }
 
     @Nullable
     public UserSession getSession() {
-        String uid = prefs.getString(KEY_UID, null);
-        String role = prefs.getString(KEY_ROLE, null);
-        if (TextUtils.isEmpty(uid) || TextUtils.isEmpty(role)) {
+        UserSession session = currentSession;
+        if (session == null
+                || TextUtils.isEmpty(session.getUid())
+                || TextUtils.isEmpty(session.getRole())) {
             return null;
         }
-        UserSession session = new UserSession(
-                uid,
-                prefs.getString(KEY_CCCD, null),
-                prefs.getString(KEY_EMAIL, null),
-                role,
-                prefs.getString(KEY_PROFILE_ID, null),
-                prefs.getString(KEY_NAME, null),
-                prefs.getBoolean(KEY_IS_HMC_MEMBER, false)
-        );
-        session.setDob(prefs.getString(KEY_DOB, null));
-        session.setGender(prefs.getString(KEY_GENDER, null));
-        session.setSchool(prefs.getString(KEY_SCHOOL, null));
-        session.setMajor(prefs.getString(KEY_MAJOR, null));
-        session.setAcademicYear(prefs.getString(KEY_ACADEMIC_YEAR, null));
-        session.setPhone(prefs.getString(KEY_PHONE, null));
-        session.setAddress(prefs.getString(KEY_ADDRESS, null));
         return session;
     }
 
@@ -105,39 +65,49 @@ public final class SessionManager {
 
     @Nullable
     public String getUid() {
-        return prefs.getString(KEY_UID, null);
+        UserSession session = currentSession;
+        return session != null ? session.getUid() : null;
     }
 
     @Nullable
     public String getCccd() {
-        return prefs.getString(KEY_CCCD, null);
+        UserSession session = currentSession;
+        return session != null ? session.getCccd() : null;
     }
 
     @NonNull
     public String getRole() {
-        return prefs.getString(KEY_ROLE, Constants.ROLE_STUDENT);
+        UserSession session = currentSession;
+        if (session == null || TextUtils.isEmpty(session.getRole())) {
+            return Constants.ROLE_STUDENT;
+        }
+        return session.getRole();
     }
 
     @Nullable
     public String getProfileId() {
-        return prefs.getString(KEY_PROFILE_ID, null);
+        UserSession session = currentSession;
+        return session != null ? session.getProfileId() : null;
     }
 
     @Nullable
     public String getName() {
-        return prefs.getString(KEY_NAME, null);
+        UserSession session = currentSession;
+        return session != null ? session.getName() : null;
     }
 
     @Nullable
     public String getEmail() {
-        return prefs.getString(KEY_EMAIL, null);
+        UserSession session = currentSession;
+        return session != null ? session.getEmail() : null;
     }
 
     public boolean isHmcMember() {
-        return prefs.getBoolean(KEY_IS_HMC_MEMBER, false);
+        UserSession session = currentSession;
+        return session != null && session.isHmcMember();
     }
 
     public void clear() {
-        prefs.edit().clear().apply();
+        currentSession = null;
     }
 }

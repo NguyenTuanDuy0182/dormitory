@@ -1,6 +1,7 @@
 package com.app.dormitory.feature.ops.auth;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 public class RegisterRequest {
 
@@ -16,11 +17,19 @@ public class RegisterRequest {
     public final String address;
     public final String email;
     public final String password;
+    @Nullable
+    public final byte[] cccdFrontBytes;
+    @Nullable
+    public final byte[] cccdBackBytes;
+    @Nullable
+    public final byte[] avatarBytes;
 
     public RegisterRequest(@NonNull String cccd, @NonNull String name, @NonNull String profileId,
                            @NonNull String dob, @NonNull String gender, @NonNull String school,
                            @NonNull String major, @NonNull String academicYear, @NonNull String phone,
-                           @NonNull String address, @NonNull String email, @NonNull String password) {
+                           @NonNull String address, @NonNull String email, @NonNull String password,
+                           @Nullable byte[] cccdFrontBytes, @Nullable byte[] cccdBackBytes,
+                           @Nullable byte[] avatarBytes) {
         this.cccd = cccd.trim();
         this.name = name.trim();
         this.profileId = profileId.trim();
@@ -33,5 +42,8 @@ public class RegisterRequest {
         this.address = address.trim();
         this.email = email.trim();
         this.password = password;
+        this.cccdFrontBytes = cccdFrontBytes;
+        this.cccdBackBytes = cccdBackBytes;
+        this.avatarBytes = avatarBytes;
     }
 }

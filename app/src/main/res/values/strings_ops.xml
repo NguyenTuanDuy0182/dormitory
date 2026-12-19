@@ -46,4 +46,11 @@
     <string name="ops_empty_complaints">Chưa có yêu cầu sửa chữa nào.</string>
     <string name="ops_empty_staff">Chưa có nhân sự trong mục này.</string>
     <string name="ops_closed_notice">Khiếu nại đã đóng và không thể chỉnh sửa.</string>
+
+    <string name="ops_reg_photos_label">Ảnh CCCD &amp; Ảnh thẻ 3x4</string>
+    <string name="ops_reg_cccd_front">Mặt trước CCCD</string>
+    <string name="ops_reg_cccd_back">Mặt sau CCCD</string>
+    <string name="ops_reg_avatar_3x4">Ảnh thẻ 3x4</string>
+    <string name="ops_reg_tap_upload">Chạm để tải ảnh</string>
+    <string name="ops_reg_avatar_hint">Ảnh chân dung tỷ lệ 3x4, rõ mặt, nền sáng. Chạm vào khung để chọn hoặc thay ảnh.</string>
 </resources>
