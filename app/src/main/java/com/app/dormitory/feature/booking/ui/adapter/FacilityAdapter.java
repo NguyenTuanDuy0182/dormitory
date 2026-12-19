@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgItemFacilityBinding;
-import com.app.dormitory.feature.booking.ui.BookingUiHelper;
+import com.app.dormitory.feature.booking.ui.BookingUiFormatter;
 import com.app.dormitory.model.FacilityAppointment;
 
 import java.util.Objects;
@@ -56,89 +56,77 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
     }
 
     public static class FacilityViewHolder extends RecyclerView.ViewHolder {
-        public static class FacilityViewHolder extends RecyclerView.ViewHolder {
 
-            private final BkgItemFacilityBinding binding;
+        private final BkgItemFacilityBinding binding;
 
         public FacilityViewHolder(@NonNull BkgItemFacilityBinding binding) {
-
-            public FacilityViewHolder(@NonNull BkgItemFacilityBinding binding) {
-                super(binding.getRoot());
-                this.binding = binding;
-            }
+            super(binding.getRoot());
+            this.binding = binding;
+        }
 
         public void bind(@NonNull FacilityAppointment item, boolean approvalMode,
                          @Nullable OnFacilityActionListener listener) {
+            Context ctx = binding.getRoot().getContext();
+            String typeLabel = BookingUiFormatter.formatFacilityType(ctx, item.getType());
+            binding.tvFacilityType.setText(typeLabel);
 
-            public void bind(@NonNull FacilityAppointment item, boolean approvalMode,
-                    @Nullable OnFacilityActionListener listener) {
-                Context ctx = binding.getRoot().getContext();
-                String dash = ctx.getString(R.string.bkg_placeholder_dash);
+            String dateStr = !TextUtils.isEmpty(item.getDate()) ? item.getDate() : "—";
+            String timeRange = BookingUiFormatter.formatTimeRange(item.getTime(), item.getDuration());
+            binding.tvFacilitySchedule.setText(dateStr + " • " + timeRange);
 
-                binding.tvFacilityType.setText(BookingUiHelper.getFacilityTypeLabel(ctx, item.getType()));
-                binding.tvFacilitySchedule.setText(ctx.getString(
-                        R.string.bkg_fmt_facility_schedule,
-                        !TextUtils.isEmpty(item.getDate()) ? item.getDate() : dash,
-                        !TextUtils.isEmpty(item.getTime()) ? item.getTime() : dash,
-                        item.getDuration()));
+            String highlight = !TextUtils.isEmpty(item.getResourceLabel())
+                    ? item.getResourceLabel().trim()
+                    : (item.getDuration() > 0 ? item.getDuration() + " phút" : "—");
+            binding.tvFacilityHighlight.setText(highlight);
 
-                String studentId = !TextUtils.isEmpty(item.getStudentId()) ? item.getStudentId() : dash;
-                String studentMeta = !TextUtils.isEmpty(item.getStudentName())
-                        ? ctx.getString(R.string.bkg_fmt_student_meta, item.getStudentName(), studentId)
-                        : studentId;
-                binding.tvFacilityMeta.setText(studentMeta);
+            String student = BookingUiFormatter.formatPersonDisplay(item.getStudentName(), item.getStudentId());
+            String reason = !TextUtils.isEmpty(item.getReviewReason())
+                    ? "\nLý do: " + item.getReviewReason() : "";
+            binding.tvFacilityMeta.setText(student + reason);
 
-                if (!TextUtils.isEmpty(item.getReviewReason())) {
-                    binding.tvFacilityReason.setVisibility(View.VISIBLE);
-                    binding.tvFacilityReason.setText(
-                            ctx.getString(R.string.bkg_fmt_review_reason, item.getReviewReason()));
-                } else {
-                    binding.tvFacilityReason.setVisibility(View.GONE);
+            String status = item.getStatus();
+            BookingUiFormatter.applyFacilityStatusBadge(binding.tvFacilityStatus, status);
+
+            SessionManager session = SessionManager.getInstance();
+            boolean isPending = Constants.STATUS_PENDING.equals(status);
+            boolean isOwner = !TextUtils.isEmpty(item.getStudentId())
+                    && (item.getStudentId().equals(session.getProfileId())
+                    || item.getStudentId().equals(session.getUid()));
+
+            boolean showCancel = !approvalMode && isPending
+                    && (isOwner || Constants.ROLE_ADMIN.equals(session.getRole()));
+            boolean showReview = approvalMode && isPending
+                    && (Constants.ROLE_SUPERVISOR.equals(session.getRole())
+                    || Constants.ROLE_ADMIN.equals(session.getRole()));
+
+            binding.btnCancelFacility.setVisibility(showCancel ? View.VISIBLE : View.GONE);
+            binding.btnApproveFacility.setVisibility(showReview ? View.VISIBLE : View.GONE);
+            binding.btnRejectFacility.setVisibility(showReview ? View.VISIBLE : View.GONE);
+            binding.layoutFacilityActions.setVisibility(
+                    (showCancel || showReview) ? View.VISIBLE : View.GONE);
+
+            binding.getRoot().setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onItemClick(item);
                 }
-
-                String status = item.getStatus();
-                BookingUiHelper.bindFacilityStatusBadge(binding.tvFacilityStatus, status);
-
-                SessionManager session = SessionManager.getInstance();
-                boolean isPending = Constants.STATUS_PENDING.equals(status);
-                boolean isOwner = !TextUtils.isEmpty(item.getStudentId())
-                        && (item.getStudentId().equals(session.getProfileId())
-                                || item.getStudentId().equals(session.getUid()));
-
-                boolean showCancel = !approvalMode && isPending
-                        && (isOwner || Constants.ROLE_ADMIN.equals(session.getRole()));
-                boolean showReview = approvalMode && isPending
-                        && (Constants.ROLE_SUPERVISOR.equals(session.getRole())
-                                || Constants.ROLE_ADMIN.equals(session.getRole()));
-
-                binding.btnCancelFacility.setVisibility(showCancel ? View.VISIBLE : View.GONE);
-                binding.btnApproveFacility.setVisibility(showReview ? View.VISIBLE : View.GONE);
-                binding.btnRejectFacility.setVisibility(showReview ? View.VISIBLE : View.GONE);
-                binding.layoutFacilityActions.setVisibility(
-                        (showCancel || showReview) ? View.VISIBLE : View.GONE);
-
-                binding.getRoot().setOnClickListener(v -> {
-                    if (listener != null) {
-                        listener.onItemClick(item);
-                    }
-                });
-                binding.btnCancelFacility.setOnClickListener(v -> {
-                    if (listener != null) {
-                        listener.onCancel(item);
-                    }
-                });
-                binding.btnApproveFacility.setOnClickListener(v -> {
-                    if (listener != null) {
-                        listener.onApprove(item);
-                    }
-                });
-                binding.btnRejectFacility.setOnClickListener(v -> {
-                    if (listener != null) {
-                        listener.onReject(item);
-                    }
-                });
-            }
+            });
+            binding.btnCancelFacility.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onCancel(item);
+                }
+            });
+            binding.btnApproveFacility.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onApprove(item);
+                }
+            });
+            binding.btnRejectFacility.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onReject(item);
+                }
+            });
         }
+    }
 
     private static final DiffUtil.ItemCallback<FacilityAppointment> DIFF_CALLBACK =
             new DiffUtil.ItemCallback<FacilityAppointment>() {
@@ -151,7 +139,12 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
                 @Override
                 public boolean areContentsTheSame(@NonNull FacilityAppointment oldItem,
                                                   @NonNull FacilityAppointment newItem) {
-                    return oldItem.equals(newItem);
+                    return Objects.equals(oldItem.getType(), newItem.getType())
+                            && Objects.equals(oldItem.getDate(), newItem.getDate())
+                            && Objects.equals(oldItem.getTime(), newItem.getTime())
+                            && oldItem.getDuration() == newItem.getDuration()
+                            && Objects.equals(oldItem.getStatus(), newItem.getStatus())
+                            && Objects.equals(oldItem.getReviewReason(), newItem.getReviewReason());
                 }
             };
 }

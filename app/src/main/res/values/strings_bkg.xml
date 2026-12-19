@@ -110,4 +110,34 @@
     <string name="bkg_err_failed_precondition">Thiếu chỉ mục Firestore (Composite Index) cho truy vấn này.</string>
     <string name="bkg_err_unauthenticated">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</string>
     <string name="bkg_err_unknown">Đã xảy ra lỗi. Vui lòng thử lại sau.</string>
+
+    <!-- Detail Screens & Utility Guidance -->
+    <string name="bkg_error_load">Không thể tải danh sách. Vui lòng kiểm tra kết nối rồi mở lại tab.</string>
+    <string name="bkg_error_load_permission">Tài khoản của bạn không có quyền xem mục này.</string>
+    <string name="bkg_title_facility_detail">Chi tiết lịch tiện ích</string>
+    <string name="bkg_title_guest_detail">Chi tiết đơn phòng khách</string>
+    <string name="bkg_detail_section_info">Thông tin chi tiết</string>
+    <string name="bkg_detail_label_id">Mã lịch</string>
+    <string name="bkg_detail_label_booking_id">Mã đơn</string>
+    <string name="bkg_detail_label_type">Loại tiện ích</string>
+    <string name="bkg_detail_label_date">Ngày sử dụng</string>
+    <string name="bkg_detail_label_time">Khung giờ</string>
+    <string name="bkg_detail_label_student">Người đặt</string>
+    <string name="bkg_detail_label_supervisor">Người duyệt</string>
+    <string name="bkg_detail_label_reason">Ghi chú / Lý do</string>
+    <string name="bkg_detail_label_note">Hướng dẫn sử dụng</string>
+    <string name="bkg_detail_label_checkin">Ngày nhận phòng</string>
+    <string name="bkg_detail_label_checkout">Ngày trả dự kiến</string>
+    <string name="bkg_detail_label_duration_days">Thời gian lưu trú</string>
+    <string name="bkg_detail_label_requested_room">Phòng đề xuất</string>
+    <string name="bkg_detail_label_allocated_room">Phòng đã cấp</string>
+    <string name="bkg_detail_label_warden">Cán bộ duyệt</string>
+    <string name="bkg_detail_unassigned_room">Không chỉ định</string>
+    <string name="bkg_detail_not_allocated">Chưa cấp phòng</string>
+    <string name="bkg_detail_not_reviewed">Chưa duyệt</string>
+    <string name="bkg_detail_not_found">Không tìm thấy thông tin chi tiết.</string>
+    <string name="bkg_note_gym">Phòng Gym khu thể chất KTX. Vui lòng mang giày thể thao và thẻ nội trú khi vào phòng.</string>
+    <string name="bkg_note_laundry">Khu giặt ủi chung. Kiểm tra lồng giặt trước khi sử dụng và thu gom đồ đúng giờ.</string>
+    <string name="bkg_note_study_hall">Phòng Tự học chung. Giữ trật tự, không mang đồ ăn nặng mùi vào khu vực học tập.</string>
+    <string name="bkg_note_sports">Sân Thể thao ngoài trời KTX. Mang trang phục thể thao phù hợp và giữ vệ sinh chung.</string>
 </resources>

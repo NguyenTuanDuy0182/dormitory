@@ -1,7 +1,5 @@
 package com.app.dormitory.model;
 
-import java.util.Objects;
-
 public class FacilityAppointment {
 
     private String appointmentId;
@@ -105,42 +103,5 @@ public class FacilityAppointment {
 
     public void setReviewReason(String reviewReason) {
         this.reviewReason = reviewReason;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof FacilityAppointment)) {
-            return false;
-        }
-        FacilityAppointment that = (FacilityAppointment) o;
-        return duration == that.duration
-                && Objects.equals(appointmentId, that.appointmentId)
-                && Objects.equals(studentId, that.studentId)
-                && Objects.equals(studentName, that.studentName)
-                && Objects.equals(type, that.type)
-                && Objects.equals(date, that.date)
-                && Objects.equals(time, that.time)
-                && Objects.equals(status, that.status)
-                && Objects.equals(supervisorId, that.supervisorId)
-                && Objects.equals(reviewReason, that.reviewReason);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(
-                appointmentId,
-                studentId,
-                studentName,
-                type,
-                date,
-                time,
-                duration,
-                status,
-                supervisorId,
-                reviewReason
-        );
     }
 }

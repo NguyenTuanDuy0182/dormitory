@@ -4,7 +4,6 @@ import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.text.TextUtils;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
@@ -20,7 +19,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.app.dormitory.R;
-import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
@@ -32,27 +30,33 @@ import com.app.dormitory.model.GuestRoomBooking;
 import com.app.dormitory.model.Room;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 public class BookFacilityActivity extends AppCompatActivity {
 
-    private static final int DEFAULT_DURATION_MINUTES = 60;
-    private static final int MIN_DURATION_MINUTES = 30;
-    private static final int MAX_DURATION_MINUTES = 240;
-
-    private static final String KEY_TYPE_CODE = "key_type_code";
-    private static final String KEY_DATE = "key_date";
-    private static final String KEY_HOUR = "key_hour";
-    private static final String KEY_MINUTE = "key_minute";
+    public static final String EXTRA_INITIAL_TYPE = "extra_initial_type";
+    private static final String TYPE_GUEST_ROOM = FacilityScheduleFragment.FILTER_GUEST_ROOM;
 
     private BkgActivityBookFacilityBinding binding;
     private BookingViewModel viewModel;
-    private String selectedTypeCode = Constants.FACILITY_GYM;
-    private LocalDate selectedDate;
-    private int selectedHour;
-    private int selectedMinute;
+    private LocalDate selectedDate = LocalDate.now();
+    private int selectedHour = 8;
+    private int selectedMinute = 0;
+
+    private final List<String> availableTypeCodes = new ArrayList<>();
+    private String selectedType = Constants.FACILITY_GYM;
+    @Nullable
+    private String selectedResourceUnit = null;
+    private List<String> currentUnits = Collections.emptyList();
+    private List<FacilityAppointment> loadedAppointments = Collections.emptyList();
+    private boolean currentSlotFull = false;
+
+    private final List<String> guestRoomIds = new ArrayList<>();
+    @Nullable
+    private String selectedRequestedRoomId = null;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -67,31 +71,57 @@ public class BookFacilityActivity extends AppCompatActivity {
             return insets;
         });
 
-        initDefaultOrRestoredState(savedInstanceState);
-
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
         binding.btnBackBookFacility.setOnClickListener(v -> finish());
 
-        String[] typeLabels = BookingUiHelper.getFacilityTypeLabels(this);
+        boolean isStudent = Constants.ROLE_STUDENT.equals(SessionManager.getInstance().getRole());
+        availableTypeCodes.clear();
+        if (isStudent) {
+            availableTypeCodes.add(Constants.FACILITY_GYM);
+            availableTypeCodes.add(Constants.FACILITY_LAUNDRY);
+            availableTypeCodes.add(Constants.FACILITY_STUDY_HALL);
+            availableTypeCodes.add(Constants.FACILITY_SPORTS);
+        }
+        availableTypeCodes.add(TYPE_GUEST_ROOM);
+
+        String initialType = getIntent().getStringExtra(EXTRA_INITIAL_TYPE);
+        int initialIdx = resolveTypeIndex(initialType);
+        selectedType = availableTypeCodes.get(initialIdx);
+
+        List<String> typeLabels = new ArrayList<>(availableTypeCodes.size());
+        for (String code : availableTypeCodes) {
+            typeLabels.add(TYPE_GUEST_ROOM.equals(code)
+                    ? getString(R.string.bkg_tab_guest_rooms)
+                    : BookingUiFormatter.formatFacilityType(this, code));
+        }
+
         ArrayAdapter<String> typeAdapter = new ArrayAdapter<>(
                 this, android.R.layout.simple_dropdown_item_1line, typeLabels);
-                this, android.R.layout.simple_dropdown_item_1line, typeLabels);
         binding.actvFacilityType.setAdapter(typeAdapter);
-        binding.actvFacilityType.setText(
-                BookingUiHelper.getFacilityTypeLabel(this, selectedTypeCode), false);
+        binding.actvFacilityType.setText(typeLabels.get(initialIdx), false);
         binding.actvFacilityType.setOnItemClickListener((parent, view, position, id) -> {
-            if (position >= 0 && position < BookingUiHelper.FACILITY_TYPE_CODES.length) {
-                selectedTypeCode = BookingUiHelper.FACILITY_TYPE_CODES[position];
-                clearErrors();
+            if (position >= 0 && position < availableTypeCodes.size()) {
+                selectedType = availableTypeCodes.get(position);
+                selectedResourceUnit = null;
+                applyCategoryModeUi();
+                reloadCategoryData();
+            }
+        });
+
+        binding.actvFacilityResource.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < currentUnits.size()) {
+                selectedResourceUnit = currentUnits.get(position);
+            }
+        });
+
+        binding.actvRequestedGuestRoom.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < guestRoomIds.size()) {
+                selectedRequestedRoomId = guestRoomIds.get(position);
             }
         });
 
         binding.etFacilityDate.setText(selectedDate.toString());
-        binding.etFacilityTime.setText(
-                String.format(Locale.ROOT, "%02d:%02d", selectedHour, selectedMinute));
-        if (savedInstanceState == null) {
-            binding.etFacilityDuration.setText(String.valueOf(DEFAULT_DURATION_MINUTES));
-        }
+        binding.etFacilityTime.setText(String.format(Locale.ROOT, "%02d:%02d", selectedHour, selectedMinute));
 
         binding.etFacilityDate.setOnClickListener(v -> openDatePicker());
         binding.etFacilityTime.setOnClickListener(v -> openTimePicker());
@@ -175,60 +205,116 @@ public class BookFacilityActivity extends AppCompatActivity {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                clearErrors();
                 setLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 setLoading(false);
                 viewModel.consumeBookFacilityEvent();
-                Toast.makeText(this, R.string.bkg_msg_facility_booked, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Đặt lịch tiện ích thành công (chờ duyệt)", Toast.LENGTH_SHORT).show();
                 finish();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 setLoading(false);
                 viewModel.consumeBookFacilityEvent();
-                showError(BookingUiHelper.mapErrorMessage(this, resource.getMessage(), false));
+                Toast.makeText(this, mapFacilityError(resource.getMessage()), Toast.LENGTH_LONG).show();
+            }
+        });
+
+        viewModel.getBookGuestRoomEvent().observe(this, resource -> {
+            if (resource == null) {
+                return;
+            }
+            if (resource.getStatus() == Resource.Status.LOADING) {
+                setLoading(true);
+            } else if (resource.getStatus() == Resource.Status.SUCCESS) {
+                setLoading(false);
+                viewModel.consumeBookGuestRoomEvent();
+                Toast.makeText(this, "Đã gửi đơn đặt phòng khách", Toast.LENGTH_SHORT).show();
+                finish();
+            } else if (resource.getStatus() == Resource.Status.ERROR) {
+                setLoading(false);
+                viewModel.consumeBookGuestRoomEvent();
+                Toast.makeText(this, mapGuestError(resource.getMessage()), Toast.LENGTH_LONG).show();
             }
         });
     }
 
-    private void initDefaultOrRestoredState(@Nullable Bundle savedInstanceState) {
-        LocalDateTime nextSlot = LocalDateTime.now()
-                .plusHours(1)
-                .withMinute(0)
-                .withSecond(0)
-                .withNano(0);
-        if (nextSlot.getHour() >= 22) {
-            nextSlot = nextSlot.toLocalDate().plusDays(1).atTime(8, 0);
-        } else if (nextSlot.getHour() < 6) {
-            nextSlot = nextSlot.toLocalDate().atTime(8, 0);
+    private void refreshAvailabilityUi() {
+        if (TYPE_GUEST_ROOM.equals(selectedType)) {
+            return;
+        }
+        String dateStr = selectedDate.toString();
+        String timeStr = String.format(Locale.ROOT, "%02d:%02d", selectedHour, selectedMinute);
+        BookingFacilityCatalog.SlotAvailability avail = BookingFacilityCatalog.computeAvailability(
+                selectedType, dateStr, timeStr, loadedAppointments);
+
+        boolean isUnitBased = BookingFacilityCatalog.isUnitBased(selectedType);
+        currentSlotFull = avail.approvedCount >= avail.totalCapacity;
+
+        binding.tvSlotAvailabilityValue.setText(
+                String.format(Locale.ROOT, "%d/%d", avail.remainingSlots, avail.totalCapacity));
+        binding.tvSlotAvailabilityValue.setTextColor(ContextCompat.getColor(
+                this, avail.remainingSlots > 0 ? R.color.primary_blue : R.color.error_text));
+
+        if (!isUnitBased) {
+            binding.tilFacilityResource.setVisibility(View.GONE);
+            binding.tvSlotAvailabilityLabel.setText(R.string.bkg_detail_label_remaining_slots);
+            currentUnits = Collections.emptyList();
+            selectedResourceUnit = null;
+            return;
         }
 
-        selectedDate = nextSlot.toLocalDate();
-        selectedHour = nextSlot.getHour();
-        selectedMinute = nextSlot.getMinute();
-        selectedTypeCode = Constants.FACILITY_GYM;
+        boolean isLaundry = Constants.FACILITY_LAUNDRY.equals(selectedType);
+        binding.tvSlotAvailabilityLabel.setText(isLaundry
+                ? R.string.bkg_detail_label_machine_status
+                : R.string.bkg_detail_label_court_status);
+        binding.tilFacilityResource.setVisibility(View.VISIBLE);
+        binding.tilFacilityResource.setHint(getString(
+                isLaundry ? R.string.bkg_hint_select_machine : R.string.bkg_hint_select_court));
 
-        if (savedInstanceState != null) {
-            selectedTypeCode = savedInstanceState.getString(KEY_TYPE_CODE, Constants.FACILITY_GYM);
-            String savedDate = savedInstanceState.getString(KEY_DATE);
-            if (!TextUtils.isEmpty(savedDate)) {
-                try {
-                    selectedDate = LocalDate.parse(savedDate);
-                } catch (Exception ignored) {
-                    // Keep smart default
+        currentUnits = BookingFacilityCatalog.getResourceUnits(selectedType);
+        List<String> labels = new ArrayList<>();
+        String firstAvailableUnit = null;
+        int chosenIndex = -1;
+
+        for (int i = 0; i < currentUnits.size(); i++) {
+            String unit = currentUnits.get(i);
+            String stateSuffix;
+            if (avail.isUnitApproved(unit)) {
+                stateSuffix = " • Đã kín";
+            } else if (avail.isUnitPending(unit)) {
+                stateSuffix = " • Chờ duyệt";
+                if (firstAvailableUnit == null) {
+                    firstAvailableUnit = unit;
+                }
+            } else {
+                stateSuffix = " • Trống";
+                if (firstAvailableUnit == null) {
+                    firstAvailableUnit = unit;
                 }
             }
-            selectedHour = savedInstanceState.getInt(KEY_HOUR, selectedHour);
-            selectedMinute = savedInstanceState.getInt(KEY_MINUTE, selectedMinute);
+            labels.add(unit + stateSuffix);
+            if (selectedResourceUnit != null && selectedResourceUnit.equals(unit)) {
+                chosenIndex = i;
+            }
         }
-    }
 
-    @Override
-    protected void onSaveInstanceState(@NonNull Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putString(KEY_TYPE_CODE, selectedTypeCode);
-        outState.putString(KEY_DATE, selectedDate.toString());
-        outState.putInt(KEY_HOUR, selectedHour);
-        outState.putInt(KEY_MINUTE, selectedMinute);
+        if (chosenIndex < 0) {
+            selectedResourceUnit = firstAvailableUnit != null
+                    ? firstAvailableUnit
+                    : (!currentUnits.isEmpty() ? currentUnits.get(0) : null);
+            for (int i = 0; i < currentUnits.size(); i++) {
+                if (currentUnits.get(i).equals(selectedResourceUnit)) {
+                    chosenIndex = i;
+                    break;
+                }
+            }
+        }
+
+        ArrayAdapter<String> unitAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_dropdown_item_1line, labels);
+        binding.actvFacilityResource.setAdapter(unitAdapter);
+        if (chosenIndex >= 0 && chosenIndex < labels.size()) {
+            binding.actvFacilityResource.setText(labels.get(chosenIndex), false);
+        }
     }
 
     private void openDatePicker() {
@@ -236,9 +322,12 @@ public class BookFacilityActivity extends AppCompatActivity {
             selectedDate = LocalDate.of(year, month + 1, dayOfMonth);
             binding.etFacilityDate.setText(
                     String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, dayOfMonth));
-            clearErrors();
+            if (!TYPE_GUEST_ROOM.equals(selectedType)) {
+                reloadCategoryData();
+                refreshAvailabilityUi();
+            }
         }, selectedDate.getYear(), selectedDate.getMonthValue() - 1, selectedDate.getDayOfMonth());
-        dialog.getDatePicker().setMinDate(BookingUiHelper.startOfTodayMillis());
+        dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000L);
         dialog.show();
     }
 
@@ -246,23 +335,18 @@ public class BookFacilityActivity extends AppCompatActivity {
         new TimePickerDialog(this, (view, hourOfDay, minute) -> {
             selectedHour = hourOfDay;
             selectedMinute = minute;
-            binding.etFacilityTime.setText(
-                    String.format(Locale.ROOT, "%02d:%02d", hourOfDay, minute));
-            clearErrors();
+            binding.etFacilityTime.setText(String.format(Locale.ROOT, "%02d:%02d", hourOfDay, minute));
+            refreshAvailabilityUi();
         }, selectedHour, selectedMinute, true).show();
     }
 
     private void submit() {
-        clearErrors();
-
         String date = binding.etFacilityDate.getText() != null
-                ? binding.etFacilityDate.getText().toString().trim()
-                : "";
+                ? binding.etFacilityDate.getText().toString().trim() : "";
 
         if (TYPE_GUEST_ROOM.equals(selectedType)) {
             String durStr = binding.etGuestDuration.getText() != null
-                    ? binding.etGuestDuration.getText().toString().trim()
-                    : "";
+                    ? binding.etGuestDuration.getText().toString().trim() : "";
             int duration;
             try {
                 duration = Integer.parseInt(durStr);
@@ -278,22 +362,9 @@ public class BookFacilityActivity extends AppCompatActivity {
         }
 
         String time = binding.etFacilityTime.getText() != null
-                ? binding.etFacilityTime.getText().toString().trim()
-                : "";
+                ? binding.etFacilityTime.getText().toString().trim() : "";
         String durStr = binding.etFacilityDuration.getText() != null
-                ? binding.etFacilityDuration.getText().toString().trim()
-                : "";
-
-        if (TextUtils.isEmpty(selectedTypeCode) || TextUtils.isEmpty(date) || TextUtils.isEmpty(time)) {
-            showError(getString(R.string.bkg_err_validation));
-            return;
-        }
-
-        if (LocalDateTime.of(selectedDate, LocalTime.of(selectedHour, selectedMinute))
-                .isBefore(LocalDateTime.now())) {
-            showError(getString(R.string.bkg_err_past_date));
-            return;
-        }
+                ? binding.etFacilityDuration.getText().toString().trim() : "";
 
         int duration;
         try {
@@ -301,14 +372,27 @@ public class BookFacilityActivity extends AppCompatActivity {
         } catch (NumberFormatException ex) {
             duration = 0;
         }
-        if (duration < MIN_DURATION_MINUTES || duration > MAX_DURATION_MINUTES) {
-            binding.tilFacilityDuration.setError(
-                    getString(R.string.bkg_err_invalid_duration_facility));
+
+        BookingFacilityCatalog.SlotAvailability avail = BookingFacilityCatalog.computeAvailability(
+                selectedType, date, time, loadedAppointments);
+        boolean isUnitBased = BookingFacilityCatalog.isUnitBased(selectedType);
+        if (isUnitBased) {
+            if (TextUtils.isEmpty(selectedResourceUnit)) {
+                Toast.makeText(this, "Vui lòng chọn số máy / số sân.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (avail.isUnitApproved(selectedResourceUnit)) {
+                Toast.makeText(this, "Máy / sân này đã có lịch được duyệt trong khung giờ này.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+        } else if (currentSlotFull) {
+            Toast.makeText(this, "Khung giờ này đã hết slot trống.", Toast.LENGTH_LONG).show();
             return;
         }
 
         FacilityAppointment appt = new FacilityAppointment();
-        appt.setType(selectedTypeCode);
+        appt.setType(selectedType);
         appt.setDate(date);
         appt.setTime(time);
         appt.setDuration(duration);
@@ -316,23 +400,28 @@ public class BookFacilityActivity extends AppCompatActivity {
         viewModel.requestFacility(appt);
     }
 
-    private void clearErrors() {
-        binding.tilFacilityDuration.setError(null);
-        binding.tvBookFacilityError.setVisibility(View.GONE);
-    }
-
-    private void showError(@NonNull String message) {
-        binding.tvBookFacilityError.setText(message);
-        binding.tvBookFacilityError.setVisibility(View.VISIBLE);
-    }
-
     private void setLoading(boolean loading) {
         binding.pbBookFacility.setVisibility(loading ? View.VISIBLE : View.GONE);
         binding.btnSubmitFacility.setEnabled(!loading);
-        binding.actvFacilityType.setEnabled(!loading);
-        binding.etFacilityDate.setEnabled(!loading);
-        binding.etFacilityTime.setEnabled(!loading);
-        binding.etFacilityDuration.setEnabled(!loading);
+    }
+
+    @NonNull
+    private String mapFacilityError(@Nullable String code) {
+        if (Constants.ERR_SLOT_CONFLICT.equals(code)) {
+            return BookingFacilityCatalog.isUnitBased(selectedType)
+                    ? "Máy / sân này đã có người được duyệt trong khung giờ này."
+                    : "Khung giờ này đã đủ số lượng slot tối đa.";
+        }
+        if (Constants.ERR_INVALID_DURATION.equals(code)) {
+            return "Thời lượng phải từ 30 đến 240 phút.";
+        }
+        if (Constants.ERR_PAST_DATE.equals(code)) {
+            return "Không thể chọn ngày trong quá khứ.";
+        }
+        if (Constants.ERR_VALIDATION.equals(code)) {
+            return "Vui lòng nhập đầy đủ thông tin đặt lịch hợp lệ.";
+        }
+        return code != null ? code : "Không thể đặt lịch tiện ích.";
     }
 
     @NonNull
