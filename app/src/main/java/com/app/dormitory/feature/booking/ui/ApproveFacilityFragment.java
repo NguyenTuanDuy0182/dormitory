@@ -1,5 +1,6 @@
 package com.app.dormitory.feature.booking.ui;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -20,6 +21,7 @@ import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgDialogReviewFacilityBinding;
 import com.app.dormitory.databinding.BkgFragmentApproveFacilityBinding;
+import com.app.dormitory.feature.booking.data.BookingSampleStore;
 import com.app.dormitory.feature.booking.ui.adapter.FacilityAdapter;
 import com.app.dormitory.feature.booking.viewmodel.BookingViewModel;
 import com.app.dormitory.model.FacilityAppointment;
@@ -42,7 +44,7 @@ public class ApproveFacilityFragment extends Fragment {
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
+            @Nullable Bundle savedInstanceState) {
         binding = BkgFragmentApproveFacilityBinding.inflate(inflater, container, false);
         return binding.getRoot();
     }
@@ -58,6 +60,13 @@ public class ApproveFacilityFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
         adapter = new FacilityAdapter(true, new FacilityAdapter.OnFacilityActionListener() {
+            @Override
+            public void onItemClick(@NonNull FacilityAppointment appointment) {
+                Intent intent = new Intent(requireContext(), FacilityDetailActivity.class);
+                intent.putExtra(FacilityDetailActivity.EXTRA_APPOINTMENT_ID, appointment.getAppointmentId());
+                startActivity(intent);
+            }
+
             @Override
             public void onCancel(@NonNull FacilityAppointment appointment) {
             }
@@ -93,8 +102,7 @@ public class ApproveFacilityFragment extends Fragment {
 
     private void showReviewDialog(@NonNull FacilityAppointment appointment, @NonNull String decision) {
         boolean isApprove = Constants.STATUS_APPROVED.equals(decision);
-        BkgDialogReviewFacilityBinding dialogBinding =
-                BkgDialogReviewFacilityBinding.inflate(getLayoutInflater());
+        BkgDialogReviewFacilityBinding dialogBinding = BkgDialogReviewFacilityBinding.inflate(getLayoutInflater());
 
         String dash = getString(R.string.bkg_placeholder_dash);
         String typeLabel = BookingUiHelper.getFacilityTypeLabel(requireContext(), appointment.getType());
@@ -161,9 +169,16 @@ public class ApproveFacilityFragment extends Fragment {
                 updateProgressVisibility();
                 binding.layoutApproveError.setVisibility(View.GONE);
                 List<FacilityAppointment> list = resource.getData() != null
-                        ? resource.getData() : Collections.emptyList();
+                        ? resource.getData()
+                        : Collections.emptyList();
                 adapter.submitList(list);
+                binding.tvApproveEmpty.setText(R.string.bkg_empty_pending_facilities);
                 binding.tvApproveEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+                if (BookingSampleStore.consumeFallbackNotice()) {
+                    Toast.makeText(requireContext(),
+                            "Firestore chưa mở quyền Tiện ích — đang hiển thị dữ liệu mẫu cục bộ.",
+                            Toast.LENGTH_LONG).show();
+                }
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 isListLoading = false;
                 updateProgressVisibility();
@@ -197,8 +212,7 @@ public class ApproveFacilityFragment extends Fragment {
                 Toast.makeText(
                         requireContext(),
                         BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), false),
-                        Toast.LENGTH_LONG
-                ).show();
+                        Toast.LENGTH_LONG).show();
             }
         });
     }

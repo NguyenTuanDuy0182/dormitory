@@ -22,11 +22,13 @@ public class BookingViewModel extends ViewModel {
 
     private final MutableLiveData<Resource<List<FacilityAppointment>>> facilitiesState = new MutableLiveData<>();
     private final MutableLiveData<Resource<List<FacilityAppointment>>> pendingFacilitiesState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<FacilityAppointment>> facilityDetailState = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> bookFacilityEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> reviewFacilityEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> cancelFacilityEvent = new MutableLiveData<>();
 
     private final MutableLiveData<Resource<List<GuestRoomBooking>>> guestBookingsState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<GuestRoomBooking>> guestBookingDetailState = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> bookGuestRoomEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> reviewGuestEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> allocateGuestEvent = new MutableLiveData<>();
@@ -37,7 +39,11 @@ public class BookingViewModel extends ViewModel {
     @Nullable
     private ListenerRegistration pendingFacilitiesListener;
     @Nullable
+    private ListenerRegistration facilityDetailListener;
+    @Nullable
     private ListenerRegistration guestBookingsListener;
+    @Nullable
+    private ListenerRegistration guestBookingDetailListener;
     @Nullable
     private ListenerRegistration vacantGuestRoomsListener;
 
@@ -47,6 +53,10 @@ public class BookingViewModel extends ViewModel {
 
     public LiveData<Resource<List<FacilityAppointment>>> getPendingFacilitiesState() {
         return pendingFacilitiesState;
+    }
+
+    public LiveData<Resource<FacilityAppointment>> getFacilityDetailState() {
+        return facilityDetailState;
     }
 
     public LiveData<Resource<Void>> getBookFacilityEvent() {
@@ -63,6 +73,10 @@ public class BookingViewModel extends ViewModel {
 
     public LiveData<Resource<List<GuestRoomBooking>>> getGuestBookingsState() {
         return guestBookingsState;
+    }
+
+    public LiveData<Resource<GuestRoomBooking>> getGuestBookingDetailState() {
+        return guestBookingDetailState;
     }
 
     public LiveData<Resource<Void>> getBookGuestRoomEvent() {
@@ -117,6 +131,26 @@ public class BookingViewModel extends ViewModel {
                     @Override
                     public void onError(@NonNull String errorMessage) {
                         pendingFacilitiesState.postValue(Resource.error(errorMessage));
+                    }
+                });
+    }
+
+    public void loadFacilityDetail(@NonNull String appointmentId) {
+        if (facilityDetailListener != null) {
+            facilityDetailListener.remove();
+            facilityDetailListener = null;
+        }
+        facilityDetailState.setValue(Resource.loading());
+        facilityDetailListener = repository.observeFacilityById(appointmentId,
+                new ResultCallback<FacilityAppointment>() {
+                    @Override
+                    public void onSuccess(FacilityAppointment data) {
+                        facilityDetailState.postValue(Resource.success(data));
+                    }
+
+                    @Override
+                    public void onError(@NonNull String errorMessage) {
+                        facilityDetailState.postValue(Resource.error(errorMessage));
                     }
                 });
     }
@@ -185,6 +219,26 @@ public class BookingViewModel extends ViewModel {
                     @Override
                     public void onError(@NonNull String errorMessage) {
                         guestBookingsState.postValue(Resource.error(errorMessage));
+                    }
+                });
+    }
+
+    public void loadGuestBookingDetail(@NonNull String bookingId) {
+        if (guestBookingDetailListener != null) {
+            guestBookingDetailListener.remove();
+            guestBookingDetailListener = null;
+        }
+        guestBookingDetailState.setValue(Resource.loading());
+        guestBookingDetailListener = repository.observeGuestBookingById(bookingId,
+                new ResultCallback<GuestRoomBooking>() {
+                    @Override
+                    public void onSuccess(GuestRoomBooking data) {
+                        guestBookingDetailState.postValue(Resource.success(data));
+                    }
+
+                    @Override
+                    public void onError(@NonNull String errorMessage) {
+                        guestBookingDetailState.postValue(Resource.error(errorMessage));
                     }
                 });
     }
@@ -290,9 +344,17 @@ public class BookingViewModel extends ViewModel {
             pendingFacilitiesListener.remove();
             pendingFacilitiesListener = null;
         }
+        if (facilityDetailListener != null) {
+            facilityDetailListener.remove();
+            facilityDetailListener = null;
+        }
         if (guestBookingsListener != null) {
             guestBookingsListener.remove();
             guestBookingsListener = null;
+        }
+        if (guestBookingDetailListener != null) {
+            guestBookingDetailListener.remove();
+            guestBookingDetailListener = null;
         }
         if (vacantGuestRoomsListener != null) {
             vacantGuestRoomsListener.remove();

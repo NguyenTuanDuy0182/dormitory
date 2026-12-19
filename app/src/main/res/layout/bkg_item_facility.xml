@@ -5,6 +5,9 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
     android:background="@drawable/bg_card_rounded"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical"
     android:padding="14dp">
 
@@ -18,7 +21,10 @@
             android:id="@+id/tv_facility_type"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/text_primary"
@@ -65,6 +71,15 @@
         android:textColor="@color/text_secondary"
         android:textSize="12sp"
         android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tv_facility_highlight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/layout_facility_actions"
@@ -121,6 +136,6 @@
             android:textSize="12sp"
             android:visibility="gone"
             app:backgroundTint="@color/btn_green"
-            app:cornerRadius="10dp" />
+            app:cornerRadius="8dp" />
     </LinearLayout>
 </LinearLayout>

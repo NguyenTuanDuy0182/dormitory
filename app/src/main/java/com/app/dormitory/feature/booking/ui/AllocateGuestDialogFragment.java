@@ -47,8 +47,7 @@ public class AllocateGuestDialogFragment extends DialogFragment {
 
     public static AllocateGuestDialogFragment newInstance(
             @NonNull String bookingId,
-            @Nullable String preferredRoomId
-    ) {
+            @Nullable String preferredRoomId) {
         AllocateGuestDialogFragment fragment = new AllocateGuestDialogFragment();
         Bundle args = new Bundle();
         args.putString(ARG_BOOKING_ID, bookingId);

@@ -44,6 +44,17 @@
     <string name="bkg_btn_submit_facility">Xác nhận đặt lịch</string>
     <string name="bkg_btn_book_guest">Đặt phòng khách</string>
     <string name="bkg_btn_submit_guest">Gửi đơn đặt phòng</string>
+    <string name="bkg_btn_book_utility_or_guest">Đặt lịch</string>
+    <string name="bkg_section_booking_info">Thông tin đặt lịch</string>
+    <string name="bkg_hint_booking_category">Loại tiện ích / phòng</string>
+    <string name="bkg_hint_select_machine">Chọn số máy giặt</string>
+    <string name="bkg_hint_select_court">Chọn số sân thể thao</string>
+    <string name="bkg_detail_label_remaining_slots">Slot còn lại</string>
+    <string name="bkg_detail_label_machine">Số máy</string>
+    <string name="bkg_detail_label_court">Số sân</string>
+    <string name="bkg_detail_label_machine_status">Số máy trống</string>
+    <string name="bkg_detail_label_court_status">Số sân trống</string>
+    <string name="bkg_detail_unassigned_unit">Chưa chỉ định</string>
     <string name="bkg_btn_approve">Duyệt</string>
     <string name="bkg_btn_reject">Từ chối</string>
     <string name="bkg_btn_review">Xử lý</string>

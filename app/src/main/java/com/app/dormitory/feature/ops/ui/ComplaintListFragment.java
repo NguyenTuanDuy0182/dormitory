@@ -19,6 +19,7 @@ import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.OpsFragmentComplaintListBinding;
+import com.app.dormitory.feature.ops.data.OpsSampleStore;
 import com.app.dormitory.feature.ops.ui.adapter.ComplaintAdapter;
 import com.app.dormitory.feature.ops.viewmodel.OpsViewModel;
 import com.app.dormitory.model.Complaint;
@@ -143,7 +144,13 @@ public class ComplaintListFragment extends Fragment {
                 binding.pbComplaintsLoading.setVisibility(View.GONE);
                 List<Complaint> data = resource.getData() != null ? resource.getData() : Collections.emptyList();
                 adapter.submitList(data);
+                binding.tvComplaintsEmpty.setText(R.string.ops_empty_complaints);
                 binding.tvComplaintsEmpty.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
+                if (OpsSampleStore.consumeFallbackNotice()) {
+                    Toast.makeText(requireContext(),
+                            "Firestore chưa mở quyền Báo hỏng — đang hiển thị dữ liệu mẫu cục bộ.",
+                            Toast.LENGTH_LONG).show();
+                }
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbComplaintsLoading.setVisibility(View.GONE);
                 binding.tvComplaintsEmpty.setVisibility(View.VISIBLE);

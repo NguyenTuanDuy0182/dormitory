@@ -1,0 +1,187 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function userDoc() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+    function userExists() {
+      return signedIn() && exists(userDoc());
+    }
+    function userData() {
+      return get(userDoc()).data;
+    }
+    function roleIs(roles) {
+      return userExists() && userData().role in roles;
+    }
+    function admin() {
+      return roleIs(['ADMIN']);
+    }
+    function staff() {
+      return roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN', 'MAINTENANCE']);
+    }
+    function matchesOwnAccountId(idValue) {
+      return signedIn()
+        && idValue != null
+        && (idValue == request.auth.uid
+          || (userExists() && userData().get('profileId', '') == idValue));
+    }
+
+    // Residence helpers
+    function ownsStudent(studentId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/students/$(studentId))
+        && get(/databases/$(database)/documents/students/$(studentId)).data.get('uid', '') == request.auth.uid;
+    }
+    function ownsLegacyVehicleKey(studentId) {
+      return signedIn() && ownsStudent(request.auth.uid)
+        && get(/databases/$(database)/documents/students/$(request.auth.uid)).data.get('studentId', '') == studentId;
+    }
+    function canWriteVehicle(studentId) {
+      return roleIs(['ADMIN', 'WARDEN']) || ownsStudent(studentId);
+    }
+    function validVehicle(studentId) {
+      let data = request.resource.data;
+      let claim = /databases/$(database)/documents/residence_vehicle_plates/$(data.registrationNo);
+      return data.studentId == studentId
+        && data.vehicleId == 'VEH-' + studentId
+        && data.registrationNo.matches('^[A-Z0-9]+$')
+        && existsAfter(claim)
+        && getAfter(claim).data.studentId == studentId;
+    }
+    function releasedOldPlate(studentId) {
+      let oldPlate = resource.data.registrationNo;
+      let claim = /databases/$(database)/documents/residence_vehicle_plates/$(oldPlate);
+      return oldPlate == request.resource.data.registrationNo
+        || !exists(claim)
+        || get(claim).data.studentId != studentId
+        || !existsAfter(claim);
+    }
+
+    // Auth & Users
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || staff());
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'STUDENT';
+      allow update, delete: if admin();
+    }
+
+    match /cccd_lookup/{cccd} {
+      allow get: if true;
+      allow list: if admin();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if admin();
+    }
+
+    // Residence
+    match /students/{studentId} {
+      allow get: if staff() || (signedIn()
+        && ((resource == null && studentId == request.auth.uid)
+          || (resource != null && resource.data.uid == request.auth.uid)));
+      allow list: if staff() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if admin()
+        || (signedIn() && studentId == request.auth.uid && request.resource.data.uid == request.auth.uid);
+      allow delete: if admin();
+      allow update: if admin()
+        || (roleIs(['SUPERVISOR', 'WARDEN'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomId']))
+        || (signedIn() && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['contact', 'address']));
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+      allow create, delete: if admin();
+      allow update: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN']);
+    }
+
+    match /vehicles/{studentId} {
+      allow get: if staff() || ownsStudent(studentId) || ownsLegacyVehicleKey(studentId);
+      allow list: if staff();
+      allow create: if canWriteVehicle(studentId) && validVehicle(studentId);
+      allow update: if canWriteVehicle(studentId) && validVehicle(studentId) && releasedOldPlate(studentId);
+      allow delete: if (admin() || ownsStudent(studentId))
+        && !existsAfter(/databases/$(database)/documents/residence_vehicle_plates/$(resource.data.registrationNo));
+    }
+
+    match /residence_vehicle_plates/{plate} {
+      function vehicleAfter(studentId) {
+        return /databases/$(database)/documents/vehicles/$(studentId);
+      }
+      allow get: if signedIn() && (resource == null || staff() || ownsStudent(resource.data.studentId));
+      allow create: if plate.matches('^[A-Z0-9]+$')
+        && request.resource.data.keys().hasOnly(['studentId'])
+        && canWriteVehicle(request.resource.data.studentId)
+        && existsAfter(vehicleAfter(request.resource.data.studentId))
+        && getAfter(vehicleAfter(request.resource.data.studentId)).data.registrationNo == plate;
+      allow delete: if canWriteVehicle(resource.data.studentId)
+        && (!existsAfter(vehicleAfter(resource.data.studentId))
+          || getAfter(vehicleAfter(resource.data.studentId)).data.registrationNo != plate);
+    }
+
+    // Finance
+    match /fees/{feeId} {
+      allow read: if staff() || matchesOwnAccountId(resource.data.studentId);
+      allow create, delete: if admin();
+      allow update: if admin()
+        || (matchesOwnAccountId(resource.data.studentId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paymentMethod', 'txRef', 'submittedAt'])
+          && request.resource.data.status == 'PENDING_VERIFY');
+    }
+
+    match /penalties/{penaltyId} {
+      allow read: if staff() || matchesOwnAccountId(resource.data.studentId);
+      allow create: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN']);
+      allow update: if roleIs(['ADMIN', 'WARDEN']);
+      allow delete: if admin();
+    }
+
+    // Booking / Utilities (Tiện ích)
+    match /shared_facilities/{appointmentId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.status == 'PENDING'
+        && (staff() || matchesOwnAccountId(request.resource.data.studentId));
+      allow update: if roleIs(['ADMIN', 'SUPERVISOR']);
+      allow delete: if admin()
+        || (matchesOwnAccountId(resource.data.studentId) && resource.data.status == 'PENDING');
+    }
+
+    match /guest_rooms/{bookingId} {
+      allow read: if staff() || matchesOwnAccountId(resource.data.requesterId);
+      allow create: if signedIn()
+        && request.resource.data.approvalStatus == 'PENDING'
+        && (staff() || matchesOwnAccountId(request.resource.data.requesterId));
+      allow update: if roleIs(['ADMIN', 'WARDEN']);
+      allow delete: if admin();
+    }
+
+    // Ops (Complaints, Staff, HMC)
+    match /complaints/{complaintId} {
+      allow read: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN'])
+        || (roleIs(['MAINTENANCE']) && matchesOwnAccountId(resource.data.staffMemberId))
+        || matchesOwnAccountId(resource.data.studentId);
+      allow create: if signedIn()
+        && request.resource.data.status == 'OPEN'
+        && (staff() || matchesOwnAccountId(request.resource.data.studentId));
+      allow update: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN'])
+        || (roleIs(['MAINTENANCE']) && matchesOwnAccountId(resource.data.staffMemberId));
+      allow delete: if admin();
+    }
+
+    match /staff/{staffId} {
+      allow read: if signedIn();
+      allow create, update, delete: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN']);
+    }
+
+    match /hmc_members/{memberId} {
+      allow read: if signedIn();
+      allow create, update, delete: if roleIs(['ADMIN', 'SUPERVISOR', 'WARDEN']);
+    }
+  }
+}
+
