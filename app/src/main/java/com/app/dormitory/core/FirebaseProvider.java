@@ -1,9 +1,16 @@
 package com.app.dormitory.core;
 
+import android.text.TextUtils;
+import android.util.Log;
+
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 public final class FirebaseProvider {
+
+    private static final String TAG = "FirebaseProvider";
+    private static final String DEFAULT_DATABASE_ID = "(default)";
 
     private static volatile FirebaseProvider instance;
 
@@ -11,8 +18,19 @@ public final class FirebaseProvider {
     private final FirebaseFirestore firestore;
 
     private FirebaseProvider() {
-        this.auth = FirebaseAuth.getInstance();
-        this.firestore = FirebaseFirestore.getInstance();
+        FirebaseApp app = FirebaseApp.getInstance();
+        this.auth = FirebaseAuth.getInstance(app);
+
+        String dbId = Constants.FIRESTORE_DATABASE_ID;
+        if (TextUtils.isEmpty(dbId) || DEFAULT_DATABASE_ID.equals(dbId)) {
+            this.firestore = FirebaseFirestore.getInstance(app);
+            Log.i(TAG, "Connected Firebase project=" + app.getOptions().getProjectId()
+                    + ", database=(default)");
+        } else {
+            this.firestore = FirebaseFirestore.getInstance(app, dbId);
+            Log.i(TAG, "Connected Firebase project=" + app.getOptions().getProjectId()
+                    + ", database=" + dbId);
+        }
     }
 
     public static FirebaseProvider getInstance() {
