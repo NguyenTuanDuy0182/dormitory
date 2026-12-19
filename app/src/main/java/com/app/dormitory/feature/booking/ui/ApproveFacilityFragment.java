@@ -1,5 +1,6 @@
 package com.app.dormitory.feature.booking.ui;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -20,6 +21,7 @@ import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgFragmentApproveFacilityBinding;
+import com.app.dormitory.feature.booking.data.BookingSampleStore;
 import com.app.dormitory.feature.booking.ui.adapter.FacilityAdapter;
 import com.app.dormitory.feature.booking.viewmodel.BookingViewModel;
 import com.app.dormitory.model.FacilityAppointment;
@@ -48,6 +50,13 @@ public class ApproveFacilityFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
         adapter = new FacilityAdapter(true, new FacilityAdapter.OnFacilityActionListener() {
+            @Override
+            public void onItemClick(@NonNull FacilityAppointment appointment) {
+                Intent intent = new Intent(requireContext(), FacilityDetailActivity.class);
+                intent.putExtra(FacilityDetailActivity.EXTRA_APPOINTMENT_ID, appointment.getAppointmentId());
+                startActivity(intent);
+            }
+
             @Override
             public void onCancel(@NonNull FacilityAppointment appointment) {
             }
@@ -116,6 +125,11 @@ public class ApproveFacilityFragment extends Fragment {
                 adapter.submitList(list);
                 binding.tvApproveEmpty.setText(R.string.bkg_empty_pending_facilities);
                 binding.tvApproveEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+                if (BookingSampleStore.consumeFallbackNotice()) {
+                    Toast.makeText(requireContext(),
+                            "Firestore chưa mở quyền Tiện ích — đang hiển thị dữ liệu mẫu cục bộ.",
+                            Toast.LENGTH_LONG).show();
+                }
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbApproveLoading.setVisibility(View.GONE);
                 adapter.submitList(Collections.emptyList());

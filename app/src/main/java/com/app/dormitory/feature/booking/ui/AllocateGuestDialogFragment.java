@@ -72,8 +72,10 @@ public class AllocateGuestDialogFragment extends DialogFragment {
                 }));
 
         viewModel.getVacantGuestRoomsState().observe(this, resource -> {
-            if (resource != null && binding != null
-                    && resource.getStatus() == Resource.Status.SUCCESS && resource.getData() != null) {
+            if (resource == null || binding == null) {
+                return;
+            }
+            if (resource.getStatus() == Resource.Status.SUCCESS && resource.getData() != null) {
                 guestRooms.clear();
                 List<String> labels = new ArrayList<>();
                 for (Room room : resource.getData()) {
@@ -83,6 +85,13 @@ public class AllocateGuestDialogFragment extends DialogFragment {
                 ArrayAdapter<String> adapter = new ArrayAdapter<>(
                         requireContext(), android.R.layout.simple_dropdown_item_1line, labels);
                 binding.actvAllocateGuestRoom.setAdapter(adapter);
+                if (guestRooms.isEmpty()) {
+                    Toast.makeText(requireContext(), "Hiện chưa có phòng khách (GUEST) trống.", Toast.LENGTH_SHORT).show();
+                }
+            } else if (resource.getStatus() == Resource.Status.ERROR) {
+                Toast.makeText(requireContext(),
+                        resource.getMessage() != null ? resource.getMessage() : "Không thể tải phòng khách trống.",
+                        Toast.LENGTH_SHORT).show();
             }
         });
 

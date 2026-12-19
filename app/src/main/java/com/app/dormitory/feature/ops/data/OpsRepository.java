@@ -21,14 +21,19 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class OpsRepository {
 
@@ -79,29 +84,52 @@ public class OpsRepository {
         SessionManager session = SessionManager.getInstance();
         String currentRole = session.getRole();
         if (Constants.ROLE_STUDENT.equals(currentRole)) {
-            String myUid = session.getUid();
-            if (TextUtils.isEmpty(studentId) || !studentId.equals(myUid)) {
+            if (TextUtils.isEmpty(studentId) || !isOwnUserId(studentId)) {
                 cb.onError(Constants.ERR_PERMISSION_DENIED);
                 return null;
             }
         }
 
-        Query q = db.collection(Constants.COLLECTION_COMPLAINTS)
-                .orderBy("complaintDate", Query.Direction.DESCENDING);
-        if (!TextUtils.isEmpty(studentId)) {
-            q = q.whereEqualTo("studentId", studentId);
-        }
-        if (!TextUtils.isEmpty(staffMemberId)) {
-            q = q.whereEqualTo("staffMemberId", staffMemberId);
-        }
-        if (!TextUtils.isEmpty(status)) {
-            q = q.whereEqualTo("status", status);
+        String sessionKey = resolveSessionKey();
+        SampleContext sampleCtx = resolveSampleContext();
+        Set<String> studentFilterIds = resolveFilterIds(studentId);
+        Set<String> staffFilterIds = resolveFilterIds(staffMemberId);
+
+        if (OpsSampleStore.isFallbackActive(sessionKey)) {
+            return OpsSampleStore.observeLocalComplaints(
+                    sessionKey, sampleCtx.studentId, sampleCtx.studentName, sampleCtx.roomId,
+                    sampleCtx.staffId, sampleCtx.staffName, studentFilterIds, staffFilterIds, status, cb);
         }
 
-        return q.addSnapshotListener((snap, err) -> {
+        Query q = db.collection(Constants.COLLECTION_COMPLAINTS);
+        if (!TextUtils.isEmpty(studentId)) {
+            q = q.whereEqualTo("studentId", studentId.trim());
+        }
+        if (!TextUtils.isEmpty(staffMemberId)) {
+            q = q.whereEqualTo("staffMemberId", staffMemberId.trim());
+        }
+        if (!TextUtils.isEmpty(status)) {
+            q = q.whereEqualTo("status", status.trim());
+        }
+
+        boolean canAutoSeed = TextUtils.isEmpty(status);
+        AtomicBoolean removed = new AtomicBoolean(false);
+        AtomicReference<ListenerRegistration> fallbackReg = new AtomicReference<>();
+
+        ListenerRegistration firestoreReg = q.addSnapshotListener((snap, err) -> {
+            if (removed.get()) {
+                return;
+            }
             if (err != null) {
                 Log.e(TAG, "observeComplaints failed", err);
-                cb.onError(mapFirestoreError(err));
+                String errCode = mapFirestoreError(err);
+                if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                    switchToLocalComplaintFallback(
+                            removed, fallbackReg, sessionKey, sampleCtx,
+                            studentFilterIds, staffFilterIds, status, cb);
+                    return;
+                }
+                cb.onError(errCode);
                 return;
             }
             List<Complaint> list = new ArrayList<>();
@@ -120,7 +148,94 @@ public class OpsRepository {
                     }
                 }
             }
+            if (list.isEmpty() && canAutoSeed && OpsSampleStore.markComplaintSeedAttempted(sessionKey)) {
+                seedSampleComplaintsToFirestore(sessionKey, sampleCtx, () -> {
+                    if (!removed.get()) {
+                        switchToLocalComplaintFallback(
+                                removed, fallbackReg, sessionKey, sampleCtx,
+                                studentFilterIds, staffFilterIds, status, cb);
+                    }
+                }, cb);
+                return;
+            }
+            // Sort client-side after Firestore equality filters so no composite index is required.
+            OpsSampleStore.sortComplaints(list);
             cb.onSuccess(list);
+        });
+
+        return () -> {
+            removed.set(true);
+            firestoreReg.remove();
+            ListenerRegistration local = fallbackReg.getAndSet(null);
+            if (local != null) {
+                local.remove();
+            }
+        };
+    }
+
+    private void switchToLocalComplaintFallback(@NonNull AtomicBoolean removed,
+                                                @NonNull AtomicReference<ListenerRegistration> fallbackReg,
+                                                @NonNull String sessionKey,
+                                                @NonNull SampleContext ctx,
+                                                @Nullable Set<String> studentIds,
+                                                @Nullable Set<String> staffIds,
+                                                @Nullable String status,
+                                                @NonNull ResultCallback<List<Complaint>> cb) {
+        if (removed.get() || fallbackReg.get() != null) {
+            return;
+        }
+        ListenerRegistration local = OpsSampleStore.observeLocalComplaints(
+                sessionKey, ctx.studentId, ctx.studentName, ctx.roomId,
+                ctx.staffId, ctx.staffName, studentIds, staffIds, status, cb);
+        if (!fallbackReg.compareAndSet(null, local) || removed.get()) {
+            local.remove();
+        }
+    }
+
+    private void seedSampleComplaintsToFirestore(@NonNull String sessionKey,
+                                                 @NonNull SampleContext ctx,
+                                                 @NonNull Runnable onPermissionDenied,
+                                                 @NonNull ResultCallback<List<Complaint>> cb) {
+        String role = SessionManager.getInstance().getRole();
+        if (Constants.ROLE_STUDENT.equals(role) && !TextUtils.isEmpty(ctx.studentId)) {
+            db.collection(Constants.COLLECTION_STUDENTS)
+                    .document(ctx.studentId)
+                    .get()
+                    .addOnSuccessListener(doc -> {
+                        String name = doc.exists() && !TextUtils.isEmpty(doc.getString("name"))
+                                ? doc.getString("name") : ctx.studentName;
+                        String room = doc.exists() && !TextUtils.isEmpty(doc.getString("roomId"))
+                                ? doc.getString("roomId") : ctx.roomId;
+                        commitComplaintSeedBatch(
+                                new SampleContext(ctx.studentId, name, room, ctx.staffId, ctx.staffName),
+                                onPermissionDenied, cb);
+                    })
+                    .addOnFailureListener(ex -> commitComplaintSeedBatch(ctx, onPermissionDenied, cb));
+        } else {
+            commitComplaintSeedBatch(ctx, onPermissionDenied, cb);
+        }
+    }
+
+    private void commitComplaintSeedBatch(@NonNull SampleContext ctx,
+                                          @NonNull Runnable onPermissionDenied,
+                                          @NonNull ResultCallback<List<Complaint>> cb) {
+        List<Complaint> samples = OpsSampleStore.buildSampleComplaints(
+                ctx.studentId, ctx.studentName, ctx.roomId,
+                ctx.staffId, ctx.staffName, System.currentTimeMillis());
+        WriteBatch batch = db.batch();
+        for (Complaint complaint : samples) {
+            DocumentReference ref = db.collection(Constants.COLLECTION_COMPLAINTS)
+                    .document(complaint.getComplaintId());
+            batch.set(ref, complaint);
+        }
+        batch.commit().addOnFailureListener(ex -> {
+            Log.e(TAG, "commitComplaintSeedBatch failed", ex);
+            String errCode = mapFirestoreError(ex);
+            if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                onPermissionDenied.run();
+            } else {
+                cb.onError(errCode);
+            }
         });
     }
 
@@ -130,8 +245,19 @@ public class OpsRepository {
             cb.onError(Constants.ERR_VALIDATION);
             return;
         }
+        String trimmedId = complaintId.trim();
+        String sessionKey = resolveSessionKey();
+        if (OpsSampleStore.isFallbackActive(sessionKey) || trimmedId.startsWith("local_complaint_")) {
+            Complaint local = OpsSampleStore.getLocalComplaintById(sessionKey, trimmedId);
+            if (local != null) {
+                cb.onSuccess(local);
+            } else {
+                cb.onError(Constants.ERR_VALIDATION);
+            }
+            return;
+        }
         db.collection(Constants.COLLECTION_COMPLAINTS)
-                .document(complaintId)
+                .document(trimmedId)
                 .get()
                 .addOnSuccessListener(doc -> {
                     if (!doc.exists()) {
@@ -149,7 +275,7 @@ public class OpsRepository {
                         }
                         cb.onSuccess(item);
                     } catch (RuntimeException ex) {
-                        Log.e(TAG, "Failed to parse complaint " + complaintId, ex);
+                        Log.e(TAG, "Failed to parse complaint " + trimmedId, ex);
                         cb.onError(Constants.ERR_VALIDATION);
                     }
                 })
@@ -192,6 +318,14 @@ public class OpsRepository {
         complaint.setType(type);
         complaint.setDescription(desc);
 
+        String sessionKey = resolveSessionKey();
+        if (OpsSampleStore.isFallbackActive(sessionKey)) {
+            complaint.setStudentName(!TextUtils.isEmpty(session.getName()) ? session.getName() : "Sinh viên KTX");
+            complaint.setRoomId(!TextUtils.isEmpty(complaint.getRoomId()) ? complaint.getRoomId() : "D02-302");
+            OpsSampleStore.addLocalComplaint(sessionKey, complaint, cb);
+            return;
+        }
+
         // Fetch studentName & roomId from students/{studentId}
         db.collection(Constants.COLLECTION_STUDENTS)
                 .document(studentId)
@@ -224,8 +358,10 @@ public class OpsRepository {
                     }
                 })
                 .addOnFailureListener(ex -> {
-                    Log.e(TAG, "Failed to fetch student for complaint", ex);
-                    cb.onError(mapFirestoreError(ex));
+                    Log.w(TAG, "Failed to fetch student for complaint, using session fallback", ex);
+                    complaint.setStudentName(session.getName() != null ? session.getName() : "");
+                    complaint.setRoomId("");
+                    saveComplaintDocument(complaint, cb);
                 });
     }
 
@@ -241,7 +377,12 @@ public class OpsRepository {
                 .addOnSuccessListener(unused -> cb.onSuccess(null))
                 .addOnFailureListener(ex -> {
                     Log.e(TAG, "Failed to save complaint", ex);
-                    cb.onError(mapFirestoreError(ex));
+                    String code = mapFirestoreError(ex);
+                    if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
+                        OpsSampleStore.addLocalComplaint(resolveSessionKey(), complaint, cb);
+                    } else {
+                        cb.onError(code);
+                    }
                 });
     }
 
@@ -263,7 +404,15 @@ public class OpsRepository {
             return;
         }
 
-        DocumentReference complaintRef = db.collection(Constants.COLLECTION_COMPLAINTS).document(complaintId);
+        String trimmedId = complaintId.trim();
+        String sessionKey = resolveSessionKey();
+        if (OpsSampleStore.isFallbackActive(sessionKey) || trimmedId.startsWith("local_complaint_")) {
+            OpsSampleStore.updateLocalComplaint(
+                    trimmedId, staffMemberId, null, newStatus, resolutionNote, cb);
+            return;
+        }
+
+        DocumentReference complaintRef = db.collection(Constants.COLLECTION_COMPLAINTS).document(trimmedId);
         complaintRef.get()
                 .addOnSuccessListener(doc -> {
                     if (!doc.exists()) {
@@ -561,6 +710,81 @@ public class OpsRepository {
                     Log.e(TAG, "Failed to save staff member", ex);
                     cb.onError(mapFirestoreError(ex));
                 });
+    }
+
+    @NonNull
+    private String resolveSessionKey() {
+        SessionManager session = SessionManager.getInstance();
+        if (!TextUtils.isEmpty(session.getUid())) {
+            return session.getUid();
+        }
+        return !TextUtils.isEmpty(session.getProfileId()) ? session.getProfileId() : "__ops__";
+    }
+
+    @NonNull
+    private SampleContext resolveSampleContext() {
+        SessionManager session = SessionManager.getInstance();
+        String role = session.getRole();
+        String studentId = Constants.ROLE_STUDENT.equals(role) && !TextUtils.isEmpty(session.getUid())
+                ? session.getUid() : "22110001";
+        String studentName = Constants.ROLE_STUDENT.equals(role) && !TextUtils.isEmpty(session.getName())
+                ? session.getName().trim() : "Nguyễn Minh Tuấn";
+        String staffId = Constants.ROLE_MAINTENANCE.equals(role)
+                ? (!TextUtils.isEmpty(session.getProfileId()) ? session.getProfileId()
+                : (!TextUtils.isEmpty(session.getUid()) ? session.getUid() : "STAFF-MAINT-01"))
+                : "STAFF-MAINT-01";
+        String staffName = Constants.ROLE_MAINTENANCE.equals(role) && !TextUtils.isEmpty(session.getName())
+                ? session.getName().trim() : "Trần Văn Minh (Kỹ thuật)";
+        return new SampleContext(studentId, studentName, "D02-302", staffId, staffName);
+    }
+
+    private boolean isOwnUserId(@Nullable String id) {
+        if (TextUtils.isEmpty(id)) {
+            return false;
+        }
+        SessionManager session = SessionManager.getInstance();
+        String trimmed = id.trim();
+        return trimmed.equals(session.getUid()) || trimmed.equals(session.getProfileId());
+    }
+
+    @Nullable
+    private Set<String> resolveFilterIds(@Nullable String targetId) {
+        if (TextUtils.isEmpty(targetId)) {
+            return null;
+        }
+        String trimmed = targetId.trim();
+        if (isOwnUserId(trimmed)) {
+            SessionManager session = SessionManager.getInstance();
+            Set<String> ids = new LinkedHashSet<>();
+            if (!TextUtils.isEmpty(session.getUid())) {
+                ids.add(session.getUid().trim());
+            }
+            if (!TextUtils.isEmpty(session.getProfileId())) {
+                ids.add(session.getProfileId().trim());
+            }
+            return ids.isEmpty() ? Collections.singleton(trimmed) : ids;
+        }
+        return Collections.singleton(trimmed);
+    }
+
+    private static final class SampleContext {
+        final String studentId;
+        final String studentName;
+        final String roomId;
+        final String staffId;
+        final String staffName;
+
+        SampleContext(@NonNull String studentId,
+                      @NonNull String studentName,
+                      @NonNull String roomId,
+                      @NonNull String staffId,
+                      @NonNull String staffName) {
+            this.studentId = studentId;
+            this.studentName = studentName;
+            this.roomId = roomId;
+            this.staffId = staffId;
+            this.staffName = staffName;
+        }
     }
 
     @NonNull

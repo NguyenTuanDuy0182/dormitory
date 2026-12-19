@@ -19,6 +19,7 @@ import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgFragmentGuestRoomListBinding;
+import com.app.dormitory.feature.booking.data.BookingSampleStore;
 import com.app.dormitory.feature.booking.ui.adapter.GuestRoomAdapter;
 import com.app.dormitory.feature.booking.viewmodel.BookingViewModel;
 import com.app.dormitory.model.GuestRoomBooking;
@@ -50,6 +51,13 @@ public class GuestRoomListFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
         adapter = new GuestRoomAdapter(new GuestRoomAdapter.OnGuestBookingActionListener() {
+            @Override
+            public void onItemClick(@NonNull GuestRoomBooking booking) {
+                Intent intent = new Intent(requireContext(), GuestBookingDetailActivity.class);
+                intent.putExtra(GuestBookingDetailActivity.EXTRA_BOOKING_ID, booking.getBookingId());
+                startActivity(intent);
+            }
+
             @Override
             public void onReview(@NonNull GuestRoomBooking booking) {
                 ApproveGuestDialogFragment.newInstance(booking.getBookingId())
@@ -116,6 +124,11 @@ public class GuestRoomListFragment extends Fragment {
                 adapter.submitList(list);
                 binding.tvGuestEmpty.setText(R.string.bkg_empty_guest_rooms);
                 binding.tvGuestEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+                if (BookingSampleStore.consumeFallbackNotice()) {
+                    Toast.makeText(requireContext(),
+                            "Firestore chưa mở quyền Phòng khách — đang hiển thị dữ liệu mẫu cục bộ.",
+                            Toast.LENGTH_LONG).show();
+                }
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbGuestLoading.setVisibility(View.GONE);
                 adapter.submitList(Collections.emptyList());

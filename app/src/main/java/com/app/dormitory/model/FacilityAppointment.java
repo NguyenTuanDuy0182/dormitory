@@ -9,6 +9,7 @@ public class FacilityAppointment {
     private String date;
     private String time;
     private int duration;
+    private String resourceLabel;
     private String status;
     private String supervisorId;
     private String reviewReason;
@@ -70,6 +71,14 @@ public class FacilityAppointment {
 
     public void setDuration(int duration) {
         this.duration = duration;
+    }
+
+    public String getResourceLabel() {
+        return resourceLabel;
+    }
+
+    public void setResourceLabel(String resourceLabel) {
+        this.resourceLabel = resourceLabel;
     }
 
     public String getStatus() {

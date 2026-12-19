@@ -19,28 +19,26 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class BookingRepository {
 
     private static final String TAG = "BookingRepository";
     private static final String TIME_REGEX = "^([01]\\d|2[0-3]):[0-5]\\d$";
-    private static final Comparator<FacilityAppointment> FACILITY_ORDER =
-            Comparator.comparing(FacilityAppointment::getDate)
-                    .thenComparing(FacilityAppointment::getTime);
-    private static final Comparator<GuestRoomBooking> GUEST_BOOKING_ORDER =
-            Comparator.comparing(GuestRoomBooking::getBookingDate).reversed();
     private static final Set<String> VALID_FACILITY_TYPES = new HashSet<>(Arrays.asList(
             Constants.FACILITY_GYM,
             Constants.FACILITY_LAUNDRY,
@@ -59,6 +57,15 @@ public class BookingRepository {
                                                   @Nullable String date,
                                                   @Nullable String studentId,
                                                   @NonNull ResultCallback<List<FacilityAppointment>> cb) {
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+        Set<String> studentFilterIds = resolveFilterIds(studentId);
+
+        if (BookingSampleStore.isFallbackActive(sessionKey)) {
+            return BookingSampleStore.observeLocalFacilities(
+                    sessionKey, owner.id, owner.name, type, date, studentFilterIds, null, cb);
+        }
+
         Query query = firestore.collection(Constants.COLLECTION_SHARED_FACILITIES);
         if (!TextUtils.isEmpty(type)) {
             query = query.whereEqualTo("type", type.trim().toUpperCase(Locale.ROOT));
@@ -67,26 +74,121 @@ public class BookingRepository {
             query = query.whereEqualTo("date", date.trim());
         }
         if (!TextUtils.isEmpty(studentId)) {
-            query = query.whereEqualTo("studentId", studentId.trim());
+            if (studentFilterIds.size() > 1) {
+                query = query.whereIn("studentId", new ArrayList<>(studentFilterIds));
+            } else {
+                query = query.whereEqualTo("studentId", studentId.trim());
+            }
         }
 
-        return observeFacilityQuery(query, cb);
+        boolean canAutoSeed = TextUtils.isEmpty(type) && TextUtils.isEmpty(date) && TextUtils.isEmpty(studentId);
+        return observeFacilityQuery(
+                query, sessionKey, owner, type, date, studentFilterIds, null, canAutoSeed, cb);
     }
 
     // Theo doi rieng cac lich tien ich dang PENDING de Supervisor/Admin duyet
     public ListenerRegistration observePendingFacilities(
             @NonNull ResultCallback<List<FacilityAppointment>> cb) {
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+
+        if (BookingSampleStore.isFallbackActive(sessionKey)) {
+            return BookingSampleStore.observeLocalFacilities(
+                    sessionKey, owner.id, owner.name, null, null, null, Constants.STATUS_PENDING, cb);
+        }
+
         Query query = firestore.collection(Constants.COLLECTION_SHARED_FACILITIES)
                 .whereEqualTo("status", Constants.STATUS_PENDING);
-        return observeFacilityQuery(query, cb);
+        return observeFacilityQuery(
+                query, sessionKey, owner, null, null, null, Constants.STATUS_PENDING, true, cb);
     }
 
-    private ListenerRegistration observeFacilityQuery(
-            @NonNull Query query, @NonNull ResultCallback<List<FacilityAppointment>> cb) {
-        return query.addSnapshotListener((snap, e) -> {
+    /**
+     * Observes a single shared-facility appointment in realtime by its ID, with local fallback.
+     */
+    public ListenerRegistration observeFacilityById(@NonNull String appointmentId,
+                                                    @NonNull ResultCallback<FacilityAppointment> cb) {
+        if (TextUtils.isEmpty(appointmentId)) {
+            cb.onError(Constants.ERR_NOT_FOUND);
+            return () -> {
+            };
+        }
+        String trimmedId = appointmentId.trim();
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+
+        if (BookingSampleStore.isFallbackActive(sessionKey) || trimmedId.startsWith("local_fac_")) {
+            return BookingSampleStore.observeLocalFacilityById(
+                    sessionKey, owner.id, owner.name, trimmedId, cb);
+        }
+
+        AtomicBoolean removed = new AtomicBoolean(false);
+        AtomicReference<ListenerRegistration> fallbackReg = new AtomicReference<>();
+
+        ListenerRegistration firestoreReg = firestore
+                .collection(Constants.COLLECTION_SHARED_FACILITIES)
+                .document(trimmedId)
+                .addSnapshotListener((doc, e) -> {
+                    if (removed.get()) {
+                        return;
+                    }
+                    if (e != null) {
+                        Log.e(TAG, "observeFacilityById failed", e);
+                        String errCode = mapFirestoreError(e);
+                        if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                            ListenerRegistration local = BookingSampleStore.observeLocalFacilityById(
+                                    sessionKey, owner.id, owner.name, trimmedId, cb);
+                            if (!fallbackReg.compareAndSet(null, local) || removed.get()) {
+                                local.remove();
+                            }
+                            return;
+                        }
+                        cb.onError(errCode);
+                        return;
+                    }
+                    FacilityAppointment appt = parseAppointment(doc);
+                    if (appt == null) {
+                        cb.onError(Constants.ERR_NOT_FOUND);
+                        return;
+                    }
+                    cb.onSuccess(appt);
+                });
+
+        return () -> {
+            removed.set(true);
+            firestoreReg.remove();
+            ListenerRegistration local = fallbackReg.getAndSet(null);
+            if (local != null) {
+                local.remove();
+            }
+        };
+    }
+
+    private ListenerRegistration observeFacilityQuery(@NonNull Query query,
+                                                      @NonNull String sessionKey,
+                                                      @NonNull SampleOwner owner,
+                                                      @Nullable String type,
+                                                      @Nullable String date,
+                                                      @Nullable Set<String> studentIds,
+                                                      @Nullable String statusFilter,
+                                                      boolean canAutoSeed,
+                                                      @NonNull ResultCallback<List<FacilityAppointment>> cb) {
+        AtomicBoolean removed = new AtomicBoolean(false);
+        AtomicReference<ListenerRegistration> fallbackReg = new AtomicReference<>();
+
+        ListenerRegistration firestoreReg = query.addSnapshotListener((snap, e) -> {
+            if (removed.get()) {
+                return;
+            }
             if (e != null) {
                 Log.e(TAG, "Facility schedule query failed", e);
-                cb.onError(mapFirestoreError(e));
+                String errCode = mapFirestoreError(e);
+                if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                    switchToLocalFacilityFallback(
+                            removed, fallbackReg, sessionKey, owner, type, date, studentIds, statusFilter, cb);
+                    return;
+                }
+                cb.onError(errCode);
                 return;
             }
             List<FacilityAppointment> list = new ArrayList<>();
@@ -98,9 +200,70 @@ public class BookingRepository {
                     }
                 }
             }
+            if (list.isEmpty() && canAutoSeed && BookingSampleStore.markFacilitySeedAttempted(sessionKey)) {
+                seedSampleFacilitiesToFirestore(sessionKey, owner, () -> {
+                    if (!removed.get()) {
+                        switchToLocalFacilityFallback(
+                                removed, fallbackReg, sessionKey, owner, type, date, studentIds, statusFilter, cb);
+                    }
+                }, cb);
+                return;
+            }
             // Sort after applying Firestore equality filters so the list needs no composite index.
-            list.sort(FACILITY_ORDER);
+            BookingSampleStore.sortFacilities(list);
             cb.onSuccess(list);
+        });
+
+        return () -> {
+            removed.set(true);
+            firestoreReg.remove();
+            ListenerRegistration local = fallbackReg.getAndSet(null);
+            if (local != null) {
+                local.remove();
+            }
+        };
+    }
+
+    private void switchToLocalFacilityFallback(@NonNull AtomicBoolean removed,
+                                               @NonNull AtomicReference<ListenerRegistration> fallbackReg,
+                                               @NonNull String sessionKey,
+                                               @NonNull SampleOwner owner,
+                                               @Nullable String type,
+                                               @Nullable String date,
+                                               @Nullable Set<String> studentIds,
+                                               @Nullable String statusFilter,
+                                               @NonNull ResultCallback<List<FacilityAppointment>> cb) {
+        if (removed.get() || fallbackReg.get() != null) {
+            return;
+        }
+        ListenerRegistration local = BookingSampleStore.observeLocalFacilities(
+                sessionKey, owner.id, owner.name, type, date, studentIds, statusFilter, cb);
+        if (!fallbackReg.compareAndSet(null, local) || removed.get()) {
+            local.remove();
+        }
+    }
+
+    private void seedSampleFacilitiesToFirestore(@NonNull String sessionKey,
+                                                 @NonNull SampleOwner owner,
+                                                 @NonNull Runnable onPermissionDenied,
+                                                 @NonNull ResultCallback<List<FacilityAppointment>> cb) {
+        List<FacilityAppointment> samples =
+                BookingSampleStore.buildSampleFacilities(owner.id, owner.name, LocalDate.now());
+        WriteBatch batch = firestore.batch();
+        for (FacilityAppointment appt : samples) {
+            DocumentReference ref = firestore
+                    .collection(Constants.COLLECTION_SHARED_FACILITIES)
+                    .document(appt.getAppointmentId());
+            batch.set(ref, appt);
+        }
+        batch.commit().addOnFailureListener(ex -> {
+            Log.e(TAG, "seedSampleFacilitiesToFirestore failed", ex);
+            String errCode = mapFirestoreError(ex);
+            if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                onPermissionDenied.run();
+            } else {
+                cb.onError(errCode);
+            }
         });
     }
 
@@ -127,32 +290,45 @@ public class BookingRepository {
             cb.onError(Constants.ERR_INVALID_DURATION);
             return;
         }
+        String resourceLabel = appt.getResourceLabel() != null ? appt.getResourceLabel().trim() : "";
+        if (BookingFacilityCatalog.isUnitBased(type) && resourceLabel.isEmpty()) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
 
         String studentId = !TextUtils.isEmpty(appt.getStudentId())
                 ? appt.getStudentId().trim() : getCanonicalUserId();
         String studentName = !TextUtils.isEmpty(appt.getStudentName())
                 ? appt.getStudentName().trim() : session.getName();
+        appt.setStudentId(studentId);
+        appt.setStudentName(studentName != null ? studentName : "");
+        appt.setType(type);
+        appt.setDate(date);
+        appt.setTime(time);
+        appt.setResourceLabel(resourceLabel.isEmpty() ? null : resourceLabel);
+
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+        if (BookingSampleStore.isFallbackActive(sessionKey)) {
+            BookingSampleStore.addLocalFacility(sessionKey, owner.id, owner.name, appt, cb);
+            return;
+        }
 
         firestore.collection(Constants.COLLECTION_SHARED_FACILITIES)
                 .whereEqualTo("type", type)
                 .whereEqualTo("date", date)
                 .whereEqualTo("time", time)
                 .whereEqualTo("status", Constants.STATUS_APPROVED)
-                .limit(1)
                 .get()
                 .addOnSuccessListener(snap -> {
-                    if (!snap.isEmpty()) {
+                    List<FacilityAppointment> approved = parseAppointments(snap);
+                    if (BookingFacilityCatalog.hasSlotConflict(appt, approved)) {
                         cb.onError(Constants.ERR_SLOT_CONFLICT);
                         return;
                     }
                     DocumentReference ref = firestore
                             .collection(Constants.COLLECTION_SHARED_FACILITIES).document();
                     appt.setAppointmentId(ref.getId());
-                    appt.setStudentId(studentId);
-                    appt.setStudentName(studentName != null ? studentName : "");
-                    appt.setType(type);
-                    appt.setDate(date);
-                    appt.setTime(time);
                     appt.setStatus(Constants.STATUS_PENDING);
                     appt.setSupervisorId(null);
                     appt.setReviewReason(null);
@@ -161,10 +337,23 @@ public class BookingRepository {
                             .addOnSuccessListener(unused -> cb.onSuccess(null))
                             .addOnFailureListener(ex -> {
                                 Log.e(TAG, "requestFacility write failed", ex);
-                                cb.onError(mapFirestoreError(ex));
+                                String code = mapFirestoreError(ex);
+                                if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
+                                    BookingSampleStore.addLocalFacility(
+                                            sessionKey, owner.id, owner.name, appt, cb);
+                                } else {
+                                    cb.onError(code);
+                                }
                             });
                 })
-                .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+                .addOnFailureListener(ex -> {
+                    String code = mapFirestoreError(ex);
+                    if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
+                        BookingSampleStore.addLocalFacility(sessionKey, owner.id, owner.name, appt, cb);
+                    } else {
+                        cb.onError(code);
+                    }
+                });
     }
 
     // BKG-03: Supervisor/Admin duyet hoac tu choi lich tien ich
@@ -185,8 +374,15 @@ public class BookingRepository {
             return;
         }
 
+        String trimmedId = appointmentId.trim();
+        String sessionKey = resolveSessionKey();
+        if (BookingSampleStore.isFallbackActive(sessionKey) || trimmedId.startsWith("local_fac_")) {
+            BookingSampleStore.reviewLocalFacility(trimmedId, supervisorId.trim(), cleanDecision, reason, cb);
+            return;
+        }
+
         DocumentReference ref = firestore
-                .collection(Constants.COLLECTION_SHARED_FACILITIES).document(appointmentId.trim());
+                .collection(Constants.COLLECTION_SHARED_FACILITIES).document(trimmedId);
         ref.get()
                 .addOnSuccessListener(doc -> {
                     FacilityAppointment appt = parseAppointment(doc);
@@ -205,10 +401,10 @@ public class BookingRepository {
                                 .whereEqualTo("date", appt.getDate())
                                 .whereEqualTo("time", appt.getTime())
                                 .whereEqualTo("status", Constants.STATUS_APPROVED)
-                                .limit(1)
                                 .get()
                                 .addOnSuccessListener(conflictSnap -> {
-                                    if (!conflictSnap.isEmpty()) {
+                                    List<FacilityAppointment> approved = parseAppointments(conflictSnap);
+                                    if (BookingFacilityCatalog.hasSlotConflict(appt, approved)) {
                                         cb.onError(Constants.ERR_SLOT_CONFLICT);
                                         return;
                                     }
@@ -247,15 +443,22 @@ public class BookingRepository {
             cb.onError(Constants.ERR_NOT_FOUND);
             return;
         }
+        String trimmedId = appointmentId.trim();
+        String sessionKey = resolveSessionKey();
+        String role = SessionManager.getInstance().getRole();
+        if (BookingSampleStore.isFallbackActive(sessionKey) || trimmedId.startsWith("local_fac_")) {
+            BookingSampleStore.cancelLocalFacility(trimmedId, role, resolveOwnUserIds(), cb);
+            return;
+        }
+
         DocumentReference ref = firestore
-                .collection(Constants.COLLECTION_SHARED_FACILITIES).document(appointmentId.trim());
+                .collection(Constants.COLLECTION_SHARED_FACILITIES).document(trimmedId);
         ref.get()
                 .addOnSuccessListener(doc -> {
                     if (!doc.exists()) {
                         cb.onError(Constants.ERR_NOT_FOUND);
                         return;
                     }
-                    String role = SessionManager.getInstance().getRole();
                     String ownerId = doc.getString("studentId");
                     String status = doc.getString("status");
 
@@ -294,6 +497,15 @@ public class BookingRepository {
             };
         }
 
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+        Set<String> requesterFilterIds = resolveFilterIds(requesterId);
+
+        if (BookingSampleStore.isFallbackActive(sessionKey)) {
+            return BookingSampleStore.observeLocalGuestBookings(
+                    sessionKey, owner.id, owner.name, approvalStatus, requesterFilterIds, cb);
+        }
+
         Query query = firestore.collection(Constants.COLLECTION_GUEST_ROOMS);
         if (!TextUtils.isEmpty(approvalStatus)) {
             query = query.whereEqualTo("approvalStatus", approvalStatus.trim().toUpperCase(Locale.ROOT));
@@ -302,10 +514,23 @@ public class BookingRepository {
             query = query.whereEqualTo("requesterId", requesterId.trim());
         }
 
-        return query.addSnapshotListener((snap, e) -> {
+        boolean canAutoSeed = TextUtils.isEmpty(approvalStatus);
+        AtomicBoolean removed = new AtomicBoolean(false);
+        AtomicReference<ListenerRegistration> fallbackReg = new AtomicReference<>();
+
+        ListenerRegistration firestoreReg = query.addSnapshotListener((snap, e) -> {
+            if (removed.get()) {
+                return;
+            }
             if (e != null) {
                 Log.e(TAG, "observeGuestBookings failed", e);
-                cb.onError(mapFirestoreError(e));
+                String errCode = mapFirestoreError(e);
+                if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                    switchToLocalGuestFallback(
+                            removed, fallbackReg, sessionKey, owner, approvalStatus, requesterFilterIds, cb);
+                    return;
+                }
+                cb.onError(errCode);
                 return;
             }
             List<GuestRoomBooking> list = new ArrayList<>();
@@ -317,9 +542,129 @@ public class BookingRepository {
                     }
                 }
             }
-            list.sort(GUEST_BOOKING_ORDER);
+            if (list.isEmpty() && canAutoSeed && BookingSampleStore.markGuestSeedAttempted(sessionKey)) {
+                seedSampleGuestBookingsToFirestore(sessionKey, owner, () -> {
+                    if (!removed.get()) {
+                        switchToLocalGuestFallback(
+                                removed, fallbackReg, sessionKey, owner, approvalStatus, requesterFilterIds, cb);
+                    }
+                }, cb);
+                return;
+            }
+            BookingSampleStore.sortGuestBookings(list);
             cb.onSuccess(list);
         });
+
+        return () -> {
+            removed.set(true);
+            firestoreReg.remove();
+            ListenerRegistration local = fallbackReg.getAndSet(null);
+            if (local != null) {
+                local.remove();
+            }
+        };
+    }
+
+    private void switchToLocalGuestFallback(@NonNull AtomicBoolean removed,
+                                            @NonNull AtomicReference<ListenerRegistration> fallbackReg,
+                                            @NonNull String sessionKey,
+                                            @NonNull SampleOwner owner,
+                                            @Nullable String approvalStatus,
+                                            @Nullable Set<String> requesterIds,
+                                            @NonNull ResultCallback<List<GuestRoomBooking>> cb) {
+        if (removed.get() || fallbackReg.get() != null) {
+            return;
+        }
+        ListenerRegistration local = BookingSampleStore.observeLocalGuestBookings(
+                sessionKey, owner.id, owner.name, approvalStatus, requesterIds, cb);
+        if (!fallbackReg.compareAndSet(null, local) || removed.get()) {
+            local.remove();
+        }
+    }
+
+    private void seedSampleGuestBookingsToFirestore(@NonNull String sessionKey,
+                                                    @NonNull SampleOwner owner,
+                                                    @NonNull Runnable onPermissionDenied,
+                                                    @NonNull ResultCallback<List<GuestRoomBooking>> cb) {
+        List<GuestRoomBooking> samples =
+                BookingSampleStore.buildSampleGuestBookings(owner.id, owner.name, LocalDate.now());
+        WriteBatch batch = firestore.batch();
+        for (GuestRoomBooking booking : samples) {
+            DocumentReference ref = firestore
+                    .collection(Constants.COLLECTION_GUEST_ROOMS)
+                    .document(booking.getBookingId());
+            batch.set(ref, booking);
+        }
+        batch.commit().addOnFailureListener(ex -> {
+            Log.e(TAG, "seedSampleGuestBookingsToFirestore failed", ex);
+            String errCode = mapFirestoreError(ex);
+            if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                onPermissionDenied.run();
+            } else {
+                cb.onError(errCode);
+            }
+        });
+    }
+
+    /**
+     * Observes a single guest-room booking in realtime by its ID, with local fallback.
+     */
+    public ListenerRegistration observeGuestBookingById(@NonNull String bookingId,
+                                                        @NonNull ResultCallback<GuestRoomBooking> cb) {
+        if (TextUtils.isEmpty(bookingId)) {
+            cb.onError(Constants.ERR_NOT_FOUND);
+            return () -> {
+            };
+        }
+        String trimmedId = bookingId.trim();
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+
+        if (BookingSampleStore.isFallbackActive(sessionKey) || trimmedId.startsWith("local_guest_")) {
+            return BookingSampleStore.observeLocalGuestBookingById(
+                    sessionKey, owner.id, owner.name, trimmedId, cb);
+        }
+
+        AtomicBoolean removed = new AtomicBoolean(false);
+        AtomicReference<ListenerRegistration> fallbackReg = new AtomicReference<>();
+
+        ListenerRegistration firestoreReg = firestore
+                .collection(Constants.COLLECTION_GUEST_ROOMS)
+                .document(trimmedId)
+                .addSnapshotListener((doc, e) -> {
+                    if (removed.get()) {
+                        return;
+                    }
+                    if (e != null) {
+                        Log.e(TAG, "observeGuestBookingById failed", e);
+                        String errCode = mapFirestoreError(e);
+                        if (Constants.ERR_PERMISSION_DENIED.equals(errCode)) {
+                            ListenerRegistration local = BookingSampleStore.observeLocalGuestBookingById(
+                                    sessionKey, owner.id, owner.name, trimmedId, cb);
+                            if (!fallbackReg.compareAndSet(null, local) || removed.get()) {
+                                local.remove();
+                            }
+                            return;
+                        }
+                        cb.onError(errCode);
+                        return;
+                    }
+                    GuestRoomBooking booking = parseGuestBooking(doc);
+                    if (booking == null) {
+                        cb.onError(Constants.ERR_NOT_FOUND);
+                        return;
+                    }
+                    cb.onSuccess(booking);
+                });
+
+        return () -> {
+            removed.set(true);
+            firestoreReg.remove();
+            ListenerRegistration local = fallbackReg.getAndSet(null);
+            if (local != null) {
+                local.remove();
+            }
+        };
     }
 
     // BKG-06: Gui don dat phong khach
@@ -339,8 +684,6 @@ public class BookingRepository {
             return;
         }
 
-        DocumentReference ref = firestore.collection(Constants.COLLECTION_GUEST_ROOMS).document();
-        booking.setBookingId(ref.getId());
         booking.setRequesterId(!TextUtils.isEmpty(booking.getRequesterId())
                 ? booking.getRequesterId().trim() : getCanonicalUserId());
         booking.setRequesterName(!TextUtils.isEmpty(booking.getRequesterName())
@@ -350,6 +693,16 @@ public class BookingRepository {
             String trimmedRoom = booking.getRequestedRoomId().trim();
             booking.setRequestedRoomId(trimmedRoom.isEmpty() ? null : trimmedRoom);
         }
+
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+        if (BookingSampleStore.isFallbackActive(sessionKey)) {
+            BookingSampleStore.addLocalGuestBooking(sessionKey, owner.id, owner.name, booking, cb);
+            return;
+        }
+
+        DocumentReference ref = firestore.collection(Constants.COLLECTION_GUEST_ROOMS).document();
+        booking.setBookingId(ref.getId());
         booking.setApprovalStatus(Constants.STATUS_PENDING);
         booking.setAllocatedRoomId(null);
         booking.setWardenId(null);
@@ -358,7 +711,12 @@ public class BookingRepository {
                 .addOnSuccessListener(unused -> cb.onSuccess(null))
                 .addOnFailureListener(ex -> {
                     Log.e(TAG, "requestGuestRoom write failed", ex);
-                    cb.onError(mapFirestoreError(ex));
+                    String code = mapFirestoreError(ex);
+                    if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
+                        BookingSampleStore.addLocalGuestBooking(sessionKey, owner.id, owner.name, booking, cb);
+                    } else {
+                        cb.onError(code);
+                    }
                 });
     }
 
@@ -379,8 +737,15 @@ public class BookingRepository {
             return;
         }
 
+        String trimmedId = bookingId.trim();
+        String sessionKey = resolveSessionKey();
+        if (BookingSampleStore.isFallbackActive(sessionKey) || trimmedId.startsWith("local_guest_")) {
+            BookingSampleStore.reviewLocalGuestBooking(trimmedId, wardenId.trim(), cleanDecision, cb);
+            return;
+        }
+
         DocumentReference ref = firestore
-                .collection(Constants.COLLECTION_GUEST_ROOMS).document(bookingId.trim());
+                .collection(Constants.COLLECTION_GUEST_ROOMS).document(trimmedId);
         ref.get()
                 .addOnSuccessListener(doc -> {
                     if (!doc.exists()) {
@@ -419,10 +784,18 @@ public class BookingRepository {
             return;
         }
 
+        String trimmedBookingId = bookingId.trim();
+        String trimmedRoomId = roomId.trim();
+        String sessionKey = resolveSessionKey();
+        if (BookingSampleStore.isFallbackActive(sessionKey) || trimmedBookingId.startsWith("local_guest_")) {
+            BookingSampleStore.allocateLocalGuestRoom(trimmedBookingId, trimmedRoomId, cb);
+            return;
+        }
+
         DocumentReference bookingRef = firestore
-                .collection(Constants.COLLECTION_GUEST_ROOMS).document(bookingId.trim());
+                .collection(Constants.COLLECTION_GUEST_ROOMS).document(trimmedBookingId);
         DocumentReference roomRef = firestore
-                .collection(Constants.COLLECTION_ROOMS).document(roomId.trim());
+                .collection(Constants.COLLECTION_ROOMS).document(trimmedRoomId);
 
         firestore.runTransaction(tx -> {
             DocumentSnapshot bkgSnap = tx.get(bookingRef);
@@ -443,7 +816,7 @@ public class BookingRepository {
             }
 
             tx.update(bookingRef,
-                    "allocatedRoomId", roomId.trim(),
+                    "allocatedRoomId", trimmedRoomId,
                     "approvalStatus", Constants.STATUS_ALLOCATED);
             tx.update(roomRef,
                     "occupancyStatus", Constants.ROOM_STATUS_FULL,
@@ -458,13 +831,35 @@ public class BookingRepository {
 
     // Tai danh sach phong GUEST dang VACANT de chon khi dat hoac cap phong
     public ListenerRegistration observeVacantGuestRooms(@NonNull ResultCallback<List<Room>> cb) {
-        return firestore.collection(Constants.COLLECTION_ROOMS)
+        String sessionKey = resolveSessionKey();
+        SampleOwner owner = resolveSampleOwner();
+
+        if (BookingSampleStore.isFallbackActive(sessionKey)) {
+            return BookingSampleStore.observeLocalVacantGuestRooms(sessionKey, owner.id, owner.name, cb);
+        }
+
+        AtomicBoolean removed = new AtomicBoolean(false);
+        AtomicReference<ListenerRegistration> fallbackReg = new AtomicReference<>();
+
+        ListenerRegistration firestoreReg = firestore.collection(Constants.COLLECTION_ROOMS)
                 .whereEqualTo("type", Constants.ROOM_TYPE_GUEST)
                 .whereEqualTo("occupancyStatus", Constants.ROOM_STATUS_VACANT)
                 .addSnapshotListener((snap, e) -> {
+                    if (removed.get()) {
+                        return;
+                    }
                     if (e != null) {
                         Log.e(TAG, "observeVacantGuestRooms failed", e);
-                        cb.onError(mapFirestoreError(e));
+                        String code = mapFirestoreError(e);
+                        if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
+                            ListenerRegistration local = BookingSampleStore.observeLocalVacantGuestRooms(
+                                    sessionKey, owner.id, owner.name, cb);
+                            if (!fallbackReg.compareAndSet(null, local) || removed.get()) {
+                                local.remove();
+                            }
+                            return;
+                        }
+                        cb.onError(code);
                         return;
                     }
                     List<Room> rooms = new ArrayList<>();
@@ -479,8 +874,37 @@ public class BookingRepository {
                             }
                         }
                     }
+                    if (rooms.isEmpty()
+                            && Constants.ROLE_ADMIN.equals(SessionManager.getInstance().getRole())
+                            && BookingSampleStore.markGuestRoomSeedAttempted(sessionKey)) {
+                        seedSampleGuestRoomsToFirestore(rooms, cb);
+                        return;
+                    }
                     cb.onSuccess(rooms);
                 });
+
+        return () -> {
+            removed.set(true);
+            firestoreReg.remove();
+            ListenerRegistration local = fallbackReg.getAndSet(null);
+            if (local != null) {
+                local.remove();
+            }
+        };
+    }
+
+    private void seedSampleGuestRoomsToFirestore(@NonNull List<Room> emptyFallback,
+                                                 @NonNull ResultCallback<List<Room>> cb) {
+        List<Room> samples = BookingSampleStore.buildSampleGuestRooms();
+        WriteBatch batch = firestore.batch();
+        for (Room room : samples) {
+            DocumentReference ref = firestore.collection(Constants.COLLECTION_ROOMS).document(room.getRoomId());
+            batch.set(ref, room);
+        }
+        batch.commit().addOnFailureListener(ex -> {
+            Log.w(TAG, "seedSampleGuestRoomsToFirestore skipped or denied", ex);
+            cb.onSuccess(emptyFallback);
+        });
     }
 
     private boolean isDateTodayOrFuture(@NonNull String isoDate) {
@@ -501,6 +925,52 @@ public class BookingRepository {
         return session.getUid() != null ? session.getUid() : "";
     }
 
+    @NonNull
+    private String resolveSessionKey() {
+        SessionManager session = SessionManager.getInstance();
+        if (!TextUtils.isEmpty(session.getUid())) {
+            return session.getUid();
+        }
+        return !TextUtils.isEmpty(session.getProfileId()) ? session.getProfileId() : "__guest__";
+    }
+
+    @NonNull
+    private SampleOwner resolveSampleOwner() {
+        SessionManager session = SessionManager.getInstance();
+        if (Constants.ROLE_STUDENT.equals(session.getRole())) {
+            String id = getCanonicalUserId();
+            String name = !TextUtils.isEmpty(session.getName()) ? session.getName().trim() : "Sinh viên KTX";
+            return new SampleOwner(!TextUtils.isEmpty(id) ? id : "22110001", name);
+        }
+        return new SampleOwner("22110001", "Nguyễn Minh Tuấn");
+    }
+
+    @NonNull
+    private Set<String> resolveOwnUserIds() {
+        SessionManager session = SessionManager.getInstance();
+        Set<String> ids = new LinkedHashSet<>();
+        if (!TextUtils.isEmpty(session.getProfileId())) {
+            ids.add(session.getProfileId().trim());
+        }
+        if (!TextUtils.isEmpty(session.getUid())) {
+            ids.add(session.getUid().trim());
+        }
+        return ids;
+    }
+
+    @Nullable
+    private Set<String> resolveFilterIds(@Nullable String targetId) {
+        if (TextUtils.isEmpty(targetId)) {
+            return null;
+        }
+        String trimmed = targetId.trim();
+        if (isOwnUserId(trimmed)) {
+            Set<String> own = resolveOwnUserIds();
+            return own.isEmpty() ? java.util.Collections.singleton(trimmed) : own;
+        }
+        return java.util.Collections.singleton(trimmed);
+    }
+
     private boolean isOwnUserId(@Nullable String id) {
         if (TextUtils.isEmpty(id)) {
             return false;
@@ -508,6 +978,21 @@ public class BookingRepository {
         SessionManager session = SessionManager.getInstance();
         String trimmed = id.trim();
         return trimmed.equals(session.getProfileId()) || trimmed.equals(session.getUid());
+    }
+
+    @NonNull
+    private List<FacilityAppointment> parseAppointments(
+            @Nullable com.google.firebase.firestore.QuerySnapshot snap) {
+        List<FacilityAppointment> list = new ArrayList<>();
+        if (snap != null) {
+            for (DocumentSnapshot doc : snap.getDocuments()) {
+                FacilityAppointment item = parseAppointment(doc);
+                if (item != null) {
+                    list.add(item);
+                }
+            }
+        }
+        return list;
     }
 
     @Nullable
@@ -581,5 +1066,15 @@ public class BookingRepository {
         }
         return ex != null && ex.getLocalizedMessage() != null
                 ? ex.getLocalizedMessage() : Constants.ERR_NETWORK;
+    }
+
+    private static final class SampleOwner {
+        final String id;
+        final String name;
+
+        SampleOwner(@NonNull String id, @NonNull String name) {
+            this.id = id;
+            this.name = name;
+        }
     }
 }

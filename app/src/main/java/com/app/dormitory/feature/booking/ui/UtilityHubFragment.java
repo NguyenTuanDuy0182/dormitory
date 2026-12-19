@@ -1,12 +1,15 @@
 package com.app.dormitory.feature.booking.ui;
 
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.app.dormitory.MainActivity;
@@ -15,21 +18,17 @@ import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgFragmentUtilityHubBinding;
 import com.app.dormitory.feature.ops.ui.ComplaintListFragment;
-import com.google.android.material.tabs.TabLayout;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class UtilityHubFragment extends Fragment {
 
     public static final String TAB_KEY_FACILITIES = "facilities";
     public static final String TAB_KEY_APPROVE_FACILITIES = "approve_facilities";
-    public static final String TAB_KEY_GUEST_ROOMS = "guest_rooms";
     public static final String TAB_KEY_COMPLAINTS = "complaints";
+    private static final String KEY_CURRENT_TAB = "current_tab_key";
 
     private BkgFragmentUtilityHubBinding binding;
-    private final List<String> tabKeys = new ArrayList<>();
     private String currentTabKey = TAB_KEY_FACILITIES;
+    private boolean canApproveFacility = false;
 
     @Nullable
     @Override
@@ -56,63 +55,70 @@ public class UtilityHubFragment extends Fragment {
         });
 
         String role = SessionManager.getInstance().getRole();
-        boolean canApproveFacility = Constants.ROLE_SUPERVISOR.equals(role)
+        canApproveFacility = Constants.ROLE_SUPERVISOR.equals(role)
                 || Constants.ROLE_ADMIN.equals(role);
+        binding.tabUtilityApprove.setVisibility(canApproveFacility ? View.VISIBLE : View.GONE);
 
-        tabKeys.clear();
-        binding.tabUtilityHub.removeAllTabs();
-
-        addTab(TAB_KEY_FACILITIES, R.string.bkg_tab_facilities);
-        if (canApproveFacility) {
-            addTab(TAB_KEY_APPROVE_FACILITIES, R.string.bkg_tab_approve_facilities);
-        }
-        addTab(TAB_KEY_GUEST_ROOMS, R.string.bkg_tab_guest_rooms);
-        addTab(TAB_KEY_COMPLAINTS, R.string.bkg_tab_complaints);
-
-        if (Constants.ROLE_MAINTENANCE.equals(role)) {
+        if (savedInstanceState != null) {
+            currentTabKey = savedInstanceState.getString(KEY_CURRENT_TAB, TAB_KEY_FACILITIES);
+        } else if (Constants.ROLE_MAINTENANCE.equals(role)) {
             currentTabKey = TAB_KEY_COMPLAINTS;
         }
+        if (TAB_KEY_APPROVE_FACILITIES.equals(currentTabKey) && !canApproveFacility) {
+            currentTabKey = TAB_KEY_FACILITIES;
+        }
 
-        binding.tabUtilityHub.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override
-            public void onTabSelected(TabLayout.Tab tab) {
-                int pos = tab.getPosition();
-                if (pos >= 0 && pos < tabKeys.size()) {
-                    switchChild(tabKeys.get(pos));
-                }
+        binding.tabUtilityFacilities.setOnClickListener(v -> {
+            if (!TAB_KEY_FACILITIES.equals(currentTabKey)) {
+                selectTabByKey(TAB_KEY_FACILITIES);
             }
-
-            @Override
-            public void onTabUnselected(TabLayout.Tab tab) {
+        });
+        binding.tabUtilityApprove.setOnClickListener(v -> {
+            if (canApproveFacility && !TAB_KEY_APPROVE_FACILITIES.equals(currentTabKey)) {
+                selectTabByKey(TAB_KEY_APPROVE_FACILITIES);
             }
-
-            @Override
-            public void onTabReselected(TabLayout.Tab tab) {
+        });
+        binding.tabUtilityComplaints.setOnClickListener(v -> {
+            if (!TAB_KEY_COMPLAINTS.equals(currentTabKey)) {
+                selectTabByKey(TAB_KEY_COMPLAINTS);
             }
         });
 
         selectTabByKey(currentTabKey);
     }
 
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_CURRENT_TAB, currentTabKey);
+    }
+
     public void selectTabByKey(@NonNull String key) {
-        currentTabKey = key;
+        currentTabKey = (TAB_KEY_APPROVE_FACILITIES.equals(key) && !canApproveFacility)
+                ? TAB_KEY_FACILITIES : key;
         if (binding == null) {
             return;
         }
-        int idx = tabKeys.indexOf(key);
-        if (idx < 0) {
-            idx = 0;
-        }
-        TabLayout.Tab tab = binding.tabUtilityHub.getTabAt(idx);
-        if (tab != null && !tab.isSelected()) {
-            tab.select();
-        }
-        switchChild(tabKeys.get(idx));
+        applyTabUi(currentTabKey);
+        switchChild(currentTabKey);
     }
 
-    private void addTab(@NonNull String key, int labelRes) {
-        tabKeys.add(key);
-        binding.tabUtilityHub.addTab(binding.tabUtilityHub.newTab().setText(labelRes));
+    private void applyTabUi(@NonNull String key) {
+        int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
+
+        styleSegment(binding.tabUtilityFacilities, TAB_KEY_FACILITIES.equals(key), activeColor, inactiveColor);
+        if (canApproveFacility) {
+            styleSegment(binding.tabUtilityApprove,
+                    TAB_KEY_APPROVE_FACILITIES.equals(key), activeColor, inactiveColor);
+        }
+        styleSegment(binding.tabUtilityComplaints, TAB_KEY_COMPLAINTS.equals(key), activeColor, inactiveColor);
+    }
+
+    private void styleSegment(@NonNull TextView tab, boolean active, int activeColor, int inactiveColor) {
+        tab.setBackgroundResource(active ? R.drawable.bg_segment_active : 0);
+        tab.setTextColor(active ? activeColor : inactiveColor);
+        tab.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private void switchChild(@NonNull String key) {
@@ -120,8 +126,6 @@ public class UtilityHubFragment extends Fragment {
         Fragment child;
         if (TAB_KEY_APPROVE_FACILITIES.equals(key)) {
             child = new ApproveFacilityFragment();
-        } else if (TAB_KEY_GUEST_ROOMS.equals(key)) {
-            child = new GuestRoomListFragment();
         } else if (TAB_KEY_COMPLAINTS.equals(key)) {
             child = ComplaintListFragment.newInstance(true);
         } else {
