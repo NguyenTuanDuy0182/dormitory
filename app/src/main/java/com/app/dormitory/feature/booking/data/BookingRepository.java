@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +36,11 @@ public class BookingRepository {
 
     private static final String TAG = "BookingRepository";
     private static final String TIME_REGEX = "^([01]\\d|2[0-3]):[0-5]\\d$";
+    private static final Comparator<FacilityAppointment> FACILITY_ORDER =
+            Comparator.comparing(FacilityAppointment::getDate)
+                    .thenComparing(FacilityAppointment::getTime);
+    private static final Comparator<GuestRoomBooking> GUEST_BOOKING_ORDER =
+            Comparator.comparing(GuestRoomBooking::getBookingDate).reversed();
     private static final Set<String> VALID_FACILITY_TYPES = new HashSet<>(Arrays.asList(
             Constants.FACILITY_GYM,
             Constants.FACILITY_LAUNDRY,
@@ -53,9 +59,7 @@ public class BookingRepository {
                                                   @Nullable String date,
                                                   @Nullable String studentId,
                                                   @NonNull ResultCallback<List<FacilityAppointment>> cb) {
-        Query query = firestore.collection(Constants.COLLECTION_SHARED_FACILITIES)
-                .orderBy("date")
-                .orderBy("time");
+        Query query = firestore.collection(Constants.COLLECTION_SHARED_FACILITIES);
         if (!TextUtils.isEmpty(type)) {
             query = query.whereEqualTo("type", type.trim().toUpperCase(Locale.ROOT));
         }
@@ -66,36 +70,22 @@ public class BookingRepository {
             query = query.whereEqualTo("studentId", studentId.trim());
         }
 
-        return query.addSnapshotListener((snap, e) -> {
-            if (e != null) {
-                Log.e(TAG, "observeFacilities failed", e);
-                cb.onError(mapFirestoreError(e));
-                return;
-            }
-            List<FacilityAppointment> list = new ArrayList<>();
-            if (snap != null) {
-                for (DocumentSnapshot doc : snap.getDocuments()) {
-                    FacilityAppointment appt = parseAppointment(doc);
-                    if (appt != null) {
-                        list.add(appt);
-                    }
-                }
-            }
-            cb.onSuccess(list);
-        });
+        return observeFacilityQuery(query, cb);
     }
 
     // Theo doi rieng cac lich tien ich dang PENDING de Supervisor/Admin duyet
     public ListenerRegistration observePendingFacilities(
             @NonNull ResultCallback<List<FacilityAppointment>> cb) {
         Query query = firestore.collection(Constants.COLLECTION_SHARED_FACILITIES)
-                .whereEqualTo("status", Constants.STATUS_PENDING)
-                .orderBy("date")
-                .orderBy("time");
+                .whereEqualTo("status", Constants.STATUS_PENDING);
+        return observeFacilityQuery(query, cb);
+    }
 
+    private ListenerRegistration observeFacilityQuery(
+            @NonNull Query query, @NonNull ResultCallback<List<FacilityAppointment>> cb) {
         return query.addSnapshotListener((snap, e) -> {
             if (e != null) {
-                Log.e(TAG, "observePendingFacilities failed", e);
+                Log.e(TAG, "Facility schedule query failed", e);
                 cb.onError(mapFirestoreError(e));
                 return;
             }
@@ -103,11 +93,13 @@ public class BookingRepository {
             if (snap != null) {
                 for (DocumentSnapshot doc : snap.getDocuments()) {
                     FacilityAppointment appt = parseAppointment(doc);
-                    if (appt != null) {
+                    if (appt != null && appt.getDate() != null && appt.getTime() != null) {
                         list.add(appt);
                     }
                 }
             }
+            // Sort after applying Firestore equality filters so the list needs no composite index.
+            list.sort(FACILITY_ORDER);
             cb.onSuccess(list);
         });
     }
@@ -302,8 +294,7 @@ public class BookingRepository {
             };
         }
 
-        Query query = firestore.collection(Constants.COLLECTION_GUEST_ROOMS)
-                .orderBy("bookingDate", Query.Direction.DESCENDING);
+        Query query = firestore.collection(Constants.COLLECTION_GUEST_ROOMS);
         if (!TextUtils.isEmpty(approvalStatus)) {
             query = query.whereEqualTo("approvalStatus", approvalStatus.trim().toUpperCase(Locale.ROOT));
         }
@@ -321,11 +312,12 @@ public class BookingRepository {
             if (snap != null) {
                 for (DocumentSnapshot doc : snap.getDocuments()) {
                     GuestRoomBooking booking = parseGuestBooking(doc);
-                    if (booking != null) {
+                    if (booking != null && booking.getBookingDate() != null) {
                         list.add(booking);
                     }
                 }
             }
+            list.sort(GUEST_BOOKING_ORDER);
             cb.onSuccess(list);
         });
     }

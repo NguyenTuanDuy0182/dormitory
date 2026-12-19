@@ -114,12 +114,14 @@ public class ApproveFacilityFragment extends Fragment {
                 List<FacilityAppointment> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 adapter.submitList(list);
+                binding.tvApproveEmpty.setText(R.string.bkg_empty_pending_facilities);
                 binding.tvApproveEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbApproveLoading.setVisibility(View.GONE);
-                Toast.makeText(requireContext(),
-                        resource.getMessage() != null ? resource.getMessage() : "Lỗi tải danh sách chờ duyệt.",
-                        Toast.LENGTH_LONG).show();
+                adapter.submitList(Collections.emptyList());
+                binding.tvApproveEmpty.setText(Constants.ERR_PERMISSION_DENIED.equals(resource.getMessage())
+                        ? R.string.bkg_error_load_permission : R.string.bkg_error_load);
+                binding.tvApproveEmpty.setVisibility(View.VISIBLE);
             }
         });
 

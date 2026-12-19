@@ -114,13 +114,14 @@ public class GuestRoomListFragment extends Fragment {
                 List<GuestRoomBooking> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 adapter.submitList(list);
+                binding.tvGuestEmpty.setText(R.string.bkg_empty_guest_rooms);
                 binding.tvGuestEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbGuestLoading.setVisibility(View.GONE);
-                String msg = Constants.ERR_FAILED_PRECONDITION.equals(resource.getMessage())
-                        ? "Thiếu Composite Index Firestore (approvalStatus + bookingDate)."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Lỗi tải đơn phòng khách.");
-                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
+                adapter.submitList(Collections.emptyList());
+                binding.tvGuestEmpty.setText(Constants.ERR_PERMISSION_DENIED.equals(resource.getMessage())
+                        ? R.string.bkg_error_load_permission : R.string.bkg_error_load);
+                binding.tvGuestEmpty.setVisibility(View.VISIBLE);
             }
         });
     }

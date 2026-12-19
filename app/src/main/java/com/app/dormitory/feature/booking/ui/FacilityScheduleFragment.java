@@ -154,13 +154,14 @@ public class FacilityScheduleFragment extends Fragment {
                 List<FacilityAppointment> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 adapter.submitList(list);
+                binding.tvFacilitiesEmpty.setText(R.string.bkg_empty_facilities);
                 binding.tvFacilitiesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbFacilitiesLoading.setVisibility(View.GONE);
-                String msg = Constants.ERR_FAILED_PRECONDITION.equals(resource.getMessage())
-                        ? "Thiếu Composite Index Firestore (type + date + time)."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Không thể tải lịch tiện ích.");
-                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
+                adapter.submitList(Collections.emptyList());
+                binding.tvFacilitiesEmpty.setText(Constants.ERR_PERMISSION_DENIED.equals(resource.getMessage())
+                        ? R.string.bkg_error_load_permission : R.string.bkg_error_load);
+                binding.tvFacilitiesEmpty.setVisibility(View.VISIBLE);
             }
         });
 

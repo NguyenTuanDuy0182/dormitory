@@ -50,6 +50,8 @@
     <string name="bkg_empty_facilities">Chưa có lịch đặt tiện ích nào.</string>
     <string name="bkg_empty_pending_facilities">Không có lịch tiện ích nào chờ duyệt.</string>
     <string name="bkg_empty_guest_rooms">Chưa có đơn đặt phòng khách nào.</string>
+    <string name="bkg_error_load">Không thể tải danh sách. Vui lòng kiểm tra kết nối rồi mở lại tab.</string>
+    <string name="bkg_error_load_permission">Tài khoản của bạn không có quyền xem danh sách này.</string>
     <string name="bkg_confirm_cancel_title">Xác nhận hủy lịch</string>
     <string name="bkg_confirm_cancel_message">Bạn có chắc muốn hủy lịch tiện ích đang chờ duyệt này không?</string>
 </resources>
