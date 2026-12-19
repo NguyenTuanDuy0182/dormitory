@@ -184,16 +184,35 @@
                             android:textSize="14sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_collect_penalty"
+                    <FrameLayout
+                        android:id="@+id/layout_collect_penalty"
                         android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginTop="14dp"
-                        android:text="@string/fin_btn_collect_penalty"
-                        android:textColor="@color/white"
-                        android:textStyle="bold"
-                        app:backgroundTint="@color/btn_green"
-                        app:cornerRadius="12dp" />
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_collect_penalty"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:stateListAnimator="@null"
+                            android:text="@string/fin_btn_collect_penalty"
+                            android:textColor="@color/white"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/btn_green"
+                            app:cornerRadius="8dp" />
+
+                        <ProgressBar
+                            android:id="@+id/pb_collect_penalty"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:elevation="4dp"
+                            android:indeterminateTint="@color/white"
+                            android:visibility="gone" />
+                    </FrameLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_edit_waive_penalty"
@@ -201,10 +220,13 @@
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="10dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="@string/fin_btn_edit_waive"
                         android:textColor="@color/primary_blue"
+                        android:textSize="15sp"
                         android:textStyle="bold"
-                        app:cornerRadius="12dp"
+                        app:cornerRadius="8dp"
                         app:strokeColor="@color/primary_blue" />
                 </LinearLayout>
             </LinearLayout>
