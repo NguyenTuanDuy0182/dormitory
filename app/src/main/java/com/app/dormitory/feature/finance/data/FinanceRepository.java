@@ -21,8 +21,6 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
-import com.google.firebase.firestore.SetOptions;
-import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,9 +44,6 @@ public class FinanceRepository {
     ));
 
     private final FirebaseFirestore firestore;
-    private final Set<String> attemptedFeeSeeds = Collections.synchronizedSet(new HashSet<>());
-    private final Set<String> attemptedPenaltySeeds = Collections.synchronizedSet(new HashSet<>());
-    private final Set<String> syncedSampleFeeDocs = Collections.synchronizedSet(new HashSet<>());
 
     public FinanceRepository() {
         this.firestore = FirebaseProvider.getInstance().getFirestore();
@@ -87,7 +82,6 @@ public class FinanceRepository {
             query = firestore.collection(Constants.COLLECTION_FEES);
         }
 
-        String seedKey = buildSeedKey(distinctIds);
         AtomicBoolean removed = new AtomicBoolean(false);
 
         ListenerRegistration firestoreReg = query.addSnapshotListener((snap, e) -> {
@@ -110,13 +104,7 @@ public class FinanceRepository {
                 }
             }
 
-            if (fees.isEmpty() && TextUtils.isEmpty(status) && attemptedFeeSeeds.add(seedKey)) {
-                seedSampleFeesToFirestore(distinctIds, removed, cb);
-                return;
-            }
-
-            syncLegacySampleFeesToFirestore(fees);
-            FinanceSampleStore.sortFees(fees);
+            sortFees(fees);
             cb.onSuccess(filterFeesByStatus(fees, status));
         });
 
@@ -126,7 +114,7 @@ public class FinanceRepository {
         };
     }
 
-    // Doc chi tiet 1 hoa don phi tu Firestore (bo sung roomId / thong tin SV va chi tiet hoa don mau neu thieu)
+    // Doc chi tiet 1 hoa don phi tu Firestore (bo sung roomId / thong tin SV neu thieu)
     public void getFeeById(@NonNull String feeId, @NonNull ResultCallback<Fee> cb) {
         firestore.collection(Constants.COLLECTION_FEES)
                 .document(feeId)
@@ -139,13 +127,8 @@ public class FinanceRepository {
                     }
                     boolean needsStudentLookup = !TextUtils.isEmpty(fee.getStudentId())
                             && (TextUtils.isEmpty(fee.getRoomId())
-                            || TextUtils.isEmpty(fee.getStudentName())
-                            || fee.getFeeId().startsWith("sample_fee_"));
+                            || TextUtils.isEmpty(fee.getStudentName()));
                     if (!needsStudentLookup) {
-                        if (FinanceSampleStore.enrichLegacySampleFee(fee, null)
-                                && syncedSampleFeeDocs.add(fee.getFeeId())) {
-                            persistUpdatedSampleFee(fee);
-                        }
                         cb.onSuccess(fee);
                         return;
                     }
@@ -157,19 +140,14 @@ public class FinanceRepository {
                             if (TextUtils.isEmpty(fee.getStudentName()) && !TextUtils.isEmpty(name)) {
                                 fee.setStudentName(name);
                             }
-                            if (FinanceSampleStore.enrichLegacySampleFee(fee, roomId)
-                                    && syncedSampleFeeDocs.add(fee.getFeeId())) {
-                                persistUpdatedSampleFee(fee);
+                            if (TextUtils.isEmpty(fee.getRoomId()) && !TextUtils.isEmpty(roomId)) {
+                                fee.setRoomId(roomId.trim());
                             }
                             cb.onSuccess(fee);
                         }
 
                         @Override
                         public void onError(@NonNull String errorMessage) {
-                            if (FinanceSampleStore.enrichLegacySampleFee(fee, null)
-                                    && syncedSampleFeeDocs.add(fee.getFeeId())) {
-                                persistUpdatedSampleFee(fee);
-                            }
                             cb.onSuccess(fee);
                         }
                     });
@@ -231,7 +209,7 @@ public class FinanceRepository {
                     fee.setRoomId(studentRoomId);
                 }
                 if (TextUtils.isEmpty(fee.getBuilding()) && !TextUtils.isEmpty(fee.getRoomId())) {
-                    fee.setBuilding(FinanceSampleStore.inferBuilding(fee.getRoomId()));
+                    fee.setBuilding(inferBuilding(fee.getRoomId()));
                 }
                 if (TextUtils.isEmpty(fee.getAmountInWords())) {
                     fee.setAmountInWords(FormatUtils.formatAmountInWords(fee.getAmount()));
@@ -437,7 +415,6 @@ public class FinanceRepository {
                     .orderBy("date", Query.Direction.DESCENDING);
         }
 
-        String seedKey = buildSeedKey(distinctIds);
         AtomicBoolean removed = new AtomicBoolean(false);
 
         ListenerRegistration firestoreReg = query.addSnapshotListener((snap, e) -> {
@@ -460,12 +437,7 @@ public class FinanceRepository {
                 }
             }
 
-            if (list.isEmpty() && TextUtils.isEmpty(status) && attemptedPenaltySeeds.add(seedKey)) {
-                seedSamplePenaltiesToFirestore(distinctIds, removed, cb);
-                return;
-            }
-
-            FinanceSampleStore.sortPenalties(list);
+            sortPenalties(list);
             cb.onSuccess(filterPenaltiesByStatus(list, status));
         });
 
@@ -691,173 +663,22 @@ public class FinanceRepository {
                 .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
     }
 
-    // Dong bo chi tiet hoa don thuc te cho cac hoa don mau da co san trong Firestore
-    private void syncLegacySampleFeesToFirestore(@NonNull List<Fee> fees) {
-        if (fees.isEmpty()) {
-            return;
-        }
-        Set<String> existingIds = new HashSet<>();
-        for (Fee fee : fees) {
-            if (!TextUtils.isEmpty(fee.getFeeId())) {
-                existingIds.add(fee.getFeeId());
-            }
-        }
-
-        WriteBatch batch = firestore.batch();
-        int pendingWrites = 0;
-        long now = System.currentTimeMillis();
-
-        for (Fee fee : fees) {
-            String feeId = fee.getFeeId();
-            if (TextUtils.isEmpty(feeId)) {
-                continue;
-            }
-            if (FinanceSampleStore.enrichLegacySampleFee(fee, null)
-                    && syncedSampleFeeDocs.add(feeId)) {
-                DocumentReference ref = firestore.collection(Constants.COLLECTION_FEES).document(feeId);
-                batch.set(ref, fee, SetOptions.merge());
-                batch.update(ref,
-                        "dueDate", FieldValue.delete(),
-                        "dueNotice", FieldValue.delete(),
-                        "collectedNote", FieldValue.delete());
-                pendingWrites++;
-            }
-
-            if (feeId.startsWith("sample_fee_utility_") && !TextUtils.isEmpty(fee.getStudentId())) {
-                String suffix = feeId.substring("sample_fee_utility_".length());
-                String electricId = "sample_fee_electric_" + suffix;
-                if (!existingIds.contains(electricId) && syncedSampleFeeDocs.add(electricId)) {
-                    Fee electricFee = FinanceSampleStore.buildSampleElectricFee(
-                            fee.getStudentId(),
-                            fee.getStudentName() != null ? fee.getStudentName() : "Sinh viên KTX",
-                            fee.getRoomId(),
-                            now
-                    );
-                    electricFee.setFeeId(electricId);
-                    DocumentReference elecRef = firestore.collection(Constants.COLLECTION_FEES)
-                            .document(electricId);
-                    batch.set(elecRef, electricFee);
-                    pendingWrites++;
-                }
-            }
-        }
-
-        if (pendingWrites > 0) {
-            batch.commit().addOnFailureListener(ex ->
-                    Log.w(TAG, "syncLegacySampleFeesToFirestore skipped/failed", ex));
-        }
+    private void sortFees(@NonNull List<Fee> list) {
+        list.sort((a, b) -> Long.compare(b.getCreatedTimeMillis(), a.getCreatedTimeMillis()));
     }
 
-    private void persistUpdatedSampleFee(@NonNull Fee fee) {
-        DocumentReference ref = firestore.collection(Constants.COLLECTION_FEES)
-                .document(fee.getFeeId());
-        WriteBatch batch = firestore.batch();
-        batch.set(ref, fee, SetOptions.merge());
-        batch.update(ref,
-                "dueDate", FieldValue.delete(),
-                "dueNotice", FieldValue.delete(),
-                "collectedNote", FieldValue.delete());
-        batch.commit().addOnFailureListener(ex ->
-                Log.w(TAG, "persistUpdatedSampleFee skipped/failed", ex));
+    private void sortPenalties(@NonNull List<Penalty> list) {
+        list.sort((a, b) -> Long.compare(b.getDateTimeMillis(), a.getDateTimeMillis()));
     }
 
-    private void seedSampleFeesToFirestore(@NonNull List<String> distinctIds,
-                                           @NonNull AtomicBoolean removed,
-                                           @NonNull ResultCallback<List<Fee>> cb) {
-        resolveTargetStudentForSeed(distinctIds, (studentId, studentName, roomId) -> {
-            if (removed.get()) {
-                return;
-            }
-            List<Fee> samples = FinanceSampleStore.buildSampleFees(studentId, studentName, roomId);
-            WriteBatch batch = firestore.batch();
-            for (Fee fee : samples) {
-                DocumentReference ref = firestore.collection(Constants.COLLECTION_FEES)
-                        .document(fee.getFeeId());
-                batch.set(ref, fee);
-            }
-            batch.commit()
-                    .addOnFailureListener(ex -> {
-                        Log.e(TAG, "seedSampleFeesToFirestore failed", ex);
-                        if (!removed.get()) {
-                            cb.onError(mapFirestoreError(ex));
-                        }
-                    });
-        });
-    }
-
-    private void seedSamplePenaltiesToFirestore(@NonNull List<String> distinctIds,
-                                                @NonNull AtomicBoolean removed,
-                                                @NonNull ResultCallback<List<Penalty>> cb) {
-        resolveTargetStudentForSeed(distinctIds, (studentId, studentName, roomId) -> {
-            if (removed.get()) {
-                return;
-            }
-            List<Penalty> samples = FinanceSampleStore.buildSamplePenalties(studentId, studentName);
-            WriteBatch batch = firestore.batch();
-            for (Penalty penalty : samples) {
-                DocumentReference ref = firestore.collection(Constants.COLLECTION_PENALTIES)
-                        .document(penalty.getPenaltyId());
-                batch.set(ref, penalty);
-            }
-            batch.commit()
-                    .addOnFailureListener(ex -> {
-                        Log.e(TAG, "seedSamplePenaltiesToFirestore failed", ex);
-                        if (!removed.get()) {
-                            cb.onError(mapFirestoreError(ex));
-                        }
-                    });
-        });
-    }
-
-    private interface SeedTargetConsumer {
-        void accept(@NonNull String studentId, @NonNull String studentName, @Nullable String roomId);
-    }
-
-    private void resolveTargetStudentForSeed(@NonNull List<String> distinctIds,
-                                             @NonNull SeedTargetConsumer consumer) {
-        SessionManager session = SessionManager.getInstance();
-        if (!distinctIds.isEmpty()) {
-            String canonicalId = !TextUtils.isEmpty(session.getProfileId())
-                    ? session.getProfileId() : distinctIds.get(0);
-            String name = !TextUtils.isEmpty(session.getName())
-                    ? session.getName() : "Sinh viên KTX";
-            resolveStudent(canonicalId, new ResultCallback<DocumentSnapshot>() {
-                @Override
-                public void onSuccess(DocumentSnapshot studentDoc) {
-                    consumer.accept(canonicalId, name, studentDoc.getString("roomId"));
-                }
-
-                @Override
-                public void onError(@NonNull String errorMessage) {
-                    consumer.accept(canonicalId, name, null);
-                }
-            });
-            return;
+    @NonNull
+    private String inferBuilding(@Nullable String roomId) {
+        if (TextUtils.isEmpty(roomId)) {
+            return "";
         }
-
-        firestore.collection(Constants.COLLECTION_STUDENTS)
-                .limit(1)
-                .get()
-                .addOnSuccessListener(snap -> {
-                    String studentId = "22110001";
-                    String studentName = "Nguyễn Minh Tuấn";
-                    String roomId = null;
-                    if (snap != null && !snap.isEmpty()) {
-                        DocumentSnapshot doc = snap.getDocuments().get(0);
-                        String docStuId = doc.getString("studentId");
-                        studentId = !TextUtils.isEmpty(docStuId) ? docStuId : doc.getId();
-                        String docName = doc.getString("name");
-                        if (!TextUtils.isEmpty(docName)) {
-                            studentName = docName;
-                        }
-                        roomId = doc.getString("roomId");
-                    }
-                    consumer.accept(studentId, studentName, roomId);
-                })
-                .addOnFailureListener(ex -> {
-                    Log.w(TAG, "Fallback seed target student used", ex);
-                    consumer.accept("22110001", "Nguyễn Minh Tuấn", null);
-                });
+        String trimmed = roomId.trim();
+        int dashIdx = trimmed.indexOf('-');
+        return dashIdx > 0 ? trimmed.substring(0, dashIdx) : trimmed;
     }
 
     @NonNull
@@ -934,11 +755,6 @@ public class FinanceRepository {
             }
         }
         return new ArrayList<>(set);
-    }
-
-    @NonNull
-    private String buildSeedKey(@NonNull List<String> distinctIds) {
-        return distinctIds.isEmpty() ? "__staff__" : TextUtils.join(",", distinctIds);
     }
 
     private boolean areAllOwnStudentIds(@NonNull List<String> studentIds) {
