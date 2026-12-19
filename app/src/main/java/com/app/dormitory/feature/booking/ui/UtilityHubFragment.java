@@ -57,7 +57,7 @@ public class UtilityHubFragment extends Fragment {
         String role = SessionManager.getInstance().getRole();
         canApproveFacility = Constants.ROLE_SUPERVISOR.equals(role)
                 || Constants.ROLE_ADMIN.equals(role);
-        binding.tabUtilityApprove.setVisibility(canApproveFacility ? View.VISIBLE : View.GONE);
+        binding.tabBoxUtilityApprove.setVisibility(canApproveFacility ? View.VISIBLE : View.GONE);
 
         if (savedInstanceState != null) {
             currentTabKey = savedInstanceState.getString(KEY_CURRENT_TAB, TAB_KEY_FACILITIES);
@@ -68,17 +68,17 @@ public class UtilityHubFragment extends Fragment {
             currentTabKey = TAB_KEY_FACILITIES;
         }
 
-        binding.tabUtilityFacilities.setOnClickListener(v -> {
+        binding.tabBoxUtilityFacilities.setOnClickListener(v -> {
             if (!TAB_KEY_FACILITIES.equals(currentTabKey)) {
                 selectTabByKey(TAB_KEY_FACILITIES);
             }
         });
-        binding.tabUtilityApprove.setOnClickListener(v -> {
+        binding.tabBoxUtilityApprove.setOnClickListener(v -> {
             if (canApproveFacility && !TAB_KEY_APPROVE_FACILITIES.equals(currentTabKey)) {
                 selectTabByKey(TAB_KEY_APPROVE_FACILITIES);
             }
         });
-        binding.tabUtilityComplaints.setOnClickListener(v -> {
+        binding.tabBoxUtilityComplaints.setOnClickListener(v -> {
             if (!TAB_KEY_COMPLAINTS.equals(currentTabKey)) {
                 selectTabByKey(TAB_KEY_COMPLAINTS);
             }
@@ -106,19 +106,23 @@ public class UtilityHubFragment extends Fragment {
     private void applyTabUi(@NonNull String key) {
         int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
         int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
+        int transparent = ContextCompat.getColor(requireContext(), android.R.color.transparent);
 
-        styleSegment(binding.tabUtilityFacilities, TAB_KEY_FACILITIES.equals(key), activeColor, inactiveColor);
+        styleUnderlineTab(binding.tabUtilityFacilities, binding.indicatorUtilityFacilities,
+                TAB_KEY_FACILITIES.equals(key), activeColor, inactiveColor, transparent);
         if (canApproveFacility) {
-            styleSegment(binding.tabUtilityApprove,
-                    TAB_KEY_APPROVE_FACILITIES.equals(key), activeColor, inactiveColor);
+            styleUnderlineTab(binding.tabUtilityApprove, binding.indicatorUtilityApprove,
+                    TAB_KEY_APPROVE_FACILITIES.equals(key), activeColor, inactiveColor, transparent);
         }
-        styleSegment(binding.tabUtilityComplaints, TAB_KEY_COMPLAINTS.equals(key), activeColor, inactiveColor);
+        styleUnderlineTab(binding.tabUtilityComplaints, binding.indicatorUtilityComplaints,
+                TAB_KEY_COMPLAINTS.equals(key), activeColor, inactiveColor, transparent);
     }
 
-    private void styleSegment(@NonNull TextView tab, boolean active, int activeColor, int inactiveColor) {
-        tab.setBackgroundResource(active ? R.drawable.bg_segment_active : 0);
+    private void styleUnderlineTab(@NonNull TextView tab, @NonNull View indicator, boolean active,
+                                   int activeColor, int inactiveColor, int transparent) {
         tab.setTextColor(active ? activeColor : inactiveColor);
         tab.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        indicator.setBackgroundColor(active ? activeColor : transparent);
     }
 
     private void switchChild(@NonNull String key) {

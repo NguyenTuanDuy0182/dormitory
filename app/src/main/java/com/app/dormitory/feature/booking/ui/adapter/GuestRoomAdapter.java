@@ -1,5 +1,6 @@
 package com.app.dormitory.feature.booking.ui.adapter;
 
+import android.content.Context;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -7,6 +8,7 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -61,26 +63,36 @@ public class GuestRoomAdapter extends ListAdapter<GuestRoomBooking, GuestRoomAda
         }
 
         public void bind(@NonNull GuestRoomBooking item, @Nullable OnGuestBookingActionListener listener) {
-            binding.tvGuestDate.setText(binding.getRoot().getContext().getString(R.string.bkg_tab_guest_rooms));
-
-            String requester = BookingUiFormatter.formatPersonDisplay(
-                    item.getRequesterName(), item.getRequesterId());
-            binding.tvGuestRequester.setText(requester);
-
-            StringBuilder roomMeta = new StringBuilder();
-            roomMeta.append(!TextUtils.isEmpty(item.getBookingDate()) ? item.getBookingDate() : "—");
+            Context ctx = binding.getRoot().getContext();
+            String guestLabel = ctx.getString(R.string.bkg_tab_guest_rooms);
             if (!TextUtils.isEmpty(item.getAllocatedRoomId())) {
-                roomMeta.append(" • Phòng: ").append(item.getAllocatedRoomId());
-            } else if (!TextUtils.isEmpty(item.getRequestedRoomId())) {
-                roomMeta.append(" • Đề xuất: ").append(item.getRequestedRoomId());
+                binding.tvGuestDate.setText(guestLabel + " · " + item.getAllocatedRoomId().trim());
             } else {
-                roomMeta.append(" • Chưa chỉ định phòng");
+                binding.tvGuestDate.setText(guestLabel);
             }
-            binding.tvGuestRoomMeta.setText(roomMeta.toString());
+
+            String dateStr = !TextUtils.isEmpty(item.getBookingDate()) ? item.getBookingDate().trim() : "—";
+            String requester = !TextUtils.isEmpty(item.getRequesterName())
+                    ? item.getRequesterName().trim()
+                    : (!TextUtils.isEmpty(item.getRequesterId()) ? item.getRequesterId().trim() : "—");
+            StringBuilder subtitle = new StringBuilder(dateStr);
+            if (!TextUtils.isEmpty(item.getAllocatedRoomId())) {
+                subtitle.append(" · Đã cấp ").append(item.getAllocatedRoomId().trim());
+            } else if (!TextUtils.isEmpty(item.getRequestedRoomId())) {
+                subtitle.append(" · Đề xuất ").append(item.getRequestedRoomId().trim());
+            }
+            subtitle.append(" · ").append(requester);
+            binding.tvGuestRoomMeta.setText(subtitle.toString());
+
             binding.tvGuestDuration.setText(item.getDuration() + " ngày");
 
             String status = item.getApprovalStatus();
-            BookingUiFormatter.applyGuestStatusBadge(binding.tvGuestStatus, status);
+            boolean mutedAmount = Constants.STATUS_REJECTED.equals(status)
+                    || Constants.STATUS_ALLOCATED.equals(status);
+            binding.tvGuestDuration.setTextColor(ContextCompat.getColor(
+                    ctx, mutedAmount ? R.color.text_secondary : R.color.text_primary));
+            BookingUiFormatter.applyGuestStatusInline(
+                    binding.viewGuestStatusDot, binding.tvGuestStatus, status);
 
             String role = SessionManager.getInstance().getRole();
             boolean isWardenOrAdmin = Constants.ROLE_WARDEN.equals(role) || Constants.ROLE_ADMIN.equals(role);
@@ -123,6 +135,7 @@ public class GuestRoomAdapter extends ListAdapter<GuestRoomBooking, GuestRoomAda
                     return Objects.equals(oldItem.getBookingDate(), newItem.getBookingDate())
                             && oldItem.getDuration() == newItem.getDuration()
                             && Objects.equals(oldItem.getApprovalStatus(), newItem.getApprovalStatus())
+                            && Objects.equals(oldItem.getRequestedRoomId(), newItem.getRequestedRoomId())
                             && Objects.equals(oldItem.getAllocatedRoomId(), newItem.getAllocatedRoomId());
                 }
             };

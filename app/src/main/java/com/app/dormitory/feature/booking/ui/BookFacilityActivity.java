@@ -30,6 +30,7 @@ import com.app.dormitory.model.GuestRoomBooking;
 import com.app.dormitory.model.Room;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -39,6 +40,12 @@ public class BookFacilityActivity extends AppCompatActivity {
 
     public static final String EXTRA_INITIAL_TYPE = "extra_initial_type";
     private static final String TYPE_GUEST_ROOM = FacilityScheduleFragment.FILTER_GUEST_ROOM;
+    private static final String KEY_DATE = "key_date";
+    private static final String KEY_HOUR = "key_hour";
+    private static final String KEY_MINUTE = "key_minute";
+    private static final String KEY_SELECTED_TYPE = "key_selected_type";
+    private static final String KEY_SELECTED_UNIT = "key_selected_unit";
+    private static final int DEFAULT_DURATION_MINUTES = 60;
 
     private BkgActivityBookFacilityBinding binding;
     private BookingViewModel viewModel;
@@ -57,6 +64,7 @@ public class BookFacilityActivity extends AppCompatActivity {
     private final List<String> guestRoomIds = new ArrayList<>();
     @Nullable
     private String selectedRequestedRoomId = null;
+    private boolean isSubmitting = false;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -70,6 +78,15 @@ public class BookFacilityActivity extends AppCompatActivity {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
+
+        LocalTime nowTime = LocalTime.now();
+        if (nowTime.getHour() >= 22) {
+            selectedDate = LocalDate.now().plusDays(1);
+            selectedHour = 8;
+        } else {
+            selectedHour = nowTime.getHour() + 1;
+        }
+        selectedMinute = 0;
 
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
         binding.btnBackBookFacility.setOnClickListener(v -> finish());
@@ -85,6 +102,23 @@ public class BookFacilityActivity extends AppCompatActivity {
         availableTypeCodes.add(TYPE_GUEST_ROOM);
 
         String initialType = getIntent().getStringExtra(EXTRA_INITIAL_TYPE);
+        if (savedInstanceState != null) {
+            String savedDate = savedInstanceState.getString(KEY_DATE);
+            if (!TextUtils.isEmpty(savedDate)) {
+                try {
+                    selectedDate = LocalDate.parse(savedDate);
+                } catch (Exception ignored) {
+                }
+            }
+            selectedHour = savedInstanceState.getInt(KEY_HOUR, selectedHour);
+            selectedMinute = savedInstanceState.getInt(KEY_MINUTE, selectedMinute);
+            String savedType = savedInstanceState.getString(KEY_SELECTED_TYPE);
+            if (!TextUtils.isEmpty(savedType)) {
+                initialType = savedType;
+            }
+            selectedResourceUnit = savedInstanceState.getString(KEY_SELECTED_UNIT, null);
+        }
+
         int initialIdx = resolveTypeIndex(initialType);
         selectedType = availableTypeCodes.get(initialIdx);
 
@@ -103,6 +137,7 @@ public class BookFacilityActivity extends AppCompatActivity {
             if (position >= 0 && position < availableTypeCodes.size()) {
                 selectedType = availableTypeCodes.get(position);
                 selectedResourceUnit = null;
+                clearErrors();
                 applyCategoryModeUi();
                 reloadCategoryData();
             }
@@ -111,25 +146,44 @@ public class BookFacilityActivity extends AppCompatActivity {
         binding.actvFacilityResource.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < currentUnits.size()) {
                 selectedResourceUnit = currentUnits.get(position);
+                clearErrors();
             }
         });
 
         binding.actvRequestedGuestRoom.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < guestRoomIds.size()) {
                 selectedRequestedRoomId = guestRoomIds.get(position);
+                clearErrors();
             }
         });
 
         binding.etFacilityDate.setText(selectedDate.toString());
         binding.etFacilityTime.setText(String.format(Locale.ROOT, "%02d:%02d", selectedHour, selectedMinute));
+        if (savedInstanceState == null) {
+            binding.etFacilityDuration.setText(String.valueOf(DEFAULT_DURATION_MINUTES));
+        }
 
         binding.etFacilityDate.setOnClickListener(v -> openDatePicker());
         binding.etFacilityTime.setOnClickListener(v -> openTimePicker());
-        binding.btnSubmitFacility.setOnClickListener(v -> submit());
+        binding.btnSubmitFacility.setOnClickListener(v -> {
+            if (!isSubmitting) {
+                submit();
+            }
+        });
 
         observeViewModel();
         applyCategoryModeUi();
         reloadCategoryData();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_DATE, selectedDate.toString());
+        outState.putInt(KEY_HOUR, selectedHour);
+        outState.putInt(KEY_MINUTE, selectedMinute);
+        outState.putString(KEY_SELECTED_TYPE, selectedType);
+        outState.putString(KEY_SELECTED_UNIT, selectedResourceUnit);
     }
 
     private int resolveTypeIndex(@Nullable String type) {
@@ -151,7 +205,7 @@ public class BookFacilityActivity extends AppCompatActivity {
                 isGuest ? R.string.bkg_hint_guest_date : R.string.bkg_hint_date));
         binding.tvBookScreenTitle.setText(getString(
                 isGuest ? R.string.bkg_title_book_guest : R.string.bkg_title_book_facility));
-        binding.btnSubmitFacility.setText(getString(
+        binding.tvSubmitFacility.setText(getString(
                 isGuest ? R.string.bkg_btn_submit_guest : R.string.bkg_btn_submit_facility));
         if (!isGuest) {
             refreshAvailabilityUi();
@@ -189,7 +243,7 @@ public class BookFacilityActivity extends AppCompatActivity {
                 labels.add(getString(R.string.bkg_detail_unassigned_room));
                 for (Room room : resource.getData()) {
                     guestRoomIds.add(room.getRoomId());
-                    labels.add(room.getRoomId() + " • Dãy " + room.getWing());
+                    labels.add(room.getRoomId() + " · Dãy " + room.getWing());
                 }
                 ArrayAdapter<String> adapter = new ArrayAdapter<>(
                         this, android.R.layout.simple_dropdown_item_1line, labels);
@@ -209,12 +263,12 @@ public class BookFacilityActivity extends AppCompatActivity {
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 setLoading(false);
                 viewModel.consumeBookFacilityEvent();
-                Toast.makeText(this, "Đặt lịch tiện ích thành công (chờ duyệt)", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.bkg_msg_facility_booked, Toast.LENGTH_SHORT).show();
                 finish();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 setLoading(false);
                 viewModel.consumeBookFacilityEvent();
-                Toast.makeText(this, mapFacilityError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                showBannerError(mapFacilityError(resource.getMessage()));
             }
         });
 
@@ -227,12 +281,12 @@ public class BookFacilityActivity extends AppCompatActivity {
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 setLoading(false);
                 viewModel.consumeBookGuestRoomEvent();
-                Toast.makeText(this, "Đã gửi đơn đặt phòng khách", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.bkg_msg_guest_booked, Toast.LENGTH_SHORT).show();
                 finish();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 setLoading(false);
                 viewModel.consumeBookGuestRoomEvent();
-                Toast.makeText(this, mapGuestError(resource.getMessage()), Toast.LENGTH_LONG).show();
+                showBannerError(mapGuestError(resource.getMessage()));
             }
         });
     }
@@ -279,14 +333,14 @@ public class BookFacilityActivity extends AppCompatActivity {
             String unit = currentUnits.get(i);
             String stateSuffix;
             if (avail.isUnitApproved(unit)) {
-                stateSuffix = " • Đã kín";
+                stateSuffix = " · Đã kín";
             } else if (avail.isUnitPending(unit)) {
-                stateSuffix = " • Chờ duyệt";
+                stateSuffix = " · Chờ duyệt";
                 if (firstAvailableUnit == null) {
                     firstAvailableUnit = unit;
                 }
             } else {
-                stateSuffix = " • Trống";
+                stateSuffix = " · Trống";
                 if (firstAvailableUnit == null) {
                     firstAvailableUnit = unit;
                 }
@@ -322,12 +376,13 @@ public class BookFacilityActivity extends AppCompatActivity {
             selectedDate = LocalDate.of(year, month + 1, dayOfMonth);
             binding.etFacilityDate.setText(
                     String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, dayOfMonth));
+            clearErrors();
             if (!TYPE_GUEST_ROOM.equals(selectedType)) {
                 reloadCategoryData();
                 refreshAvailabilityUi();
             }
         }, selectedDate.getYear(), selectedDate.getMonthValue() - 1, selectedDate.getDayOfMonth());
-        dialog.getDatePicker().setMinDate(System.currentTimeMillis() - 1000L);
+        dialog.getDatePicker().setMinDate(BookingUiHelper.startOfTodayMillis());
         dialog.show();
     }
 
@@ -336,13 +391,19 @@ public class BookFacilityActivity extends AppCompatActivity {
             selectedHour = hourOfDay;
             selectedMinute = minute;
             binding.etFacilityTime.setText(String.format(Locale.ROOT, "%02d:%02d", hourOfDay, minute));
+            clearErrors();
             refreshAvailabilityUi();
         }, selectedHour, selectedMinute, true).show();
     }
 
     private void submit() {
+        clearErrors();
         String date = binding.etFacilityDate.getText() != null
                 ? binding.etFacilityDate.getText().toString().trim() : "";
+        if (TextUtils.isEmpty(date)) {
+            binding.tilFacilityDate.setError(getString(R.string.bkg_err_validation));
+            return;
+        }
 
         if (TYPE_GUEST_ROOM.equals(selectedType)) {
             String durStr = binding.etGuestDuration.getText() != null
@@ -352,6 +413,10 @@ public class BookFacilityActivity extends AppCompatActivity {
                 duration = Integer.parseInt(durStr);
             } catch (NumberFormatException ex) {
                 duration = 0;
+            }
+            if (duration < 1 || duration > 14) {
+                binding.tilGuestDuration.setError(getString(R.string.bkg_err_invalid_duration_guest));
+                return;
             }
             GuestRoomBooking booking = new GuestRoomBooking();
             booking.setBookingDate(date);
@@ -363,6 +428,10 @@ public class BookFacilityActivity extends AppCompatActivity {
 
         String time = binding.etFacilityTime.getText() != null
                 ? binding.etFacilityTime.getText().toString().trim() : "";
+        if (TextUtils.isEmpty(time)) {
+            binding.tilFacilityTime.setError(getString(R.string.bkg_err_validation));
+            return;
+        }
         String durStr = binding.etFacilityDuration.getText() != null
                 ? binding.etFacilityDuration.getText().toString().trim() : "";
 
@@ -372,22 +441,25 @@ public class BookFacilityActivity extends AppCompatActivity {
         } catch (NumberFormatException ex) {
             duration = 0;
         }
+        if (duration < 30 || duration > 240) {
+            binding.tilFacilityDuration.setError(getString(R.string.bkg_err_invalid_duration_facility));
+            return;
+        }
 
         BookingFacilityCatalog.SlotAvailability avail = BookingFacilityCatalog.computeAvailability(
                 selectedType, date, time, loadedAppointments);
         boolean isUnitBased = BookingFacilityCatalog.isUnitBased(selectedType);
         if (isUnitBased) {
             if (TextUtils.isEmpty(selectedResourceUnit)) {
-                Toast.makeText(this, "Vui lòng chọn số máy / số sân.", Toast.LENGTH_SHORT).show();
+                showBannerError("Vui lòng chọn số máy / số sân.");
                 return;
             }
             if (avail.isUnitApproved(selectedResourceUnit)) {
-                Toast.makeText(this, "Máy / sân này đã có lịch được duyệt trong khung giờ này.",
-                        Toast.LENGTH_LONG).show();
+                showBannerError("Máy / sân này đã có lịch được duyệt trong khung giờ này.");
                 return;
             }
         } else if (currentSlotFull) {
-            Toast.makeText(this, "Khung giờ này đã hết slot trống.", Toast.LENGTH_LONG).show();
+            showBannerError("Khung giờ này đã hết slot trống.");
             return;
         }
 
@@ -400,8 +472,23 @@ public class BookFacilityActivity extends AppCompatActivity {
         viewModel.requestFacility(appt);
     }
 
+    private void clearErrors() {
+        binding.tilFacilityDate.setError(null);
+        binding.tilFacilityTime.setError(null);
+        binding.tilFacilityDuration.setError(null);
+        binding.tilGuestDuration.setError(null);
+        binding.tvBookFacilityError.setVisibility(View.GONE);
+    }
+
+    private void showBannerError(@NonNull String message) {
+        binding.tvBookFacilityError.setText(message);
+        binding.tvBookFacilityError.setVisibility(View.VISIBLE);
+    }
+
     private void setLoading(boolean loading) {
+        isSubmitting = loading;
         binding.pbBookFacility.setVisibility(loading ? View.VISIBLE : View.GONE);
+        binding.tvSubmitFacility.setVisibility(loading ? View.GONE : View.VISIBLE);
         binding.btnSubmitFacility.setEnabled(!loading);
     }
 
@@ -413,25 +500,25 @@ public class BookFacilityActivity extends AppCompatActivity {
                     : "Khung giờ này đã đủ số lượng slot tối đa.";
         }
         if (Constants.ERR_INVALID_DURATION.equals(code)) {
-            return "Thời lượng phải từ 30 đến 240 phút.";
+            return getString(R.string.bkg_err_invalid_duration_facility);
         }
         if (Constants.ERR_PAST_DATE.equals(code)) {
-            return "Không thể chọn ngày trong quá khứ.";
+            return getString(R.string.bkg_err_past_date);
         }
         if (Constants.ERR_VALIDATION.equals(code)) {
-            return "Vui lòng nhập đầy đủ thông tin đặt lịch hợp lệ.";
+            return getString(R.string.bkg_err_validation);
         }
-        return code != null ? code : "Không thể đặt lịch tiện ích.";
+        return BookingUiHelper.mapErrorMessage(this, code, false);
     }
 
     @NonNull
     private String mapGuestError(@Nullable String code) {
         if (Constants.ERR_INVALID_DURATION.equals(code)) {
-            return "Số ngày lưu trú phải từ 1 đến 14 ngày.";
+            return getString(R.string.bkg_err_invalid_duration_guest);
         }
         if (Constants.ERR_PAST_DATE.equals(code)) {
-            return "Ngày nhận phòng không được ở quá khứ.";
+            return getString(R.string.bkg_err_past_date);
         }
-        return code != null ? code : "Không thể gửi đơn đặt phòng khách.";
+        return BookingUiHelper.mapErrorMessage(this, code, true);
     }
 }

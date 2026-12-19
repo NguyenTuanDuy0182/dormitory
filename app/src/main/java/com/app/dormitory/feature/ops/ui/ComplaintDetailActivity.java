@@ -143,10 +143,10 @@ public class ComplaintDetailActivity extends AppCompatActivity {
     }
 
     private void bindComplaint(Complaint item) {
-        binding.tvDetailType.setText(item.getType());
+        binding.tvDetailType.setText(formatComplaintType(item.getType()));
         String room = TextUtils.isEmpty(item.getRoomId()) ? "Chưa xếp phòng" : "Phòng " + item.getRoomId();
         String student = TextUtils.isEmpty(item.getStudentName()) ? item.getStudentId() : item.getStudentName();
-        binding.tvDetailMeta.setText(room + " • " + student);
+        binding.tvDetailMeta.setText(room + " · " + student);
 
         long millis = item.getComplaintTimeMillis();
         binding.tvDetailDate.setText(millis > 0 ? "Gửi lúc: " + DATE_FORMATTER.format(Instant.ofEpochMilli(millis)) : "");
@@ -269,28 +269,48 @@ public class ComplaintDetailActivity extends AppCompatActivity {
     }
 
     private void applyStatusBadge(String status) {
-        int bgRes;
         int textRes;
+        String label;
         if (Constants.COMPLAINT_STATUS_RESOLVED.equals(status)) {
-            bgRes = R.color.status_approved_bg;
             textRes = R.color.status_approved_text;
+            label = getString(R.string.ops_status_resolved);
         } else if (Constants.COMPLAINT_STATUS_CLOSED.equals(status)) {
-            bgRes = R.color.status_closed_bg;
             textRes = R.color.status_closed_text;
-        } else if (Constants.COMPLAINT_STATUS_ASSIGNED.equals(status)
-                || Constants.COMPLAINT_STATUS_IN_PROGRESS.equals(status)) {
-            bgRes = R.color.status_info_bg;
+            label = getString(R.string.ops_status_closed);
+        } else if (Constants.COMPLAINT_STATUS_ASSIGNED.equals(status)) {
             textRes = R.color.status_info_text;
+            label = getString(R.string.ops_status_assigned);
+        } else if (Constants.COMPLAINT_STATUS_IN_PROGRESS.equals(status)) {
+            textRes = R.color.status_info_text;
+            label = getString(R.string.ops_status_in_progress);
         } else {
-            bgRes = R.color.status_pending_bg;
             textRes = R.color.status_pending_text;
+            label = getString(R.string.ops_status_open);
         }
-        binding.tvDetailStatus.setText(status != null ? status : Constants.COMPLAINT_STATUS_OPEN);
-        binding.tvDetailStatus.setTextColor(ContextCompat.getColor(this, textRes));
-        ViewCompat.setBackgroundTintList(
-                binding.tvDetailStatus,
-                ColorStateList.valueOf(ContextCompat.getColor(this, bgRes))
-        );
+        int color = ContextCompat.getColor(this, textRes);
+        binding.viewDetailStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
+        binding.tvDetailStatus.setText(label);
+        binding.tvDetailStatus.setTextColor(color);
+    }
+
+    private String formatComplaintType(String type) {
+        if (type == null) {
+            return "Sự cố khác";
+        }
+        switch (type) {
+            case Constants.COMPLAINT_TYPE_ELECTRICAL:
+                return "Điện";
+            case Constants.COMPLAINT_TYPE_PLUMBING:
+                return "Nước";
+            case Constants.COMPLAINT_TYPE_FURNITURE:
+                return "Nội thất";
+            case Constants.COMPLAINT_TYPE_CLEANING:
+                return "Vệ sinh";
+            case Constants.COMPLAINT_TYPE_WIFI:
+                return "Mạng / Wifi";
+            default:
+                return "Sự cố khác";
+        }
     }
 
     private String mapError(String code) {

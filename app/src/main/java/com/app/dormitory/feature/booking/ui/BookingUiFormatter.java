@@ -2,6 +2,7 @@ package com.app.dormitory.feature.booking.ui;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -17,7 +18,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
 /**
- * Shared formatting and badge-styling utilities across booking adapters and detail screens.
+ * Shared formatting and status-styling utilities across booking adapters and detail screens.
  */
 public final class BookingUiFormatter {
 
@@ -105,6 +106,46 @@ public final class BookingUiFormatter {
         return "—";
     }
 
+    // Minimalist dot + colored text status indicator matching Finance's FormatUtils.applyStatusInline
+    public static void applyFacilityStatusInline(@NonNull View dotView,
+                                                 @NonNull TextView labelView,
+                                                 @Nullable String status) {
+        int textColorRes;
+        int labelRes;
+        if (Constants.STATUS_APPROVED.equals(status)) {
+            textColorRes = R.color.status_approved_text;
+            labelRes = R.string.bkg_status_approved;
+        } else if (Constants.STATUS_REJECTED.equals(status)) {
+            textColorRes = R.color.status_rejected_text;
+            labelRes = R.string.bkg_status_rejected;
+        } else {
+            textColorRes = R.color.status_pending_text;
+            labelRes = R.string.bkg_status_pending;
+        }
+        applyInline(dotView, labelView, labelRes, textColorRes);
+    }
+
+    public static void applyGuestStatusInline(@NonNull View dotView,
+                                              @NonNull TextView labelView,
+                                              @Nullable String status) {
+        int textColorRes;
+        int labelRes;
+        if (Constants.STATUS_ALLOCATED.equals(status)) {
+            textColorRes = R.color.status_paid_text;
+            labelRes = R.string.bkg_status_allocated;
+        } else if (Constants.STATUS_APPROVED.equals(status)) {
+            textColorRes = R.color.status_info_text;
+            labelRes = R.string.bkg_status_approved;
+        } else if (Constants.STATUS_REJECTED.equals(status)) {
+            textColorRes = R.color.status_rejected_text;
+            labelRes = R.string.bkg_status_rejected;
+        } else {
+            textColorRes = R.color.status_pending_text;
+            labelRes = R.string.bkg_status_pending;
+        }
+        applyInline(dotView, labelView, labelRes, textColorRes);
+    }
+
     public static void applyFacilityStatusBadge(@NonNull TextView badge, @Nullable String status) {
         int bgColor;
         int textColor;
@@ -149,6 +190,17 @@ public final class BookingUiFormatter {
         applyBadge(badge, labelRes, bgColor, textColor);
     }
 
+    private static void applyInline(@NonNull View dotView,
+                                    @NonNull TextView labelView,
+                                    int labelRes,
+                                    int textColorRes) {
+        Context ctx = labelView.getContext();
+        int color = ContextCompat.getColor(ctx, textColorRes);
+        dotView.setBackgroundTintList(ColorStateList.valueOf(color));
+        labelView.setText(labelRes);
+        labelView.setTextColor(color);
+    }
+
     private static void applyBadge(@NonNull TextView badge, int labelRes, int bgColorRes, int textColorRes) {
         Context ctx = badge.getContext();
         badge.setText(labelRes);
@@ -156,4 +208,3 @@ public final class BookingUiFormatter {
         badge.setTextColor(ContextCompat.getColor(ctx, textColorRes));
     }
 }
-

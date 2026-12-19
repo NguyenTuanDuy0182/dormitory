@@ -77,6 +77,7 @@ public class ApproveFacilityFragment extends Fragment {
         });
         binding.rvApproveFacilities.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvApproveFacilities.setAdapter(adapter);
+        binding.btnRetryApprove.setOnClickListener(v -> viewModel.loadPendingFacilities());
 
         observeViewModel();
         viewModel.loadPendingFacilities();
@@ -117,11 +118,15 @@ public class ApproveFacilityFragment extends Fragment {
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
                 binding.pbApproveLoading.setVisibility(View.VISIBLE);
+                binding.layoutApproveError.setVisibility(View.GONE);
                 binding.tvApproveEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 binding.pbApproveLoading.setVisibility(View.GONE);
+                binding.layoutApproveError.setVisibility(View.GONE);
                 List<FacilityAppointment> list = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
+                binding.tvApproveStatCount.setText(list.size() + " lịch");
+                binding.tvApproveStatHint.setText(list.isEmpty() ? "Đã xử lý hết" : "Cần xử lý");
                 adapter.submitList(list);
                 binding.tvApproveEmpty.setText(R.string.bkg_empty_pending_facilities);
                 binding.tvApproveEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
@@ -132,10 +137,12 @@ public class ApproveFacilityFragment extends Fragment {
                 }
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbApproveLoading.setVisibility(View.GONE);
+                binding.tvApproveStatCount.setText("0 lịch");
                 adapter.submitList(Collections.emptyList());
-                binding.tvApproveEmpty.setText(Constants.ERR_PERMISSION_DENIED.equals(resource.getMessage())
-                        ? R.string.bkg_error_load_permission : R.string.bkg_error_load);
-                binding.tvApproveEmpty.setVisibility(View.VISIBLE);
+                binding.tvApproveError.setText(
+                        BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), false));
+                binding.layoutApproveError.setVisibility(View.VISIBLE);
+                binding.tvApproveEmpty.setVisibility(View.GONE);
             }
         });
 
@@ -164,7 +171,7 @@ public class ApproveFacilityFragment extends Fragment {
         if (Constants.ERR_PERMISSION_DENIED.equals(code)) {
             return "Chỉ Supervisor hoặc Admin được phép duyệt lịch.";
         }
-        return code != null ? code : "Không thể duyệt lịch.";
+        return BookingUiHelper.mapErrorMessage(requireContext(), code, false);
     }
 
     @Override

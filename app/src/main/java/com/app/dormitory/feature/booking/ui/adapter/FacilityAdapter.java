@@ -8,10 +8,12 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.BkgItemFacilityBinding;
@@ -72,20 +74,29 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
 
             String dateStr = !TextUtils.isEmpty(item.getDate()) ? item.getDate() : "—";
             String timeRange = BookingUiFormatter.formatTimeRange(item.getTime(), item.getDuration());
-            binding.tvFacilitySchedule.setText(dateStr + " • " + timeRange);
+            String student = !TextUtils.isEmpty(item.getStudentName())
+                    ? item.getStudentName().trim()
+                    : (!TextUtils.isEmpty(item.getStudentId()) ? item.getStudentId().trim() : "—");
+            binding.tvFacilityMeta.setText(dateStr + " · " + timeRange + " · " + student);
 
             String highlight = !TextUtils.isEmpty(item.getResourceLabel())
                     ? item.getResourceLabel().trim()
                     : (item.getDuration() > 0 ? item.getDuration() + " phút" : "—");
             binding.tvFacilityHighlight.setText(highlight);
 
-            String student = BookingUiFormatter.formatPersonDisplay(item.getStudentName(), item.getStudentId());
-            String reason = !TextUtils.isEmpty(item.getReviewReason())
-                    ? "\nLý do: " + item.getReviewReason() : "";
-            binding.tvFacilityMeta.setText(student + reason);
-
             String status = item.getStatus();
-            BookingUiFormatter.applyFacilityStatusBadge(binding.tvFacilityStatus, status);
+            boolean isRejected = Constants.STATUS_REJECTED.equals(status);
+            binding.tvFacilityHighlight.setTextColor(ContextCompat.getColor(
+                    ctx, isRejected ? R.color.text_secondary : R.color.text_primary));
+            BookingUiFormatter.applyFacilityStatusInline(
+                    binding.viewFacilityStatusDot, binding.tvFacilityStatus, status);
+
+            if (!TextUtils.isEmpty(item.getReviewReason())) {
+                binding.tvFacilityReason.setVisibility(View.VISIBLE);
+                binding.tvFacilityReason.setText("Lý do: " + item.getReviewReason().trim());
+            } else {
+                binding.tvFacilityReason.setVisibility(View.GONE);
+            }
 
             SessionManager session = SessionManager.getInstance();
             boolean isPending = Constants.STATUS_PENDING.equals(status);
@@ -143,6 +154,7 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
                             && Objects.equals(oldItem.getDate(), newItem.getDate())
                             && Objects.equals(oldItem.getTime(), newItem.getTime())
                             && oldItem.getDuration() == newItem.getDuration()
+                            && Objects.equals(oldItem.getResourceLabel(), newItem.getResourceLabel())
                             && Objects.equals(oldItem.getStatus(), newItem.getStatus())
                             && Objects.equals(oldItem.getReviewReason(), newItem.getReviewReason());
                 }

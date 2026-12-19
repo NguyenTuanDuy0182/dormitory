@@ -40,6 +40,8 @@ import java.util.Locale;
 public class FacilityScheduleFragment extends Fragment {
 
     public static final String FILTER_GUEST_ROOM = "GUEST_ROOM";
+    private static final String KEY_ACTIVE_FILTER = "key_active_filter";
+    private static final String KEY_SELECTED_DATE = "key_selected_date";
 
     private static final String[] FILTER_VALUES = {
             null,
@@ -75,6 +77,14 @@ public class FacilityScheduleFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        if (savedInstanceState != null) {
+            int savedIdx = savedInstanceState.getInt(KEY_ACTIVE_FILTER, 0);
+            if (savedIdx >= 0 && savedIdx < FILTER_VALUES.length) {
+                activeFilterIndex = savedIdx;
+            }
+            selectedDate = savedInstanceState.getString(KEY_SELECTED_DATE, null);
+        }
 
         viewModel = new ViewModelProvider(this).get(BookingViewModel.class);
 
@@ -131,10 +141,14 @@ public class FacilityScheduleFragment extends Fragment {
         binding.fabBookFacility.setOnClickListener(v -> openUnifiedBookingForm());
         binding.switchMyBookings.setOnCheckedChangeListener((btn, isChecked) -> reloadData());
 
+        binding.etFacilityFilterDate.setText(selectedDate != null ? selectedDate : "");
+        binding.btnClearFacilityDate.setVisibility(
+                !TextUtils.isEmpty(selectedDate) ? View.VISIBLE : View.GONE);
         binding.etFacilityFilterDate.setOnClickListener(v -> openDatePicker());
         binding.btnClearFacilityDate.setOnClickListener(v -> {
             selectedDate = null;
             binding.etFacilityFilterDate.setText("");
+            binding.btnClearFacilityDate.setVisibility(View.GONE);
             reloadData();
         });
 
@@ -155,17 +169,22 @@ public class FacilityScheduleFragment extends Fragment {
         observeViewModel();
     }
 
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_ACTIVE_FILTER, activeFilterIndex);
+        outState.putString(KEY_SELECTED_DATE, selectedDate);
+    }
+
     private void selectFilter(int index) {
         activeFilterIndex = index;
         if (binding == null || filterPills == null) {
             return;
         }
         int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
-        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_secondary);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
         for (int i = 0; i < filterPills.length; i++) {
             boolean selected = (i == index);
-            filterPills[i].setBackgroundResource(
-                    selected ? R.drawable.bg_bkg_pill_active : R.drawable.bg_bkg_pill_inactive);
             filterPills[i].setTextColor(selected ? activeColor : inactiveColor);
             filterPills[i].setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
         }
@@ -216,18 +235,31 @@ public class FacilityScheduleFragment extends Fragment {
     }
 
     private void openDatePicker() {
-        LocalDate now = LocalDate.now();
+        LocalDate initial = LocalDate.now();
+        if (!TextUtils.isEmpty(selectedDate)) {
+            try {
+                initial = LocalDate.parse(selectedDate);
+            } catch (Exception ignored) {
+            }
+        }
         new DatePickerDialog(requireContext(), (view, year, month, dayOfMonth) -> {
             selectedDate = String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, dayOfMonth);
             binding.etFacilityFilterDate.setText(selectedDate);
+            binding.btnClearFacilityDate.setVisibility(View.VISIBLE);
             reloadData();
-        }, now.getYear(), now.getMonthValue() - 1, now.getDayOfMonth()).show();
+        }, initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth()).show();
     }
 
     private void confirmCancel(@NonNull FacilityAppointment appointment) {
+        String typeLabel = BookingUiFormatter.formatFacilityType(requireContext(), appointment.getType());
+        String dateText = !TextUtils.isEmpty(appointment.getDate())
+                ? appointment.getDate() : getString(R.string.bkg_placeholder_dash);
+        String timeText = !TextUtils.isEmpty(appointment.getTime())
+                ? appointment.getTime() : getString(R.string.bkg_placeholder_dash);
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.bkg_confirm_cancel_title)
-                .setMessage(R.string.bkg_confirm_cancel_message)
+                .setMessage(getString(R.string.bkg_confirm_cancel_message,
+                        typeLabel, dateText, timeText))
                 .setNegativeButton(R.string.common_cancel, null)
                 .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) ->
                         viewModel.cancelFacility(appointment.getAppointmentId()))
@@ -271,13 +303,12 @@ public class FacilityScheduleFragment extends Fragment {
             }
             if (resource.getStatus() == Resource.Status.SUCCESS) {
                 viewModel.consumeCancelFacilityEvent();
-                Toast.makeText(requireContext(), "Đã hủy lịch tiện ích", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), R.string.bkg_msg_facility_cancelled, Toast.LENGTH_SHORT).show();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 viewModel.consumeCancelFacilityEvent();
-                String msg = Constants.ERR_CANNOT_CANCEL_APPROVED.equals(resource.getMessage())
-                        ? "Không thể hủy lịch đã được duyệt."
-                        : (resource.getMessage() != null ? resource.getMessage() : "Không thể hủy lịch.");
-                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
+                Toast.makeText(requireContext(),
+                        BookingUiHelper.mapErrorMessage(requireContext(), resource.getMessage(), false),
+                        Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -296,11 +327,16 @@ public class FacilityScheduleFragment extends Fragment {
                 && latestGuestResource.getStatus() == Resource.Status.LOADING);
 
         List<UtilityFeedAdapter.UtilityFeedItem> items = new ArrayList<>();
+        int pendingCount = 0;
+
         if (includeFacilities && latestFacilitiesResource != null
                 && latestFacilitiesResource.getStatus() == Resource.Status.SUCCESS
                 && latestFacilitiesResource.getData() != null) {
             for (FacilityAppointment appt : latestFacilitiesResource.getData()) {
                 items.add(UtilityFeedAdapter.UtilityFeedItem.forFacility(appt));
+                if (Constants.STATUS_PENDING.equals(appt.getStatus())) {
+                    pendingCount++;
+                }
             }
         }
         if (includeGuests && latestGuestResource != null
@@ -312,8 +348,14 @@ public class FacilityScheduleFragment extends Fragment {
                     continue;
                 }
                 items.add(UtilityFeedAdapter.UtilityFeedItem.forGuestBooking(booking));
+                if (Constants.STATUS_PENDING.equals(booking.getApprovalStatus())) {
+                    pendingCount++;
+                }
             }
         }
+
+        binding.tvFacilityStatCount.setText(items.size() + " lịch");
+        binding.tvFacilityStatPending.setText(pendingCount > 0 ? pendingCount + " chờ duyệt" : "Đã xử lý hết");
 
         boolean hasOnlyErrors = items.isEmpty() && !loading
                 && (!includeFacilities || (latestFacilitiesResource != null
@@ -334,8 +376,9 @@ public class FacilityScheduleFragment extends Fragment {
             String errMsg = includeFacilities && latestFacilitiesResource != null
                     ? latestFacilitiesResource.getMessage()
                     : (latestGuestResource != null ? latestGuestResource.getMessage() : null);
-            binding.tvFacilitiesEmpty.setText(Constants.ERR_PERMISSION_DENIED.equals(errMsg)
-                    ? R.string.bkg_error_load_permission : R.string.bkg_error_load);
+            binding.tvFacilitiesEmpty.setText(
+                    BookingUiHelper.mapErrorMessage(
+                            requireContext(), errMsg, FILTER_GUEST_ROOM.equals(filter)));
             binding.tvFacilitiesEmpty.setVisibility(View.VISIBLE);
         } else {
             binding.tvFacilitiesEmpty.setText(FILTER_GUEST_ROOM.equals(filter)
@@ -353,6 +396,7 @@ public class FacilityScheduleFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        filterPills = null;
         binding = null;
     }
 }

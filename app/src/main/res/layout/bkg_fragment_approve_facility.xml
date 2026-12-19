@@ -2,8 +2,59 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_screen"
+    android:background="@color/white"
     android:orientation="vertical">
+
+    <!-- Minimal Summary Header (Finance-style) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/white"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="12dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Lịch chờ phê duyệt"
+                android:textColor="@color/text_muted"
+                android:textSize="12.5sp" />
+
+            <TextView
+                android:id="@+id/tv_approve_stat_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="0 lịch"
+                android:textColor="@color/text_primary"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_approve_stat_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:paddingBottom="4dp"
+            android:text="Cần xử lý"
+            android:textColor="@color/text_muted"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/border_subtle" />
 
     <LinearLayout
         android:id="@+id/layout_approve_error"
@@ -48,14 +99,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="12dp"
             android:paddingBottom="24dp" />
 
         <ProgressBar
             android:id="@+id/pb_approve_loading"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:layout_gravity="center"
             android:indeterminateTint="@color/primary_blue"
             android:visibility="gone" />
@@ -69,7 +118,7 @@
             android:text="@string/bkg_empty_pending_facilities"
             android:textAlignment="center"
             android:textColor="@color/text_muted"
-            android:textSize="14sp"
+            android:textSize="13.5sp"
             android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

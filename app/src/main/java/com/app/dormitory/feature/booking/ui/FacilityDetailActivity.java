@@ -154,14 +154,15 @@ public class FacilityDetailActivity extends AppCompatActivity {
         String dateStr = !TextUtils.isEmpty(item.getDate()) ? item.getDate() : "—";
 
         binding.tvFacilityDetailPill.setText(typeLabel);
-        BookingUiFormatter.applyFacilityStatusBadge(binding.tvFacilityDetailStatus, item.getStatus());
+        BookingUiFormatter.applyFacilityStatusInline(
+                binding.viewFacilityDetailStatusDot, binding.tvFacilityDetailStatus, item.getStatus());
 
         String titleText = !TextUtils.isEmpty(item.getResourceLabel())
-                ? typeLabel + " • " + item.getResourceLabel().trim()
+                ? typeLabel + " · " + item.getResourceLabel().trim()
                 : typeLabel;
         binding.tvFacilityDetailTitle.setText(titleText);
         binding.tvFacilityDetailHighlight.setText(timeRange);
-        binding.tvFacilityDetailSubtitle.setText(dateStr + " • " + item.getDuration() + " phút");
+        binding.tvFacilityDetailSubtitle.setText(dateStr + " · " + item.getDuration() + " phút");
 
         bindRow(binding.rowFacilityId, getString(R.string.bkg_detail_label_id),
                 !TextUtils.isEmpty(item.getAppointmentId()) ? item.getAppointmentId() : "—", true);
@@ -274,9 +275,15 @@ public class FacilityDetailActivity extends AppCompatActivity {
     }
 
     private void confirmCancel(@NonNull FacilityAppointment appointment) {
+        String typeLabel = BookingUiFormatter.formatFacilityType(this, appointment.getType());
+        String dateText = !TextUtils.isEmpty(appointment.getDate())
+                ? appointment.getDate() : getString(R.string.bkg_placeholder_dash);
+        String timeText = !TextUtils.isEmpty(appointment.getTime())
+                ? appointment.getTime() : getString(R.string.bkg_placeholder_dash);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.bkg_confirm_cancel_title)
-                .setMessage(R.string.bkg_confirm_cancel_message)
+                .setMessage(getString(R.string.bkg_confirm_cancel_message,
+                        typeLabel, dateText, timeText))
                 .setNegativeButton(R.string.common_cancel, null)
                 .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) ->
                         viewModel.cancelFacility(appointment.getAppointmentId()))

@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -30,7 +29,7 @@ public class ComplaintAdapter extends ListAdapter<Complaint, ComplaintAdapter.Co
     }
 
     private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
+            DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault());
 
     private static final DiffUtil.ItemCallback<Complaint> DIFF_CALLBACK = new DiffUtil.ItemCallback<Complaint>() {
         @Override
@@ -81,56 +80,54 @@ public class ComplaintAdapter extends ListAdapter<Complaint, ComplaintAdapter.Co
 
         void bind(@NonNull Complaint item, @NonNull OnComplaintClickListener listener) {
             Context ctx = binding.getRoot().getContext();
-            binding.tvComplaintType.setText(formatType(item.getType()));
-
             String roomText = TextUtils.isEmpty(item.getRoomId()) ? "Chưa xếp phòng" : "Phòng " + item.getRoomId();
-            String studentText = TextUtils.isEmpty(item.getStudentName()) ? item.getStudentId() : item.getStudentName();
-            binding.tvComplaintMeta.setText(roomText + " • " + studentText);
-            binding.tvComplaintDesc.setText(item.getDescription());
+            binding.tvComplaintType.setText(formatType(item.getType()) + " · " + roomText);
 
+            binding.tvComplaintDesc.setText(!TextUtils.isEmpty(item.getDescription())
+                    ? item.getDescription().trim() : "—");
+
+            String studentText = TextUtils.isEmpty(item.getStudentName()) ? item.getStudentId() : item.getStudentName();
             String staffText = TextUtils.isEmpty(item.getStaffName())
                     ? "Chưa phân công"
                     : "Xử lý: " + item.getStaffName();
-            binding.tvComplaintStaff.setText(staffText);
+            binding.tvComplaintMeta.setText(studentText + " · " + staffText);
 
             long millis = item.getComplaintTimeMillis();
-            binding.tvComplaintDate.setText(millis > 0 ? DATE_FORMATTER.format(Instant.ofEpochMilli(millis)) : "");
+            binding.tvComplaintDate.setText(millis > 0 ? DATE_FORMATTER.format(Instant.ofEpochMilli(millis)) : "—");
 
-            applyStatusBadge(ctx, item.getStatus());
+            String status = item.getStatus();
+            boolean isFinished = Constants.COMPLAINT_STATUS_RESOLVED.equals(status)
+                    || Constants.COMPLAINT_STATUS_CLOSED.equals(status);
+            binding.tvComplaintDate.setTextColor(ContextCompat.getColor(
+                    ctx, isFinished ? R.color.text_secondary : R.color.text_primary));
+
+            applyStatusInline(ctx, status);
             binding.getRoot().setOnClickListener(v -> listener.onComplaintClick(item));
         }
 
-        private void applyStatusBadge(@NonNull Context ctx, String status) {
-            int bgRes;
+        private void applyStatusInline(@NonNull Context ctx, String status) {
             int textRes;
             String label;
             if (Constants.COMPLAINT_STATUS_RESOLVED.equals(status)) {
-                bgRes = R.color.status_approved_bg;
                 textRes = R.color.status_approved_text;
                 label = ctx.getString(R.string.ops_status_resolved);
             } else if (Constants.COMPLAINT_STATUS_CLOSED.equals(status)) {
-                bgRes = R.color.status_closed_bg;
                 textRes = R.color.status_closed_text;
                 label = ctx.getString(R.string.ops_status_closed);
             } else if (Constants.COMPLAINT_STATUS_IN_PROGRESS.equals(status)) {
-                bgRes = R.color.status_info_bg;
                 textRes = R.color.status_info_text;
                 label = ctx.getString(R.string.ops_status_in_progress);
             } else if (Constants.COMPLAINT_STATUS_ASSIGNED.equals(status)) {
-                bgRes = R.color.status_info_bg;
                 textRes = R.color.status_info_text;
                 label = ctx.getString(R.string.ops_status_assigned);
             } else {
-                bgRes = R.color.status_pending_bg;
                 textRes = R.color.status_pending_text;
                 label = ctx.getString(R.string.ops_status_open);
             }
+            int color = ContextCompat.getColor(ctx, textRes);
+            binding.viewComplaintStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
             binding.tvComplaintStatus.setText(label);
-            binding.tvComplaintStatus.setTextColor(ContextCompat.getColor(ctx, textRes));
-            ViewCompat.setBackgroundTintList(
-                    binding.tvComplaintStatus,
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, bgRes))
-            );
+            binding.tvComplaintStatus.setTextColor(color);
         }
 
         private String formatType(String type) {
@@ -139,17 +136,17 @@ public class ComplaintAdapter extends ListAdapter<Complaint, ComplaintAdapter.Co
             }
             switch (type) {
                 case Constants.COMPLAINT_TYPE_ELECTRICAL:
-                    return "Điện (ELECTRICAL)";
+                    return "Điện";
                 case Constants.COMPLAINT_TYPE_PLUMBING:
-                    return "Nước (PLUMBING)";
+                    return "Nước";
                 case Constants.COMPLAINT_TYPE_FURNITURE:
-                    return "Nội thất (FURNITURE)";
+                    return "Nội thất";
                 case Constants.COMPLAINT_TYPE_CLEANING:
-                    return "Vệ sinh (CLEANING)";
+                    return "Vệ sinh";
                 case Constants.COMPLAINT_TYPE_WIFI:
-                    return "Mạng / Wifi (WIFI)";
+                    return "Mạng / Wifi";
                 default:
-                    return "Khác (OTHER)";
+                    return "Sự cố khác";
             }
         }
     }

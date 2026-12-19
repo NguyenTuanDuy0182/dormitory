@@ -1,14 +1,17 @@
 package com.app.dormitory.feature.ops.ui;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -30,13 +33,23 @@ import java.util.List;
 public class ComplaintListFragment extends Fragment {
 
     private static final String ARG_EMBEDDED = "arg_embedded";
+    private static final String KEY_ACTIVE_FILTER = "key_active_filter";
+
+    private static final String[] FILTER_STATUSES = {
+            null,
+            Constants.COMPLAINT_STATUS_OPEN,
+            Constants.COMPLAINT_STATUS_ASSIGNED,
+            Constants.COMPLAINT_STATUS_IN_PROGRESS,
+            Constants.COMPLAINT_STATUS_RESOLVED,
+            Constants.COMPLAINT_STATUS_CLOSED
+    };
 
     private OpsFragmentComplaintListBinding binding;
     private OpsViewModel opsViewModel;
     private ComplaintAdapter adapter;
+    private TextView[] filterTabs;
 
-    @Nullable
-    private String selectedStatus = null;
+    private int activeFilterIndex = 0;
 
     public static ComplaintListFragment newInstance(boolean embedded) {
         ComplaintListFragment fragment = new ComplaintListFragment();
@@ -57,6 +70,13 @@ public class ComplaintListFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+
+        if (savedInstanceState != null) {
+            int savedIdx = savedInstanceState.getInt(KEY_ACTIVE_FILTER, 0);
+            if (savedIdx >= 0 && savedIdx < FILTER_STATUSES.length) {
+                activeFilterIndex = savedIdx;
+            }
+        }
 
         opsViewModel = new ViewModelProvider(this).get(OpsViewModel.class);
 
@@ -92,32 +112,46 @@ public class ComplaintListFragment extends Fragment {
             binding.fabRaiseComplaint.setVisibility(View.GONE);
         }
 
-        binding.chipGroupStatus.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (checkedIds.isEmpty()) {
-                return;
-            }
-            int id = checkedIds.get(0);
-            if (id == R.id.chip_status_open) {
-                selectedStatus = Constants.COMPLAINT_STATUS_OPEN;
-            } else if (id == R.id.chip_status_assigned) {
-                selectedStatus = Constants.COMPLAINT_STATUS_ASSIGNED;
-            } else if (id == R.id.chip_status_in_progress) {
-                selectedStatus = Constants.COMPLAINT_STATUS_IN_PROGRESS;
-            } else if (id == R.id.chip_status_resolved) {
-                selectedStatus = Constants.COMPLAINT_STATUS_RESOLVED;
-            } else if (id == R.id.chip_status_closed) {
-                selectedStatus = Constants.COMPLAINT_STATUS_CLOSED;
-            } else {
-                selectedStatus = null;
-            }
-            loadWithCurrentRole();
-        });
+        filterTabs = new TextView[]{
+                binding.pillStatusAll,
+                binding.pillStatusOpen,
+                binding.pillStatusAssigned,
+                binding.pillStatusInProgress,
+                binding.pillStatusResolved,
+                binding.pillStatusClosed
+        };
+        for (int i = 0; i < filterTabs.length; i++) {
+            final int idx = i;
+            filterTabs[i].setOnClickListener(v -> selectFilter(idx));
+        }
 
         observeComplaints();
+        selectFilter(activeFilterIndex);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_ACTIVE_FILTER, activeFilterIndex);
+    }
+
+    private void selectFilter(int index) {
+        activeFilterIndex = index;
+        if (binding == null || filterTabs == null) {
+            return;
+        }
+        int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
+        for (int i = 0; i < filterTabs.length; i++) {
+            boolean selected = (i == index);
+            filterTabs[i].setTextColor(selected ? activeColor : inactiveColor);
+            filterTabs[i].setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+        }
         loadWithCurrentRole();
     }
 
     private void loadWithCurrentRole() {
+        String selectedStatus = FILTER_STATUSES[activeFilterIndex];
         SessionManager session = SessionManager.getInstance();
         String role = session.getRole();
         if (Constants.ROLE_STUDENT.equals(role)) {
@@ -143,6 +177,18 @@ public class ComplaintListFragment extends Fragment {
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 binding.pbComplaintsLoading.setVisibility(View.GONE);
                 List<Complaint> data = resource.getData() != null ? resource.getData() : Collections.emptyList();
+                int activeCount = 0;
+                for (Complaint c : data) {
+                    String s = c.getStatus();
+                    if (!Constants.COMPLAINT_STATUS_RESOLVED.equals(s)
+                            && !Constants.COMPLAINT_STATUS_CLOSED.equals(s)) {
+                        activeCount++;
+                    }
+                }
+                binding.tvComplaintStatCount.setText(data.size() + " yêu cầu");
+                binding.tvComplaintStatPending.setText(
+                        activeCount > 0 ? activeCount + " đang xử lý" : "Đã xử lý hết");
+
                 adapter.submitList(data);
                 binding.tvComplaintsEmpty.setText(R.string.ops_empty_complaints);
                 binding.tvComplaintsEmpty.setVisibility(data.isEmpty() ? View.VISIBLE : View.GONE);
@@ -153,6 +199,7 @@ public class ComplaintListFragment extends Fragment {
                 }
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbComplaintsLoading.setVisibility(View.GONE);
+                binding.tvComplaintStatCount.setText("0 yêu cầu");
                 binding.tvComplaintsEmpty.setVisibility(View.VISIBLE);
                 String msg = mapError(resource.getMessage());
                 binding.tvComplaintsEmpty.setText(msg);
@@ -174,6 +221,7 @@ public class ComplaintListFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        filterTabs = null;
         binding = null;
     }
 }

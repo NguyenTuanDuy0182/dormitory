@@ -101,9 +101,10 @@ public class GuestBookingDetailActivity extends AppCompatActivity {
         String checkout = BookingUiFormatter.formatCheckoutDate(item.getBookingDate(), item.getDuration());
         String durationStr = item.getDuration() + " ngày";
 
-        BookingUiFormatter.applyGuestStatusBadge(binding.tvGuestDetailStatus, item.getApprovalStatus());
+        BookingUiFormatter.applyGuestStatusInline(
+                binding.viewGuestDetailStatusDot, binding.tvGuestDetailStatus, item.getApprovalStatus());
         binding.tvGuestDetailHighlight.setText(durationStr);
-        binding.tvGuestDetailSubtitle.setText("Nhận phòng: " + checkin + " • Trả dự kiến: " + checkout);
+        binding.tvGuestDetailSubtitle.setText("Nhận phòng " + checkin + " · Trả dự kiến " + checkout);
 
         bindRow(binding.rowGuestBookingId, getString(R.string.bkg_detail_label_booking_id),
                 !TextUtils.isEmpty(item.getBookingId()) ? item.getBookingId() : "—", true);
