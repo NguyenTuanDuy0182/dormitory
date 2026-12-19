@@ -50,7 +50,7 @@
     <string name="auth_subtitle">Hệ thống quản lý ký túc xá sinh viên</string>
     <string name="auth_tab_login">Đăng nhập</string>
     <string name="auth_tab_register">Đăng ký</string>
-    <string name="auth_hint_cccd">Số CCCD (12 chữ số)</string>
+    <string name="auth_hint_cccd">Số CCCD</string>
     <string name="auth_hint_name">Họ và tên</string>
     <string name="auth_hint_mssv">MSSV</string>
     <string name="auth_hint_gender">Giới tính</string>

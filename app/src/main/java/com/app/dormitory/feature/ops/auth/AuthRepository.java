@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.app.dormitory.core.AcademicCohortUtils;
+import com.app.dormitory.core.CloudinaryUploader;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.FirebaseProvider;
 import com.app.dormitory.core.ResultCallback;
@@ -119,7 +120,7 @@ public class AuthRepository {
                         cb.onError(Constants.ERR_CCCD_ALREADY_IN_USE);
                         return;
                     }
-                    createFirebaseAuthAndProfile(req, cb);
+                    uploadRegistrationPhotos(req, cb);
                 })
                 .addOnFailureListener(ex -> {
                     Log.e(TAG, "Failed to check CCCD uniqueness", ex);
@@ -127,7 +128,53 @@ public class AuthRepository {
                 });
     }
 
+    // Upload CCCD front, CCCD back, and 3x4 portrait before creating Auth user
+    private void uploadRegistrationPhotos(@NonNull RegisterRequest req,
+            @NonNull ResultCallback<UserSession> cb) {
+        uploadOptionalPhoto(req.cccdFrontBytes, "cccd_" + req.cccd + "_front.jpg", new ResultCallback<String>() {
+            @Override
+            public void onSuccess(@Nullable String frontUrl) {
+                uploadOptionalPhoto(req.cccdBackBytes, "cccd_" + req.cccd + "_back.jpg", new ResultCallback<String>() {
+                    @Override
+                    public void onSuccess(@Nullable String backUrl) {
+                        uploadOptionalPhoto(req.avatarBytes, "avatar_" + req.cccd + "_3x4.jpg", new ResultCallback<String>() {
+                            @Override
+                            public void onSuccess(@Nullable String avatarUrl) {
+                                createFirebaseAuthAndProfile(req, frontUrl, backUrl, avatarUrl, cb);
+                            }
+
+                            @Override
+                            public void onError(@NonNull String errorMessage) {
+                                cb.onError(errorMessage);
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(@NonNull String errorMessage) {
+                        cb.onError(errorMessage);
+                    }
+                });
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(errorMessage);
+            }
+        });
+    }
+
+    private void uploadOptionalPhoto(@Nullable byte[] bytes, @NonNull String fileName,
+            @NonNull ResultCallback<String> cb) {
+        if (bytes == null || bytes.length == 0) {
+            cb.onSuccess("");
+            return;
+        }
+        CloudinaryUploader.uploadImage(bytes, fileName, cb);
+    }
+
     private void createFirebaseAuthAndProfile(@NonNull RegisterRequest req,
+            @Nullable String cccdFrontUrl, @Nullable String cccdBackUrl, @Nullable String avatarUrl,
             @NonNull ResultCallback<UserSession> cb) {
         firebaseAuth.createUserWithEmailAndPassword(req.email, req.password)
                 .addOnCompleteListener(task -> {
@@ -144,6 +191,10 @@ public class AuthRepository {
                         return;
                     }
 
+                    String safeFrontUrl = cccdFrontUrl != null ? cccdFrontUrl : "";
+                    String safeBackUrl = cccdBackUrl != null ? cccdBackUrl : "";
+                    String safeAvatarUrl = avatarUrl != null ? avatarUrl : "";
+
                     String uid = currentUser.getUid();
                     UserSession session = new UserSession(
                             uid, req.cccd, req.email, Constants.ROLE_STUDENT,
@@ -155,6 +206,9 @@ public class AuthRepository {
                     session.setAcademicYear(req.academicYear);
                     session.setPhone(req.phone);
                     session.setAddress(req.address);
+                    session.setAvatarUrl(safeAvatarUrl);
+                    session.setCccdFrontUrl(safeFrontUrl);
+                    session.setCccdBackUrl(safeBackUrl);
 
                     Map<String, Object> lookupData = new HashMap<>();
                     lookupData.put("email", req.email);
@@ -182,6 +236,9 @@ public class AuthRepository {
                     studentData.put("address", req.address);
                     studentData.put("email", req.email);
                     studentData.put("roomId", "");
+                    studentData.put("avatarUrl", safeAvatarUrl);
+                    studentData.put("cccdFrontUrl", safeFrontUrl);
+                    studentData.put("cccdBackUrl", safeBackUrl);
 
                     WriteBatch batch = firestore.batch();
                     batch.set(firestore.collection(Constants.COLLECTION_USERS).document(uid), session);
@@ -248,7 +305,7 @@ public class AuthRepository {
         cb.onSuccess(true);
     }
 
-    // OPS-03: Refresh current user session on startup with offline cache fallback
+    // OPS-03: Refresh current user session from Firestore without offline cache fallback
     public void getCurrentUserSession(@NonNull ResultCallback<UserSession> cb) {
         FirebaseUser currentUser = firebaseAuth.getCurrentUser();
         if (currentUser == null) {
@@ -274,15 +331,6 @@ public class AuthRepository {
                 })
                 .addOnFailureListener(ex -> {
                     Log.e(TAG, "Failed to refresh users/" + uid, ex);
-                    if (isNetworkError(ex)) {
-                        UserSession cached = SessionManager.getInstance().getSession();
-                        if (cached != null && uid.equals(cached.getUid())) {
-                            cb.onSuccess(cached);
-                            return;
-                        }
-                        cb.onError(Constants.ERR_NETWORK);
-                        return;
-                    }
                     cb.onError(mapAuthErrorCode(ex));
                 });
     }

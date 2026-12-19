@@ -18,6 +18,9 @@ public class UserSession {
     private String academicYear;
     private String phone;
     private String address;
+    private String avatarUrl;
+    private String cccdFrontUrl;
+    private String cccdBackUrl;
 
     public UserSession() {
     }
@@ -145,5 +148,29 @@ public class UserSession {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
+    }
+
+    public String getCccdFrontUrl() {
+        return cccdFrontUrl;
+    }
+
+    public void setCccdFrontUrl(String cccdFrontUrl) {
+        this.cccdFrontUrl = cccdFrontUrl;
+    }
+
+    public String getCccdBackUrl() {
+        return cccdBackUrl;
+    }
+
+    public void setCccdBackUrl(String cccdBackUrl) {
+        this.cccdBackUrl = cccdBackUrl;
     }
 }

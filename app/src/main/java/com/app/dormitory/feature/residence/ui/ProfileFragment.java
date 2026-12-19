@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -32,6 +33,7 @@ import com.app.dormitory.model.Student;
 import com.app.dormitory.model.StudentDetail;
 import com.app.dormitory.model.UserSession;
 import com.app.dormitory.model.Vehicle;
+import com.bumptech.glide.Glide;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -154,6 +156,16 @@ public class ProfileFragment extends Fragment {
             name = detail.getStudent().getName();
         }
         binding.tvStudentName.setText(valueOrDefault(name, "Người dùng"));
+
+        Student avatarStudent = detail != null ? detail.getStudent() : null;
+        String avatarUrl = firstNonEmptyOrNull(
+                avatarStudent != null ? avatarStudent.getAvatarUrl() : null,
+                session != null ? session.getAvatarUrl() : null);
+        if (!TextUtils.isEmpty(avatarUrl)) {
+            Glide.with(this).load(avatarUrl).centerCrop().into(binding.imgStudentAvatar);
+        } else {
+            binding.imgStudentAvatar.setImageDrawable(null);
+        }
 
         if (!isStudentRole) {
             String role = session != null ? session.getRole() : "";
@@ -418,10 +430,18 @@ public class ProfileFragment extends Fragment {
                     binding.idCardSection.setVisibility(View.VISIBLE);
                     binding.tvCccdFrontName.setText(cccd + "_F.jpg");
                     binding.tvCccdBackName.setText(cccd + "_B.jpg");
-                    binding.boxCccdFront.setOnClickListener(v -> Toast.makeText(
-                            requireContext(), "Chưa tải ảnh CCCD mặt trước", Toast.LENGTH_SHORT).show());
-                    binding.boxCccdBack.setOnClickListener(v -> Toast.makeText(
-                            requireContext(), "Chưa tải ảnh CCCD mặt sau", Toast.LENGTH_SHORT).show());
+
+                    String frontUrl = firstNonEmptyOrNull(
+                            st != null ? st.getCccdFrontUrl() : null,
+                            session != null ? session.getCccdFrontUrl() : null);
+                    String backUrl = firstNonEmptyOrNull(
+                            st != null ? st.getCccdBackUrl() : null,
+                            session != null ? session.getCccdBackUrl() : null);
+
+                    bindCccdPreview(frontUrl, binding.ivProfileCccdFront, binding.placeholderCccdFront,
+                            binding.boxCccdFront, "Ảnh CCCD mặt trước", "Chưa tải ảnh CCCD mặt trước");
+                    bindCccdPreview(backUrl, binding.ivProfileCccdBack, binding.placeholderCccdBack,
+                            binding.boxCccdBack, "Ảnh CCCD mặt sau", "Chưa tải ảnh CCCD mặt sau");
                 } else {
                     binding.idCardSection.setVisibility(View.GONE);
                 }
@@ -460,6 +480,46 @@ public class ProfileFragment extends Fragment {
             return "Nhân viên bảo trì";
         }
         return "Nhân sự KTX";
+    }
+
+    private void bindCccdPreview(@Nullable String imageUrl, @NonNull ImageView preview,
+                                 @NonNull View placeholder, @NonNull View container,
+                                 @NonNull String dialogTitle, @NonNull String emptyMessage) {
+        if (!TextUtils.isEmpty(imageUrl)) {
+            placeholder.setVisibility(View.GONE);
+            preview.setVisibility(View.VISIBLE);
+            Glide.with(this).load(imageUrl).centerCrop().into(preview);
+            container.setOnClickListener(v -> showFullPhotoDialog(dialogTitle, imageUrl));
+        } else {
+            preview.setImageDrawable(null);
+            preview.setVisibility(View.GONE);
+            placeholder.setVisibility(View.VISIBLE);
+            container.setOnClickListener(v -> Toast.makeText(
+                    requireContext(), emptyMessage, Toast.LENGTH_SHORT).show());
+        }
+    }
+
+    private void showFullPhotoDialog(@NonNull String title, @NonNull String imageUrl) {
+        ImageView imageView = new ImageView(requireContext());
+        imageView.setAdjustViewBounds(true);
+        imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int pad = Math.round(12 * getResources().getDisplayMetrics().density);
+        imageView.setPadding(pad, pad, pad, pad);
+        Glide.with(this).load(imageUrl).fitCenter().into(imageView);
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle(title)
+                .setView(imageView)
+                .setPositiveButton("Đóng", null)
+                .show();
+    }
+
+    @Nullable
+    private String firstNonEmptyOrNull(@Nullable String first, @Nullable String second) {
+        if (!TextUtils.isEmpty(first)) {
+            return first;
+        }
+        return !TextUtils.isEmpty(second) ? second : null;
     }
 
     @NonNull

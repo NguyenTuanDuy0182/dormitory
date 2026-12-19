@@ -1,8 +1,13 @@
 package com.app.dormitory.feature.ops.auth;
 
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -12,9 +17,14 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.PopupMenu;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -29,19 +39,25 @@ import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.OpsActivityLoginBinding;
+import com.bumptech.glide.Glide;
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class LoginActivity extends AppCompatActivity {
 
     private static final String CCCD_REGEX = "^\\d{12}$";
-    private static final DateTimeFormatter DOB_FORMATTER =
-            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DOB_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
     private static final String[] ACADEMIC_YEARS = {
             "2021 - 2025",
             "2022 - 2026",
@@ -64,10 +80,32 @@ public class LoginActivity extends AppCompatActivity {
             "ĐH Sư phạm Kỹ thuật TP.HCM"
     };
 
+    private static final int SLOT_CCCD_FRONT = 1;
+    private static final int SLOT_CCCD_BACK = 2;
+    private static final int SLOT_AVATAR_3X4 = 3;
+    private static final int MAX_UPLOAD_DIMENSION = 1440;
+
     private OpsActivityLoginBinding binding;
     private AuthViewModel authViewModel;
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     private boolean isRegisterMode = false;
     private boolean isLoading = false;
+    private int pendingPhotoSlot = 0;
+    @Nullable
+    private Uri cccdFrontUri;
+    @Nullable
+    private Uri cccdBackUri;
+    @Nullable
+    private Uri avatar3x4Uri;
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickPhotoLauncher =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri != null) {
+                    applyPickedPhoto(pendingPhotoSlot, uri);
+                }
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -109,6 +147,14 @@ public class LoginActivity extends AppCompatActivity {
         binding.etRegSchool.setOnClickListener(v -> showSchoolPicker());
         binding.tilRegSchool.setEndIconOnClickListener(v -> showSchoolPicker());
         setupDobValidation();
+
+        binding.boxRegCccdFront.setOnClickListener(v -> launchPhotoPicker(SLOT_CCCD_FRONT));
+        binding.boxRegCccdBack.setOnClickListener(v -> launchPhotoPicker(SLOT_CCCD_BACK));
+        binding.boxRegAvatar3x4.setOnClickListener(v -> launchPhotoPicker(SLOT_AVATAR_3X4));
+
+        binding.btnClearCccdFront.setOnClickListener(v -> clearPickedPhoto(SLOT_CCCD_FRONT));
+        binding.btnClearCccdBack.setOnClickListener(v -> clearPickedPhoto(SLOT_CCCD_BACK));
+        binding.btnClearAvatar3x4.setOnClickListener(v -> clearPickedPhoto(SLOT_AVATAR_3X4));
 
         binding.btnAuthSubmit.setOnClickListener(v -> {
             if (!isLoading) {
@@ -239,7 +285,8 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        // Delegate to AuthViewModel so passwords < 6 chars still return INVALID_CREDENTIALS
+        // Delegate to AuthViewModel so passwords < 6 chars still return
+        // INVALID_CREDENTIALS
         authViewModel.login(identifier, password);
     }
 
@@ -304,6 +351,18 @@ public class LoginActivity extends AppCompatActivity {
             binding.etRegAddress.requestFocus();
             return;
         }
+        if (cccdFrontUri == null) {
+            showPhotoError("Vui lòng tải lên ảnh mặt trước CCCD");
+            return;
+        }
+        if (cccdBackUri == null) {
+            showPhotoError("Vui lòng tải lên ảnh mặt sau CCCD");
+            return;
+        }
+        if (avatar3x4Uri == null) {
+            showPhotoError("Vui lòng tải lên ảnh thẻ 3x4");
+            return;
+        }
         if (TextUtils.isEmpty(email) || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             binding.tilRegEmail.setError("Vui lòng nhập email hợp lệ");
             binding.etRegEmail.requestFocus();
@@ -320,10 +379,138 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        RegisterRequest request = new RegisterRequest(
-                cccd, name, mssv, dob, gender, school, major, academicYear, phone, address, email, password
-        );
-        authViewModel.register(request);
+        Uri frontUri = cccdFrontUri;
+        Uri backUri = cccdBackUri;
+        Uri portraitUri = avatar3x4Uri;
+        setLoading(true);
+        ioExecutor.execute(() -> {
+            try {
+                byte[] frontBytes = readCompressedImageBytes(frontUri);
+                byte[] backBytes = readCompressedImageBytes(backUri);
+                byte[] portraitBytes = readCompressedImageBytes(portraitUri);
+                RegisterRequest request = new RegisterRequest(
+                        cccd, name, mssv, dob, gender, school, major, academicYear, phone, address,
+                        email, password, frontBytes, backBytes, portraitBytes);
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        authViewModel.register(request);
+                    }
+                });
+            } catch (IOException ex) {
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        setLoading(false);
+                        showPhotoError("Không thể đọc ảnh đã chọn. Vui lòng chọn lại.");
+                    }
+                });
+            }
+        });
+    }
+
+    private void launchPhotoPicker(int slot) {
+        if (isLoading) {
+            return;
+        }
+        pendingPhotoSlot = slot;
+        pickPhotoLauncher.launch(new PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                .build());
+    }
+
+    private void applyPickedPhoto(int slot, Uri uri) {
+        binding.tvRegPhotosError.setVisibility(View.GONE);
+        if (slot == SLOT_CCCD_FRONT) {
+            cccdFrontUri = uri;
+            showPhotoPreview(uri, binding.ivRegCccdFront, binding.placeholderRegCccdFront, binding.btnClearCccdFront);
+        } else if (slot == SLOT_CCCD_BACK) {
+            cccdBackUri = uri;
+            showPhotoPreview(uri, binding.ivRegCccdBack, binding.placeholderRegCccdBack, binding.btnClearCccdBack);
+        } else if (slot == SLOT_AVATAR_3X4) {
+            avatar3x4Uri = uri;
+            showPhotoPreview(uri, binding.ivRegAvatar3x4, binding.placeholderRegAvatar3x4, binding.btnClearAvatar3x4);
+        }
+    }
+
+    private void clearPickedPhoto(int slot) {
+        if (isLoading) {
+            return;
+        }
+        if (slot == SLOT_CCCD_FRONT) {
+            cccdFrontUri = null;
+            resetPhotoSlot(binding.ivRegCccdFront, binding.placeholderRegCccdFront, binding.btnClearCccdFront);
+        } else if (slot == SLOT_CCCD_BACK) {
+            cccdBackUri = null;
+            resetPhotoSlot(binding.ivRegCccdBack, binding.placeholderRegCccdBack, binding.btnClearCccdBack);
+        } else if (slot == SLOT_AVATAR_3X4) {
+            avatar3x4Uri = null;
+            resetPhotoSlot(binding.ivRegAvatar3x4, binding.placeholderRegAvatar3x4, binding.btnClearAvatar3x4);
+        }
+    }
+
+    private void showPhotoPreview(Uri uri, ImageView preview, View placeholder, View clearBtn) {
+        placeholder.setVisibility(View.GONE);
+        preview.setVisibility(View.VISIBLE);
+        clearBtn.setVisibility(View.VISIBLE);
+        Glide.with(this).load(uri).centerCrop().into(preview);
+    }
+
+    private void resetPhotoSlot(ImageView preview, View placeholder, View clearBtn) {
+        preview.setImageDrawable(null);
+        preview.setVisibility(View.GONE);
+        clearBtn.setVisibility(View.GONE);
+        placeholder.setVisibility(View.VISIBLE);
+    }
+
+    private void showPhotoError(String message) {
+        binding.tvRegPhotosError.setText(message);
+        binding.tvRegPhotosError.setVisibility(View.VISIBLE);
+        binding.tvRegPhotosError.getParent().requestChildFocus(
+                binding.tvRegPhotosError, binding.tvRegPhotosError);
+    }
+
+    // Read and downscale large gallery images so Cloudinary upload stays fast and reliable
+    private byte[] readCompressedImageBytes(Uri uri) throws IOException {
+        byte[] rawBytes;
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                throw new IOException("Cannot open URI");
+            }
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int read;
+            while ((read = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, read);
+            }
+            rawBytes = buffer.toByteArray();
+        }
+
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return rawBytes;
+        }
+
+        int sampleSize = 1;
+        while ((bounds.outWidth / sampleSize) > MAX_UPLOAD_DIMENSION
+                || (bounds.outHeight / sampleSize) > MAX_UPLOAD_DIMENSION) {
+            sampleSize *= 2;
+        }
+
+        BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+        decodeOpts.inSampleSize = sampleSize;
+        Bitmap bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, decodeOpts);
+        if (bitmap == null) {
+            return rawBytes;
+        }
+
+        try {
+            ByteArrayOutputStream jpegOut = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, jpegOut);
+            return jpegOut.toByteArray();
+        } finally {
+            bitmap.recycle();
+        }
     }
 
     private void showGenderMenu(View anchor) {
@@ -442,7 +629,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private void showForgotPasswordDialog() {
         EditText input = new EditText(this);
-        input.setHint("Nhập số CCCD (12 số) hoặc Email");
+        input.setHint("Nhập số CCCD hoặc Email");
         input.setInputType(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         String currentIdentifier = getTextTrimmed(binding.etLoginIdentifier);
         if (!TextUtils.isEmpty(currentIdentifier)) {
@@ -501,6 +688,7 @@ public class LoginActivity extends AppCompatActivity {
         binding.tilRegEmail.setError(null);
         binding.tilRegPassword.setError(null);
         binding.tilRegConfirmPassword.setError(null);
+        binding.tvRegPhotosError.setVisibility(View.GONE);
         binding.tvAuthError.setVisibility(View.GONE);
     }
 
@@ -541,5 +729,11 @@ public class LoginActivity extends AppCompatActivity {
 
     private String getRawText(TextInputEditText editText) {
         return editText.getText() == null ? "" : editText.getText().toString();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        ioExecutor.shutdownNow();
     }
 }

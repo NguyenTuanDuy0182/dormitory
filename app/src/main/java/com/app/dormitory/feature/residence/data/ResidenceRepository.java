@@ -695,6 +695,9 @@ public class ResidenceRepository {
         s.setEmail(doc.getString("email"));
         s.setSchool(doc.getString("school"));
         s.setDob(doc.getString("dob"));
+        s.setAvatarUrl(doc.getString("avatarUrl"));
+        s.setCccdFrontUrl(doc.getString("cccdFrontUrl"));
+        s.setCccdBackUrl(doc.getString("cccdBackUrl"));
 
         int entryYear = toInt(doc.get("entryYear"), 0);
         int gradYear = toInt(doc.get("graduationYear"), 0);
