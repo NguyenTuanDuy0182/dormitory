@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.FinDialogEditPenaltyBinding;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
@@ -141,7 +142,7 @@ public class EditPenaltyDialogFragment extends DialogFragment {
                 binding.pbEditPenalty.setVisibility(View.GONE);
                 viewModel.consumeUpdatePenaltyEvent();
                 binding.tvEditPenaltyError.setText(
-                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Không thể cập nhật khoản phạt."));
+                        FormatUtils.mapError(resource.getMessage(), "Không thể cập nhật khoản phạt."));
                 binding.tvEditPenaltyError.setVisibility(View.VISIBLE);
             }
         });

@@ -1,6 +1,7 @@
 package com.app.dormitory.feature.finance.ui;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -8,16 +9,19 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.FinFragmentPenaltyListBinding;
@@ -32,12 +36,17 @@ import java.util.Locale;
 
 public class PenaltyListFragment extends Fragment {
 
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_UNPAID = 1;
+    private static final int FILTER_PAID = 2;
+    private static final int FILTER_WAIVED = 3;
+
     private FinFragmentPenaltyListBinding binding;
     private FinanceViewModel viewModel;
     private PenaltyAdapter adapter;
+    private TextView[] filterPills;
 
-    @Nullable
-    private String selectedStatus = null;
+    private int activeFilter = FILTER_ALL;
     private String searchKeyword = "";
     @NonNull
     private List<Penalty> latestPenalties = Collections.emptyList();
@@ -56,16 +65,19 @@ public class PenaltyListFragment extends Fragment {
 
         viewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
 
-        adapter = new PenaltyAdapter(penalty -> {
-            Intent intent = new Intent(requireContext(), PenaltyDetailActivity.class);
-            intent.putExtra(PenaltyDetailActivity.EXTRA_PENALTY_ID, penalty.getPenaltyId());
-            startActivity(intent);
-        });
+        String role = SessionManager.getInstance().getRole();
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        adapter = new PenaltyAdapter(
+                !isStudent,
+                penalty -> {
+                    Intent intent = new Intent(requireContext(), PenaltyDetailActivity.class);
+                    intent.putExtra(PenaltyDetailActivity.EXTRA_PENALTY_ID, penalty.getPenaltyId());
+                    startActivity(intent);
+                }
+        );
         binding.rvPenalties.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvPenalties.setAdapter(adapter);
 
-        String role = SessionManager.getInstance().getRole();
-        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
         binding.containerPenaltySearch.setVisibility(isStudent ? View.GONE : View.VISIBLE);
 
         boolean canImpose = Constants.ROLE_ADMIN.equals(role)
@@ -95,35 +107,52 @@ public class PenaltyListFragment extends Fragment {
             }
         });
 
-        binding.chipGroupPenaltyStatus.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (checkedIds.isEmpty()) {
-                return;
-            }
-            int id = checkedIds.get(0);
-            if (id == R.id.chip_penalty_unpaid) {
-                selectedStatus = Constants.STATUS_UNPAID;
-            } else if (id == R.id.chip_penalty_paid) {
-                selectedStatus = Constants.STATUS_PAID;
-            } else if (id == R.id.chip_penalty_waived) {
-                selectedStatus = Constants.STATUS_WAIVED;
-            } else {
-                selectedStatus = null;
-            }
-            reloadPenalties();
-        });
+        filterPills = new TextView[]{
+                binding.pillPenaltyAll,
+                binding.pillPenaltyUnpaid,
+                binding.pillPenaltyPaid,
+                binding.pillPenaltyWaived
+        };
+        for (int i = 0; i < filterPills.length; i++) {
+            final int filterIndex = i;
+            filterPills[i].setOnClickListener(v -> selectFilter(filterIndex));
+        }
+        selectFilter(activeFilter);
 
         observePenalties();
         reloadPenalties();
     }
 
+    private void selectFilter(int filterIndex) {
+        activeFilter = filterIndex;
+        if (binding == null || filterPills == null) {
+            return;
+        }
+        int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_secondary);
+        for (int i = 0; i < filterPills.length; i++) {
+            boolean selected = (i == filterIndex);
+            filterPills[i].setBackgroundResource(
+                    selected ? R.drawable.bg_fin_pill_active : R.drawable.bg_fin_pill_inactive);
+            filterPills[i].setTextColor(selected ? activeColor : inactiveColor);
+            filterPills[i].setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+        }
+        applyFiltersAndRender();
+    }
+
     private void reloadPenalties() {
         SessionManager session = SessionManager.getInstance();
-        String studentId = null;
+        List<String> studentIds = null;
         if (Constants.ROLE_STUDENT.equals(session.getRole())) {
-            studentId = !TextUtils.isEmpty(session.getProfileId())
-                    ? session.getProfileId() : session.getUid();
+            studentIds = new ArrayList<>();
+            if (!TextUtils.isEmpty(session.getProfileId())) {
+                studentIds.add(session.getProfileId());
+            }
+            if (!TextUtils.isEmpty(session.getUid()) && !studentIds.contains(session.getUid())) {
+                studentIds.add(session.getUid());
+            }
         }
-        viewModel.loadPenalties(studentId, selectedStatus);
+        viewModel.loadPenalties(studentIds, null);
     }
 
     private void observePenalties() {
@@ -136,13 +165,17 @@ public class PenaltyListFragment extends Fragment {
                 binding.tvPenaltiesEmpty.setVisibility(View.GONE);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
                 binding.pbPenaltiesLoading.setVisibility(View.GONE);
+                binding.tvPenaltiesEmpty.setText(R.string.fin_empty_penalties);
                 latestPenalties = resource.getData() != null
                         ? resource.getData() : Collections.emptyList();
                 applyFiltersAndRender();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 binding.pbPenaltiesLoading.setVisibility(View.GONE);
-                String msg = FinanceUiHelper.mapFinanceError(
-                        resource.getMessage(), "Lỗi tải danh sách phạt.");
+                applyFiltersAndRender();
+                String msg = FormatUtils.mapError(
+                        resource.getMessage(), "Lỗi tải danh sách khoản phạt.");
+                binding.tvPenaltiesEmpty.setText(msg);
+                binding.tvPenaltiesEmpty.setVisibility(View.VISIBLE);
                 Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
             }
         });
@@ -156,31 +189,44 @@ public class PenaltyListFragment extends Fragment {
         double unpaidSum = 0;
         int unpaidCount = 0;
         double settledSum = 0;
-        int settledCount = 0;
 
         for (Penalty penalty : latestPenalties) {
             if (!matchesKeyword(penalty)) {
                 continue;
             }
-            filtered.add(penalty);
             if (Constants.STATUS_UNPAID.equals(penalty.getStatus())) {
                 unpaidSum += penalty.getAmount();
                 unpaidCount++;
             } else {
                 settledSum += penalty.getAmount();
-                settledCount++;
+            }
+            if (matchesFilter(penalty)) {
+                filtered.add(penalty);
             }
         }
 
-        binding.tvPenaltyStatUnpaidAmount.setText(FinanceUiHelper.formatCompactCurrency(unpaidSum));
-        binding.tvPenaltyStatUnpaidCount.setText(
-                getString(R.string.fin_stat_unpaid_label) + " (" + unpaidCount + ")");
-        binding.tvPenaltyStatPaidAmount.setText(FinanceUiHelper.formatCompactCurrency(settledSum));
-        binding.tvPenaltyStatPaidCount.setText(
-                getString(R.string.fin_stat_settled_label) + " (" + settledCount + ")");
+        binding.tvPenaltyStatUnpaidAmount.setText(FormatUtils.formatCurrency(unpaidSum));
+        binding.tvPenaltyStatUnpaidCount.setText(unpaidCount + " khoản phạt");
+        binding.tvPenaltyStatSettledSummary.setVisibility(View.VISIBLE);
+        binding.tvPenaltyStatSettledSummary.setText(
+                "Đã xử lý: " + FormatUtils.formatCurrency(settledSum));
 
         adapter.submitList(filtered);
         binding.tvPenaltiesEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean matchesFilter(@NonNull Penalty penalty) {
+        switch (activeFilter) {
+            case FILTER_UNPAID:
+                return Constants.STATUS_UNPAID.equals(penalty.getStatus());
+            case FILTER_PAID:
+                return Constants.STATUS_PAID.equals(penalty.getStatus());
+            case FILTER_WAIVED:
+                return Constants.STATUS_WAIVED.equals(penalty.getStatus());
+            case FILTER_ALL:
+            default:
+                return true;
+        }
     }
 
     private boolean matchesKeyword(@NonNull Penalty penalty) {
@@ -200,6 +246,7 @@ public class PenaltyListFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        filterPills = null;
         binding = null;
     }
 }

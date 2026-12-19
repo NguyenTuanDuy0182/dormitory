@@ -1,5 +1,6 @@
 package com.app.dormitory.feature.finance.ui;
 
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -7,12 +8,12 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.app.dormitory.MainActivity;
 import com.app.dormitory.R;
 import com.app.dormitory.databinding.FinFragmentHubBinding;
-import com.google.android.material.tabs.TabLayout;
 
 public class FinanceHubFragment extends Fragment {
 
@@ -40,39 +41,42 @@ public class FinanceHubFragment extends Fragment {
             }
         });
 
-        binding.tabFinanceHub.addTab(
-                binding.tabFinanceHub.newTab().setText(R.string.fin_tab_fees));
-        binding.tabFinanceHub.addTab(
-                binding.tabFinanceHub.newTab().setText(R.string.fin_tab_penalties));
-
-        binding.tabFinanceHub.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override
-            public void onTabSelected(TabLayout.Tab tab) {
-                switchChildTab(tab.getPosition());
+        binding.tabFinanceFees.setOnClickListener(v -> {
+            if (currentTab != TAB_FEES) {
+                selectChildTab(TAB_FEES);
             }
-
-            @Override
-            public void onTabUnselected(TabLayout.Tab tab) {
-            }
-
-            @Override
-            public void onTabReselected(TabLayout.Tab tab) {
+        });
+        binding.tabFinancePenalties.setOnClickListener(v -> {
+            if (currentTab != TAB_PENALTIES) {
+                selectChildTab(TAB_PENALTIES);
             }
         });
 
+        applyTabUi(currentTab);
         switchChildTab(currentTab);
     }
 
     public void selectChildTab(int tabIndex) {
-        currentTab = tabIndex;
+        currentTab = tabIndex == TAB_PENALTIES ? TAB_PENALTIES : TAB_FEES;
         if (binding == null) {
             return;
         }
-        TabLayout.Tab tab = binding.tabFinanceHub.getTabAt(tabIndex);
-        if (tab != null) {
-            tab.select();
-        }
-        switchChildTab(tabIndex);
+        applyTabUi(currentTab);
+        switchChildTab(currentTab);
+    }
+
+    private void applyTabUi(int index) {
+        int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
+        boolean isPenalties = index == TAB_PENALTIES;
+
+        binding.tabFinanceFees.setBackgroundResource(isPenalties ? 0 : R.drawable.bg_segment_active);
+        binding.tabFinanceFees.setTextColor(isPenalties ? inactiveColor : activeColor);
+        binding.tabFinanceFees.setTypeface(null, isPenalties ? Typeface.NORMAL : Typeface.BOLD);
+
+        binding.tabFinancePenalties.setBackgroundResource(isPenalties ? R.drawable.bg_segment_active : 0);
+        binding.tabFinancePenalties.setTextColor(isPenalties ? activeColor : inactiveColor);
+        binding.tabFinancePenalties.setTypeface(null, isPenalties ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private void switchChildTab(int index) {

@@ -5,6 +5,9 @@ public final class Constants {
     private Constants() {
     }
 
+    // Firestore Database ID: use "(default)" for default DB, or set a named DB e.g. "dormitory"
+    public static final String FIRESTORE_DATABASE_ID = "(default)";
+
     // Firestore Collections (11 core collections + cccd_lookup)
     public static final String COLLECTION_USERS = "users";
     public static final String COLLECTION_CCCD_LOOKUP = "cccd_lookup";
@@ -42,6 +45,24 @@ public final class Constants {
     public static final String PAYMENT_BANK_TRANSFER = "BANK_TRANSFER";
     public static final String PAYMENT_MOMO = "MOMO";
     public static final String PAYMENT_CASH = "CASH";
+
+    // Fee Categories
+    public static final String FEE_TYPE_ELECTRICITY = "ELECTRICITY";
+    public static final String FEE_TYPE_WATER = "WATER";
+    public static final String FEE_TYPE_UTILITY = "UTILITY";
+    public static final String FEE_TYPE_ROOM = "ROOM";
+    public static final String FEE_TYPE_SERVICE = "SERVICE";
+    public static final String FEE_TYPE_OTHER = "OTHER";
+    public static final String DEFAULT_ISSUER_UNIT = "Ban Quản lý Ký túc xá Sinh viên";
+    public static final String DEFAULT_TAX_CODE = "0300942001";
+
+    // VietQR / MoMo Receiver Config (Finance - thay bang STK that cua KTX khi van hanh)
+    public static final String VIETQR_BANK_CODE = "VCB";
+    public static final int VIETQR_BANK_ACQ_ID = 970436;
+    public static final String VIETQR_BANK_NAME = "Vietcombank";
+    public static final String VIETQR_ACCOUNT_NO = "1012345678";
+    public static final String VIETQR_ACCOUNT_NAME = "KY TUC XA SINH VIEN";
+    public static final String MOMO_RECEIVER_PHONE = "0912345678";
 
     public static final String STATUS_WAIVED = "WAIVED";
     public static final String STATUS_ALLOCATED = "ALLOCATED";

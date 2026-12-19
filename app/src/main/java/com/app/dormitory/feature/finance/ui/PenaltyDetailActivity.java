@@ -2,6 +2,7 @@ package com.app.dormitory.feature.finance.ui;
 
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Pair;
 import android.view.View;
 import android.widget.Toast;
 
@@ -17,10 +18,10 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.FinActivityPenaltyDetailBinding;
-import com.app.dormitory.feature.finance.ui.FinanceUiHelper.InfoRow;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
 import com.app.dormitory.model.Penalty;
 
@@ -73,6 +74,15 @@ public class PenaltyDetailActivity extends AppCompatActivity {
             );
         });
 
+        binding.btnOpenPayPenalty.setOnClickListener(v -> {
+            double amount = currentPenalty != null ? currentPenalty.getAmount() : 0;
+            String stuId = currentPenalty != null ? currentPenalty.getStudentId() : null;
+            String title = currentPenalty != null && !TextUtils.isEmpty(currentPenalty.getDescription())
+                    ? currentPenalty.getDescription() : getString(R.string.fin_default_penalty_title);
+            FeePayDialogFragment.newInstanceForPenalty(penaltyId, amount, stuId, title)
+                    .show(getSupportFragmentManager(), "penalty_pay");
+        });
+
         binding.btnEditWaivePenalty.setOnClickListener(v -> {
             if (currentPenalty == null) {
                 return;
@@ -85,6 +95,9 @@ public class PenaltyDetailActivity extends AppCompatActivity {
                     .show(getSupportFragmentManager(), "edit_penalty");
         });
 
+        getSupportFragmentManager().setFragmentResultListener(
+                FeePayDialogFragment.REQUEST_KEY, this, (key, bundle) ->
+                        viewModel.loadPenaltyDetail(penaltyId));
         getSupportFragmentManager().setFragmentResultListener(
                 EditPenaltyDialogFragment.REQUEST_KEY, this, (key, bundle) ->
                         viewModel.loadPenaltyDetail(penaltyId));
@@ -109,7 +122,7 @@ public class PenaltyDetailActivity extends AppCompatActivity {
                 binding.pbPenaltyDetail.setVisibility(View.GONE);
                 Toast.makeText(
                         this,
-                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Lỗi xử lý khoản phạt."),
+                        FormatUtils.mapError(resource.getMessage(), "Lỗi xử lý khoản phạt."),
                         Toast.LENGTH_LONG
                 ).show();
             }
@@ -120,47 +133,58 @@ public class PenaltyDetailActivity extends AppCompatActivity {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                binding.btnCollectPenalty.setEnabled(false);
+                setCollectLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                binding.btnCollectPenalty.setEnabled(true);
+                setCollectLoading(false);
                 viewModel.consumeCollectPenaltyEvent();
                 Toast.makeText(this, "Đã xác nhận thu phạt", Toast.LENGTH_SHORT).show();
                 viewModel.loadPenaltyDetail(penaltyId);
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                binding.btnCollectPenalty.setEnabled(true);
+                setCollectLoading(false);
                 viewModel.consumeCollectPenaltyEvent();
                 binding.tvCollectPenaltyError.setText(
-                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Thu phạt thất bại."));
+                        FormatUtils.mapError(resource.getMessage(), "Thu phạt thất bại."));
                 binding.tvCollectPenaltyError.setVisibility(View.VISIBLE);
             }
         });
     }
 
     private void renderPenalty(@NonNull Penalty p) {
-        binding.tvPenaltyDetailAmount.setText(FinanceUiHelper.formatCurrency(p.getAmount()));
-        FinanceUiHelper.applyPenaltyStatusBadge(this, binding.tvPenaltyDetailStatus, p.getStatus());
+        binding.tvPenaltyDetailAmount.setText(FormatUtils.formatCurrency(p.getAmount()));
+        FormatUtils.applyStatusBadge(binding.tvPenaltyDetailStatus, p.getStatus());
 
-        List<InfoRow> rows = new ArrayList<>();
-        rows.add(new InfoRow("Mã phạt", nonEmpty(p.getPenaltyId())));
-        rows.add(new InfoRow("Sinh viên", formatStudent(p.getStudentName(), p.getStudentId())));
-        rows.add(new InfoRow("Ngày lập", FinanceUiHelper.formatDateTime(p.getDateTimeMillis())));
-        rows.add(new InfoRow("Trạng thái", FinanceUiHelper.formatPenaltyStatusLabel(this, p.getStatus())));
-        rows.add(new InfoRow("Nội dung vi phạm", nonEmpty(p.getDescription())));
+        List<Pair<String, String>> rows = new ArrayList<>();
+        rows.add(Pair.create("Mã biên bản", nonEmpty(p.getPenaltyId())));
+        rows.add(Pair.create("Sinh viên", formatStudent(p.getStudentName(), p.getStudentId())));
+        rows.add(Pair.create("Ngày lập", FormatUtils.formatDateTime(p.getDateTimeMillis())));
+        rows.add(Pair.create("Trạng thái", FormatUtils.formatStatusLabel(this, p.getStatus())));
+        rows.add(Pair.create("Nội dung vi phạm", nonEmpty(p.getDescription())));
 
+        if (!TextUtils.isEmpty(p.getPaymentMethod())) {
+            rows.add(Pair.create("Phương thức", FormatUtils.formatPaymentMethod(p.getPaymentMethod())));
+        }
         if (!TextUtils.isEmpty(p.getWardenId())) {
             String collector = !TextUtils.isEmpty(p.getWardenName())
                     ? p.getWardenName() + " (" + p.getWardenId() + ")"
                     : p.getWardenId();
-            rows.add(new InfoRow("Người thu", collector));
+            rows.add(Pair.create("Người thu", collector));
         }
         if (p.getPaidTimeMillis() > 0) {
-            rows.add(new InfoRow("Thời gian thu", FinanceUiHelper.formatDateTime(p.getPaidTimeMillis())));
+            rows.add(Pair.create("Thời gian thu", FormatUtils.formatDateTime(p.getPaidTimeMillis())));
         }
         if (!TextUtils.isEmpty(p.getReceiptNo())) {
-            rows.add(new InfoRow("Số biên lai", p.getReceiptNo()));
+            rows.add(Pair.create("Số biên lai / GD", p.getReceiptNo()));
         }
 
-        FinanceUiHelper.renderInfoRows(getLayoutInflater(), binding.containerPenaltyRows, rows);
+        FormatUtils.populateInfoRows(
+                getLayoutInflater(),
+                binding.containerPenaltyRows,
+                R.layout.fin_item_info_row,
+                R.id.tv_fin_row_label,
+                R.id.tv_fin_row_value,
+                R.id.fin_row_divider,
+                rows
+        );
 
         String status = p.getStatus();
         String role = SessionManager.getInstance().getRole();
@@ -170,25 +194,35 @@ public class PenaltyDetailActivity extends AppCompatActivity {
 
         if (isPaid) {
             binding.tvPenaltySettledNotice.setText(R.string.fin_paid_notice);
-            binding.tvPenaltySettledNotice.setBackgroundResource(R.drawable.bg_stat_green);
             binding.tvPenaltySettledNotice.setTextColor(
                     ContextCompat.getColor(this, R.color.status_paid_text));
             binding.tvPenaltySettledNotice.setVisibility(View.VISIBLE);
+            binding.btnOpenPayPenalty.setVisibility(View.GONE);
             binding.groupWardenActions.setVisibility(View.GONE);
         } else if (isWaived) {
             binding.tvPenaltySettledNotice.setText(R.string.fin_waived_notice);
-            binding.tvPenaltySettledNotice.setBackgroundResource(R.drawable.bg_card_rounded);
             binding.tvPenaltySettledNotice.setTextColor(
                     ContextCompat.getColor(this, R.color.text_muted));
             binding.tvPenaltySettledNotice.setVisibility(View.VISIBLE);
+            binding.btnOpenPayPenalty.setVisibility(View.GONE);
             binding.groupWardenActions.setVisibility(isCollector ? View.VISIBLE : View.GONE);
-            binding.btnCollectPenalty.setVisibility(View.GONE);
+            binding.layoutCollectPenalty.setVisibility(View.GONE);
             binding.tilReceiptNo.setVisibility(View.GONE);
         } else {
-            binding.tvPenaltySettledNotice.setVisibility(View.GONE);
-            binding.groupWardenActions.setVisibility(isCollector ? View.VISIBLE : View.GONE);
-            binding.btnCollectPenalty.setVisibility(View.VISIBLE);
-            binding.tilReceiptNo.setVisibility(View.VISIBLE);
+            if (isCollector) {
+                binding.tvPenaltySettledNotice.setVisibility(View.GONE);
+                binding.btnOpenPayPenalty.setVisibility(View.VISIBLE);
+                binding.groupWardenActions.setVisibility(View.VISIBLE);
+                binding.layoutCollectPenalty.setVisibility(View.VISIBLE);
+                binding.tilReceiptNo.setVisibility(View.VISIBLE);
+            } else {
+                binding.groupWardenActions.setVisibility(View.GONE);
+                binding.btnOpenPayPenalty.setVisibility(View.VISIBLE);
+                binding.tvPenaltySettledNotice.setText(R.string.fin_student_penalty_note);
+                binding.tvPenaltySettledNotice.setTextColor(
+                        ContextCompat.getColor(this, R.color.text_secondary));
+                binding.tvPenaltySettledNotice.setVisibility(View.VISIBLE);
+            }
         }
     }
 
@@ -198,6 +232,14 @@ public class PenaltyDetailActivity extends AppCompatActivity {
             return name + " (" + id + ")";
         }
         return !TextUtils.isEmpty(name) ? name : nonEmpty(id);
+    }
+
+    private void setCollectLoading(boolean loading) {
+        binding.btnCollectPenalty.setClickable(!loading);
+        binding.btnCollectPenalty.setFocusable(!loading);
+        binding.btnCollectPenalty.setAlpha(loading ? 0.85f : 1f);
+        binding.btnCollectPenalty.setText(loading ? "" : getString(R.string.fin_btn_collect_penalty));
+        binding.pbCollectPenalty.setVisibility(loading ? View.VISIBLE : View.GONE);
     }
 
     @NonNull

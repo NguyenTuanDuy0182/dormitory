@@ -27,6 +27,7 @@ public class FinanceViewModel extends ViewModel {
 
     private final MutableLiveData<Resource<List<Penalty>>> penaltiesState = new MutableLiveData<>();
     private final MutableLiveData<Resource<Penalty>> penaltyDetailState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> payPenaltyEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> imposePenaltyEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> collectPenaltyEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> updatePenaltyEvent = new MutableLiveData<>();
@@ -64,6 +65,10 @@ public class FinanceViewModel extends ViewModel {
         return penaltyDetailState;
     }
 
+    public LiveData<Resource<Void>> getPayPenaltyEvent() {
+        return payPenaltyEvent;
+    }
+
     public LiveData<Resource<Void>> getImposePenaltyEvent() {
         return imposePenaltyEvent;
     }
@@ -83,6 +88,25 @@ public class FinanceViewModel extends ViewModel {
         }
         feesState.setValue(Resource.loading());
         feesListener = repository.observeFees(studentId, status, new ResultCallback<List<Fee>>() {
+            @Override
+            public void onSuccess(List<Fee> data) {
+                feesState.postValue(Resource.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                feesState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void loadFees(@Nullable List<String> studentIds, @Nullable String status) {
+        if (feesListener != null) {
+            feesListener.remove();
+            feesListener = null;
+        }
+        feesState.setValue(Resource.loading());
+        feesListener = repository.observeFees(studentIds, status, new ResultCallback<List<Fee>>() {
             @Override
             public void onSuccess(List<Fee> data) {
                 feesState.postValue(Resource.success(data));
@@ -142,6 +166,23 @@ public class FinanceViewModel extends ViewModel {
         });
     }
 
+    public void completeFeePayment(@NonNull String feeId,
+                                   @NonNull String paymentMethod,
+                                   @NonNull String transactionRef) {
+        payFeeEvent.setValue(Resource.loading());
+        repository.completeFeePayment(feeId, paymentMethod, transactionRef, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                payFeeEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                payFeeEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
     public void confirmFeeCollection(@NonNull String feeId,
                                      @NonNull String adminId,
                                      @Nullable String note) {
@@ -174,6 +215,42 @@ public class FinanceViewModel extends ViewModel {
             @Override
             public void onError(@NonNull String errorMessage) {
                 penaltiesState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void loadPenalties(@Nullable List<String> studentIds, @Nullable String status) {
+        if (penaltiesListener != null) {
+            penaltiesListener.remove();
+            penaltiesListener = null;
+        }
+        penaltiesState.setValue(Resource.loading());
+        penaltiesListener = repository.observePenalties(studentIds, status, new ResultCallback<List<Penalty>>() {
+            @Override
+            public void onSuccess(List<Penalty> data) {
+                penaltiesState.postValue(Resource.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                penaltiesState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void completePenaltyPayment(@NonNull String penaltyId,
+                                       @NonNull String paymentMethod,
+                                       @NonNull String transactionRef) {
+        payPenaltyEvent.setValue(Resource.loading());
+        repository.completePenaltyPayment(penaltyId, paymentMethod, transactionRef, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                payPenaltyEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                payPenaltyEvent.postValue(Resource.error(errorMessage));
             }
         });
     }
@@ -249,6 +326,10 @@ public class FinanceViewModel extends ViewModel {
 
     public void consumePayFeeEvent() {
         payFeeEvent.setValue(null);
+    }
+
+    public void consumePayPenaltyEvent() {
+        payPenaltyEvent.setValue(null);
     }
 
     public void consumeCollectFeeEvent() {

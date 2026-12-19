@@ -13,6 +13,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.FinActivityCreatePenaltyBinding;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
@@ -55,7 +56,7 @@ public class CreatePenaltyActivity extends AppCompatActivity {
                 setLoading(false);
                 viewModel.consumeImposePenaltyEvent();
                 binding.tvCreatePenaltyError.setText(
-                        FinanceUiHelper.mapFinanceError(resource.getMessage(), "Không thể lập biên bản phạt."));
+                        FormatUtils.mapError(resource.getMessage(), "Không thể lập biên bản phạt."));
                 binding.tvCreatePenaltyError.setVisibility(View.VISIBLE);
             }
         });
@@ -112,6 +113,7 @@ public class CreatePenaltyActivity extends AppCompatActivity {
 
     private void setLoading(boolean loading) {
         binding.pbCreatePenalty.setVisibility(loading ? View.VISIBLE : View.GONE);
+        binding.tvSubmitCreatePenalty.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
         binding.btnSubmitCreatePenalty.setEnabled(!loading);
     }
 }
