@@ -176,6 +176,13 @@ public class MainActivity extends AppCompatActivity {
 
     // Mo danh sach sinh vien trong Hub Cu tru
     public void openStudents() {
+        if (isStaffRole) {
+            currentItemId = R.id.nav_booking;
+            MenuItem item = binding.bottomNavBar.getMenu().findItem(R.id.nav_booking);
+            if (item != null) {
+                item.setChecked(true);
+            }
+        }
         showFragment(TAG_RESIDENCE_HUB, ResidenceHubFragment.class);
         getSupportFragmentManager().executePendingTransactions();
         Fragment frag = getSupportFragmentManager().findFragmentByTag(TAG_RESIDENCE_HUB);
@@ -187,6 +194,11 @@ public class MainActivity extends AppCompatActivity {
     // Mo danh sach phong KTX (Staff mo Hub tab Phong, Student mo danh sach Phong Firestore)
     public void openRooms() {
         if (isStaffRole) {
+            currentItemId = R.id.nav_booking;
+            MenuItem item = binding.bottomNavBar.getMenu().findItem(R.id.nav_booking);
+            if (item != null) {
+                item.setChecked(true);
+            }
             showFragment(TAG_RESIDENCE_HUB, ResidenceHubFragment.class);
             getSupportFragmentManager().executePendingTransactions();
             Fragment frag = getSupportFragmentManager().findFragmentByTag(TAG_RESIDENCE_HUB);
@@ -208,8 +220,9 @@ public class MainActivity extends AppCompatActivity {
     // Mo phan he Tien ich (san the thao, phong khach)
     public void openUtility() {
         viewingDormMapExplicitly = false;
-        currentItemId = R.id.nav_facility;
-        MenuItem item = binding.bottomNavBar.getMenu().findItem(R.id.nav_facility);
+        int utilityNavId = isStaffRole ? R.id.nav_schedule : R.id.nav_facility;
+        currentItemId = utilityNavId;
+        MenuItem item = binding.bottomNavBar.getMenu().findItem(utilityNavId);
         if (item != null) {
             item.setChecked(true);
         }

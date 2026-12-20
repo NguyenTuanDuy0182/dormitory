@@ -41,11 +41,11 @@
     <string name="stat_beds_label">Giường trống</string>
 
     <!-- Screen 3: Profile Tabs -->
-    <string name="tab_general">THÔNG TIN CHUNG</string>
-    <string name="tab_contact">THÔNG TIN LIÊN HỆ</string>
+    <string name="tab_general">Thông tin chung</string>
+    <string name="tab_contact">Thông tin liên hệ</string>
     <string name="tab_other">Thông tin khác</string>
-    <string name="tab_insurance">THÔNG TIN BẢO HIỂM</string>
-    <string name="tab_transactions">LỊCH SỬ GIAO DỊCH TKĐĐ</string>
+    <string name="tab_insurance">Thông tin bảo hiểm</string>
+    <string name="tab_transactions">Lịch sử giao dịch</string>
 
     <!-- Auth / Login & Register -->
     <string name="auth_subtitle">Hệ thống quản lý ký túc xá sinh viên</string>

@@ -72,20 +72,22 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
 
             String dateStr = !TextUtils.isEmpty(item.getDate()) ? item.getDate() : "—";
             String timeRange = BookingUiFormatter.formatTimeRange(item.getTime(), item.getDuration());
-            binding.tvFacilitySchedule.setText(dateStr + " • " + timeRange);
+            String student = !TextUtils.isEmpty(item.getStudentName())
+                    ? item.getStudentName().trim()
+                    : (!TextUtils.isEmpty(item.getStudentId()) ? item.getStudentId().trim() : "");
+            String meta = student.isEmpty()
+                    ? dateStr + " · " + timeRange
+                    : student + " · " + dateStr + " · " + timeRange;
+            binding.tvFacilityMeta.setText(meta);
 
             String highlight = !TextUtils.isEmpty(item.getResourceLabel())
                     ? item.getResourceLabel().trim()
                     : (item.getDuration() > 0 ? item.getDuration() + " phút" : "—");
             binding.tvFacilityHighlight.setText(highlight);
 
-            String student = BookingUiFormatter.formatPersonDisplay(item.getStudentName(), item.getStudentId());
-            String reason = !TextUtils.isEmpty(item.getReviewReason())
-                    ? "\nLý do: " + item.getReviewReason() : "";
-            binding.tvFacilityMeta.setText(student + reason);
-
             String status = item.getStatus();
-            BookingUiFormatter.applyFacilityStatusBadge(binding.tvFacilityStatus, status);
+            BookingUiFormatter.applyFacilityStatusInline(
+                    binding.viewFacilityStatusDot, binding.tvFacilityStatus, status);
 
             SessionManager session = SessionManager.getInstance();
             boolean isPending = Constants.STATUS_PENDING.equals(status);

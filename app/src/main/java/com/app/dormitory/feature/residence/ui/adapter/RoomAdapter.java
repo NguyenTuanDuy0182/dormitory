@@ -58,35 +58,30 @@ public class RoomAdapter extends ListAdapter<Room, RoomAdapter.RoomViewHolder> {
         void bind(@NonNull Room room, @Nullable OnRoomClickListener listener) {
             Context ctx = binding.getRoot().getContext();
             binding.tvRoomId.setText("Phòng " + room.getRoomId());
-            binding.tvRoomMeta.setText("Dãy " + room.getWing() + " • " + Room.formatType(room.getType()));
+            binding.tvRoomMeta.setText("Dãy " + room.getWing() + " · " + Room.formatType(room.getType()));
             binding.tvRoomCapacity.setText(room.getCurrentCount() + "/" + room.getCapacity() + " giường");
 
             String status = room.getOccupancyStatus();
-            int bgColor;
-            int textColor;
+            int colorRes;
             int labelRes;
             if (Constants.ROOM_STATUS_VACANT.equals(status)) {
-                bgColor = R.color.status_paid_bg;
-                textColor = R.color.status_paid_text;
+                colorRes = R.color.status_paid_text;
                 labelRes = R.string.res_status_vacant;
             } else if (Constants.ROOM_STATUS_PARTIAL.equals(status)) {
-                bgColor = R.color.status_pending_bg;
-                textColor = R.color.status_pending_text;
+                colorRes = R.color.status_pending_text;
                 labelRes = R.string.res_status_partial;
             } else if (Constants.ROOM_STATUS_FULL.equals(status)) {
-                bgColor = R.color.status_unpaid_bg;
-                textColor = R.color.status_unpaid_text;
+                colorRes = R.color.status_unpaid_text;
                 labelRes = R.string.res_status_full;
             } else {
-                bgColor = R.color.status_closed_bg;
-                textColor = R.color.status_closed_text;
+                colorRes = R.color.status_closed_text;
                 labelRes = R.string.res_status_maintenance;
             }
 
+            int color = ContextCompat.getColor(ctx, colorRes);
+            binding.viewRoomStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
             binding.tvRoomStatus.setText(labelRes);
-            binding.tvRoomStatus.setBackgroundTintList(
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, bgColor)));
-            binding.tvRoomStatus.setTextColor(ContextCompat.getColor(ctx, textColor));
+            binding.tvRoomStatus.setTextColor(color);
 
             binding.getRoot().setOnClickListener(v -> {
                 if (listener != null) {

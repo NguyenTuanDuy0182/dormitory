@@ -86,7 +86,7 @@ public class AllocateGuestDialogFragment extends DialogFragment {
                         requireContext(), android.R.layout.simple_dropdown_item_1line, labels);
                 binding.actvAllocateGuestRoom.setAdapter(adapter);
                 if (guestRooms.isEmpty()) {
-                    Toast.makeText(requireContext(), "Hiện chưa có phòng khách (GUEST) trống.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(requireContext(), "Hiện chưa có phòng khách trống.", Toast.LENGTH_SHORT).show();
                 }
             } else if (resource.getStatus() == Resource.Status.ERROR) {
                 Toast.makeText(requireContext(),

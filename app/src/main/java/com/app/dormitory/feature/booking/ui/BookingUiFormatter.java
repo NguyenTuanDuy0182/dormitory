@@ -2,6 +2,7 @@ package com.app.dormitory.feature.booking.ui;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -147,6 +148,54 @@ public final class BookingUiFormatter {
             labelRes = R.string.bkg_status_pending;
         }
         applyBadge(badge, labelRes, bgColor, textColor);
+    }
+
+    public static void applyFacilityStatusInline(@NonNull View dotView,
+                                                 @NonNull TextView labelView,
+                                                 @Nullable String status) {
+        int textColor;
+        int labelRes;
+        if (Constants.STATUS_APPROVED.equals(status)) {
+            textColor = R.color.status_approved_text;
+            labelRes = R.string.bkg_status_approved;
+        } else if (Constants.STATUS_REJECTED.equals(status)) {
+            textColor = R.color.status_rejected_text;
+            labelRes = R.string.bkg_status_rejected;
+        } else {
+            textColor = R.color.status_pending_text;
+            labelRes = R.string.bkg_status_pending;
+        }
+        applyInline(dotView, labelView, labelRes, textColor);
+    }
+
+    public static void applyGuestStatusInline(@NonNull View dotView,
+                                              @NonNull TextView labelView,
+                                              @Nullable String status) {
+        int textColor;
+        int labelRes;
+        if (Constants.STATUS_ALLOCATED.equals(status)) {
+            textColor = R.color.status_paid_text;
+            labelRes = R.string.bkg_status_allocated;
+        } else if (Constants.STATUS_APPROVED.equals(status)) {
+            textColor = R.color.status_info_text;
+            labelRes = R.string.bkg_status_approved;
+        } else if (Constants.STATUS_REJECTED.equals(status)) {
+            textColor = R.color.status_rejected_text;
+            labelRes = R.string.bkg_status_rejected;
+        } else {
+            textColor = R.color.status_pending_text;
+            labelRes = R.string.bkg_status_pending;
+        }
+        applyInline(dotView, labelView, labelRes, textColor);
+    }
+
+    private static void applyInline(@NonNull View dotView, @NonNull TextView labelView,
+                                    int labelRes, int textColorRes) {
+        Context ctx = labelView.getContext();
+        int color = ContextCompat.getColor(ctx, textColorRes);
+        dotView.setBackgroundTintList(ColorStateList.valueOf(color));
+        labelView.setText(labelRes);
+        labelView.setTextColor(color);
     }
 
     private static void applyBadge(@NonNull TextView badge, int labelRes, int bgColorRes, int textColorRes) {

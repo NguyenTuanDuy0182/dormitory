@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -30,7 +29,7 @@ public class ComplaintAdapter extends ListAdapter<Complaint, ComplaintAdapter.Co
     }
 
     private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
+            DateTimeFormatter.ofPattern("dd/MM").withZone(ZoneId.systemDefault());
 
     private static final DiffUtil.ItemCallback<Complaint> DIFF_CALLBACK = new DiffUtil.ItemCallback<Complaint>() {
         @Override
@@ -70,6 +69,44 @@ public class ComplaintAdapter extends ListAdapter<Complaint, ComplaintAdapter.Co
         holder.bind(getItem(position), listener);
     }
 
+    @NonNull
+    public static String formatType(String type) {
+        if (type == null) {
+            return "Sự cố khác";
+        }
+        switch (type) {
+            case Constants.COMPLAINT_TYPE_ELECTRICAL:
+                return "Điện";
+            case Constants.COMPLAINT_TYPE_PLUMBING:
+                return "Nước";
+            case Constants.COMPLAINT_TYPE_FURNITURE:
+                return "Nội thất";
+            case Constants.COMPLAINT_TYPE_CLEANING:
+                return "Vệ sinh";
+            case Constants.COMPLAINT_TYPE_WIFI:
+                return "Mạng / Wifi";
+            default:
+                return "Khác";
+        }
+    }
+
+    @NonNull
+    public static String formatStatus(@NonNull Context ctx, String status) {
+        if (Constants.COMPLAINT_STATUS_RESOLVED.equals(status)) {
+            return ctx.getString(R.string.ops_status_resolved);
+        }
+        if (Constants.COMPLAINT_STATUS_CLOSED.equals(status)) {
+            return ctx.getString(R.string.ops_status_closed);
+        }
+        if (Constants.COMPLAINT_STATUS_IN_PROGRESS.equals(status)) {
+            return ctx.getString(R.string.ops_status_in_progress);
+        }
+        if (Constants.COMPLAINT_STATUS_ASSIGNED.equals(status)) {
+            return ctx.getString(R.string.ops_status_assigned);
+        }
+        return ctx.getString(R.string.ops_status_open);
+    }
+
     static class ComplaintViewHolder extends RecyclerView.ViewHolder {
 
         private final OpsItemComplaintBinding binding;
@@ -81,76 +118,37 @@ public class ComplaintAdapter extends ListAdapter<Complaint, ComplaintAdapter.Co
 
         void bind(@NonNull Complaint item, @NonNull OnComplaintClickListener listener) {
             Context ctx = binding.getRoot().getContext();
-            binding.tvComplaintType.setText(formatType(item.getType()));
+            String typeLabel = formatType(item.getType());
+            String desc = !TextUtils.isEmpty(item.getDescription()) ? item.getDescription().trim() : "";
+            binding.tvComplaintType.setText(desc.isEmpty() ? typeLabel : typeLabel + " · " + desc);
 
-            String roomText = TextUtils.isEmpty(item.getRoomId()) ? "Chưa xếp phòng" : "Phòng " + item.getRoomId();
             String studentText = TextUtils.isEmpty(item.getStudentName()) ? item.getStudentId() : item.getStudentName();
-            binding.tvComplaintMeta.setText(roomText + " • " + studentText);
-            binding.tvComplaintDesc.setText(item.getDescription());
-
-            String staffText = TextUtils.isEmpty(item.getStaffName())
-                    ? "Chưa phân công"
-                    : "Xử lý: " + item.getStaffName();
-            binding.tvComplaintStaff.setText(staffText);
+            String roomText = TextUtils.isEmpty(item.getRoomId()) ? "Chưa xếp phòng" : item.getRoomId();
+            binding.tvComplaintMeta.setText(studentText + " · " + roomText);
 
             long millis = item.getComplaintTimeMillis();
-            binding.tvComplaintDate.setText(millis > 0 ? DATE_FORMATTER.format(Instant.ofEpochMilli(millis)) : "");
+            binding.tvComplaintDate.setText(millis > 0 ? DATE_FORMATTER.format(Instant.ofEpochMilli(millis)) : "—");
 
-            applyStatusBadge(ctx, item.getStatus());
+            applyStatusInline(ctx, item.getStatus());
             binding.getRoot().setOnClickListener(v -> listener.onComplaintClick(item));
         }
 
-        private void applyStatusBadge(@NonNull Context ctx, String status) {
-            int bgRes;
-            int textRes;
-            String label;
+        private void applyStatusInline(@NonNull Context ctx, String status) {
+            int colorRes;
             if (Constants.COMPLAINT_STATUS_RESOLVED.equals(status)) {
-                bgRes = R.color.status_approved_bg;
-                textRes = R.color.status_approved_text;
-                label = ctx.getString(R.string.ops_status_resolved);
+                colorRes = R.color.status_approved_text;
             } else if (Constants.COMPLAINT_STATUS_CLOSED.equals(status)) {
-                bgRes = R.color.status_closed_bg;
-                textRes = R.color.status_closed_text;
-                label = ctx.getString(R.string.ops_status_closed);
-            } else if (Constants.COMPLAINT_STATUS_IN_PROGRESS.equals(status)) {
-                bgRes = R.color.status_info_bg;
-                textRes = R.color.status_info_text;
-                label = ctx.getString(R.string.ops_status_in_progress);
-            } else if (Constants.COMPLAINT_STATUS_ASSIGNED.equals(status)) {
-                bgRes = R.color.status_info_bg;
-                textRes = R.color.status_info_text;
-                label = ctx.getString(R.string.ops_status_assigned);
+                colorRes = R.color.status_closed_text;
+            } else if (Constants.COMPLAINT_STATUS_IN_PROGRESS.equals(status)
+                    || Constants.COMPLAINT_STATUS_ASSIGNED.equals(status)) {
+                colorRes = R.color.status_info_text;
             } else {
-                bgRes = R.color.status_pending_bg;
-                textRes = R.color.status_pending_text;
-                label = ctx.getString(R.string.ops_status_open);
+                colorRes = R.color.status_pending_text;
             }
-            binding.tvComplaintStatus.setText(label);
-            binding.tvComplaintStatus.setTextColor(ContextCompat.getColor(ctx, textRes));
-            ViewCompat.setBackgroundTintList(
-                    binding.tvComplaintStatus,
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, bgRes))
-            );
-        }
-
-        private String formatType(String type) {
-            if (type == null) {
-                return "Sự cố khác";
-            }
-            switch (type) {
-                case Constants.COMPLAINT_TYPE_ELECTRICAL:
-                    return "Điện (ELECTRICAL)";
-                case Constants.COMPLAINT_TYPE_PLUMBING:
-                    return "Nước (PLUMBING)";
-                case Constants.COMPLAINT_TYPE_FURNITURE:
-                    return "Nội thất (FURNITURE)";
-                case Constants.COMPLAINT_TYPE_CLEANING:
-                    return "Vệ sinh (CLEANING)";
-                case Constants.COMPLAINT_TYPE_WIFI:
-                    return "Mạng / Wifi (WIFI)";
-                default:
-                    return "Khác (OTHER)";
-            }
+            int color = ContextCompat.getColor(ctx, colorRes);
+            binding.viewComplaintStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
+            binding.tvComplaintStatus.setText(formatStatus(ctx, status));
+            binding.tvComplaintStatus.setTextColor(color);
         }
     }
 }

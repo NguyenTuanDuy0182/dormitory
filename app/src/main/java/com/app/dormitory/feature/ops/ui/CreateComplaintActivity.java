@@ -45,12 +45,12 @@ public class CreateComplaintActivity extends AppCompatActivity {
     };
 
     private static final String[] TYPE_LABELS = {
-            "Điện (ELECTRICAL)",
-            "Nước (PLUMBING)",
-            "Nội thất (FURNITURE)",
-            "Vệ sinh (CLEANING)",
-            "Mạng / Wifi (WIFI)",
-            "Khác (OTHER)"
+            "Điện",
+            "Nước",
+            "Nội thất",
+            "Vệ sinh",
+            "Mạng / Wifi",
+            "Khác"
     };
 
     private OpsActivityCreateComplaintBinding binding;

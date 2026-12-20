@@ -57,26 +57,27 @@ public class StudentAdapter extends ListAdapter<Student, StudentAdapter.StudentV
             Context ctx = binding.getRoot().getContext();
             binding.tvStudentName.setText(!TextUtils.isEmpty(item.getName()) ? item.getName() : "—");
 
+            String id = !TextUtils.isEmpty(item.getStudentId()) ? item.getStudentId() : item.getEffectiveId();
+            String program = !TextUtils.isEmpty(item.getProgram()) ? item.getProgram() : "";
+            String meta = !program.isEmpty() ? id + " · " + program : id;
+            binding.tvStudentMeta.setText(meta);
+
             String room = item.getRoomId();
             if (!TextUtils.isEmpty(room)) {
-                binding.tvStudentRoomBadge.setText("Phòng " + room);
-                binding.tvStudentRoomBadge.setBackgroundTintList(
-                        ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.status_paid_bg)));
-                binding.tvStudentRoomBadge.setTextColor(ContextCompat.getColor(ctx, R.color.status_paid_text));
+                binding.tvStudentRoomBadge.setText(room);
+                binding.tvStudentRoomBadge.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary));
+                int color = ContextCompat.getColor(ctx, R.color.status_paid_text);
+                binding.viewStudentStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
+                binding.tvStudentContact.setText("Đang nội trú");
+                binding.tvStudentContact.setTextColor(color);
             } else {
-                binding.tvStudentRoomBadge.setText(R.string.res_no_room_assigned);
-                binding.tvStudentRoomBadge.setBackgroundTintList(
-                        ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.status_closed_bg)));
-                binding.tvStudentRoomBadge.setTextColor(ContextCompat.getColor(ctx, R.color.status_closed_text));
+                binding.tvStudentRoomBadge.setText("—");
+                binding.tvStudentRoomBadge.setTextColor(ContextCompat.getColor(ctx, R.color.text_muted));
+                int color = ContextCompat.getColor(ctx, R.color.status_closed_text);
+                binding.viewStudentStatusDot.setBackgroundTintList(ColorStateList.valueOf(color));
+                binding.tvStudentContact.setText(R.string.res_no_room_assigned);
+                binding.tvStudentContact.setTextColor(color);
             }
-
-            String id = !TextUtils.isEmpty(item.getStudentId()) ? item.getStudentId() : item.getEffectiveId();
-            String program = !TextUtils.isEmpty(item.getProgram()) ? item.getProgram() : "Chưa rõ ngành";
-            binding.tvStudentMeta.setText(id + " • " + program + " • " + item.getCohortDisplay());
-
-            String contact = !TextUtils.isEmpty(item.getContact()) ? item.getContact() : "Chưa có SĐT";
-            String gender = !TextUtils.isEmpty(item.getGender()) ? item.getGender() : "";
-            binding.tvStudentContact.setText(gender.isEmpty() ? contact : gender + " • " + contact);
 
             binding.getRoot().setOnClickListener(v -> listener.onStudentClick(item));
         }

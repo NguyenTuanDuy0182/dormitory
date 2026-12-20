@@ -1,45 +1,42 @@
 package com.app.dormitory.feature.ops.ui;
 
-import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.app.dormitory.MainActivity;
 import com.app.dormitory.R;
+import com.app.dormitory.core.Constants;
+import com.app.dormitory.core.Resource;
+import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.OpsFragmentManagementBinding;
-import com.app.dormitory.databinding.OpsItemAccordionChildBinding;
-import com.app.dormitory.databinding.OpsItemAccordionSectionBinding;
 import com.app.dormitory.feature.finance.ui.FinanceHubFragment;
+import com.app.dormitory.feature.ops.viewmodel.OpsViewModel;
+import com.app.dormitory.feature.residence.viewmodel.ResidenceViewModel;
+import com.app.dormitory.model.Complaint;
+import com.app.dormitory.model.Room;
+import com.app.dormitory.model.Student;
 
-import java.util.Arrays;
+import java.text.NumberFormat;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class ManagementFragment extends Fragment {
 
-    private static class AccordionItem {
-        final String title;
-        final List<String> children;
-        final boolean showHomeIcon;
-        boolean expanded;
-
-        AccordionItem(String title, List<String> children, boolean showHomeIcon, boolean expanded) {
-            this.title = title;
-            this.children = children;
-            this.showHomeIcon = showHomeIcon;
-            this.expanded = expanded;
-        }
-    }
-
     private OpsFragmentManagementBinding binding;
+    private ResidenceViewModel residenceViewModel;
+    private OpsViewModel opsViewModel;
+    private final NumberFormat numberFormat = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
 
     @Nullable
     @Override
@@ -53,121 +50,190 @@ public class ManagementFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        binding.btnBackManagement.setOnClickListener(v ->
-                Toast.makeText(requireContext(), "Trang tổng quan quản lý KTX", Toast.LENGTH_SHORT).show()
-        );
+        residenceViewModel = new ViewModelProvider(this).get(ResidenceViewModel.class);
+        opsViewModel = new ViewModelProvider(this).get(OpsViewModel.class);
 
-        binding.cardStatBuildings.setOnClickListener(v ->
-                Toast.makeText(requireContext(), "Tổng cộng 25 toà nhà đang hoạt động", Toast.LENGTH_SHORT).show()
-        );
-        binding.cardStatRooms.setOnClickListener(v -> {
-            if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).selectTab(MainActivity.TAB_BOOKING);
-            }
-        });
-        binding.cardStatStudents.setOnClickListener(v -> {
+        bindHeader();
+        bindNavigation();
+        observeMetrics();
+        loadMetrics();
+    }
+
+    private void bindHeader() {
+        SessionManager session = SessionManager.getInstance();
+        String name = !TextUtils.isEmpty(session.getName()) ? session.getName().trim() : "Ban quản lý";
+        String roleLabel = formatRoleLabel(session.getRole());
+        binding.tvDashSubtitle.setText(name + " · " + roleLabel);
+
+        binding.ivDashLogo.setOnClickListener(v -> {
             if (getActivity() instanceof MainActivity) {
                 ((MainActivity) getActivity()).selectTab(MainActivity.TAB_PROFILE);
             }
         });
-        binding.cardStatBeds.setOnClickListener(v -> {
-            if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).selectTab(MainActivity.TAB_BOOKING);
+    }
+
+    private void bindNavigation() {
+        binding.layoutStatRooms.setOnClickListener(v -> openRooms());
+        binding.layoutStatVacantBeds.setOnClickListener(v -> openRooms());
+        binding.layoutStatStudents.setOnClickListener(v -> openStudents());
+        binding.layoutStatComplaints.setOnClickListener(v -> openComplaints());
+
+        binding.rowMenuRooms.setOnClickListener(v -> openRooms());
+        binding.rowMenuStudents.setOnClickListener(v -> openStudents());
+        binding.rowMenuFees.setOnClickListener(v -> openFinance(FinanceHubFragment.TAB_FEES));
+        binding.rowMenuPenalties.setOnClickListener(v -> openFinance(FinanceHubFragment.TAB_PENALTIES));
+        binding.rowMenuComplaints.setOnClickListener(v -> openComplaints());
+        binding.rowMenuUtility.setOnClickListener(v -> openUtility());
+        binding.rowMenuStaff.setOnClickListener(v -> openStaffDirectory());
+    }
+
+    private void observeMetrics() {
+        residenceViewModel.getRoomsState().observe(getViewLifecycleOwner(), resource -> {
+            if (binding == null || resource == null || resource.getStatus() != Resource.Status.SUCCESS) {
+                return;
             }
+            List<Room> rooms = resource.getData();
+            if (rooms == null) {
+                return;
+            }
+            int totalRooms = rooms.size();
+            int totalCapacity = 0;
+            int totalOccupied = 0;
+            int vacantBeds = 0;
+            Set<String> wings = new HashSet<>();
+            for (Room room : rooms) {
+                if (room == null) {
+                    continue;
+                }
+                int cap = Math.max(0, room.getCapacity());
+                int occ = Math.max(0, room.getCurrentCount());
+                totalCapacity += cap;
+                totalOccupied += Math.min(occ, cap);
+                vacantBeds += Math.max(0, cap - occ);
+                if (!TextUtils.isEmpty(room.getWing())) {
+                    wings.add(room.getWing().trim());
+                }
+            }
+            binding.tvStatRoomsValue.setText(numberFormat.format(totalRooms));
+            binding.tvStatVacantValue.setText(numberFormat.format(vacantBeds));
+            binding.tvMetaRooms.setText(wings.isEmpty() ? "" : wings.size() + " khu");
+
+            int percent = totalCapacity > 0 ? Math.round((totalOccupied * 100f) / totalCapacity) : 0;
+            binding.pbOccupancy.setProgress(percent);
+            binding.tvOccupancySummary.setText(
+                    numberFormat.format(totalOccupied) + " / " + numberFormat.format(totalCapacity)
+                            + " giường · " + percent + "%");
         });
 
-        List<AccordionItem> items = Arrays.asList(
-                new AccordionItem("Cụm/Nhà/Phòng", Arrays.asList("BA", "BB", "BC", "BD", "BE"), true, true),
-                new AccordionItem("Người dùng", Arrays.asList("Ban quản lý KTX", "Quản trị hệ thống", "Nhân viên kỹ thuật"), false, false),
-                new AccordionItem("Sinh viên", Arrays.asList("Danh sách nội trú", "Hồ sơ đăng ký mới", "Chuyển phòng / Trả phòng"), false, false),
-                new AccordionItem("Khảo sát", Arrays.asList("Khảo sát hài lòng HK1", "Góp ý dịch vụ KTX"), false, false),
-                new AccordionItem("Điểm rèn luyện", Arrays.asList("Đánh giá nội trú", "Khen thưởng & Kỷ luật"), false, false),
-                new AccordionItem("Hoá đơn", Arrays.asList("Hoá đơn tiền phòng", "Hoá đơn điện nước"), false, false),
-                new AccordionItem("Yêu cầu sửa chữa", Arrays.asList("Yêu cầu chờ xử lý", "Lịch sử bảo trì thiết bị"), false, false)
-        );
-
-        LayoutInflater inflater = LayoutInflater.from(requireContext());
-        for (AccordionItem item : items) {
-            OpsItemAccordionSectionBinding sectionBinding =
-                    OpsItemAccordionSectionBinding.inflate(inflater, binding.accordionContainer, false);
-            sectionBinding.sectionTitle.setText(item.title);
-
-            for (String childName : item.children) {
-                OpsItemAccordionChildBinding childBinding =
-                        OpsItemAccordionChildBinding.inflate(inflater, sectionBinding.sectionChildrenContainer, false);
-                childBinding.childTitle.setText(childName);
-
-                if (item.showHomeIcon) {
-                    childBinding.childIcon.setVisibility(View.VISIBLE);
-                    ImageViewCompat.setImageTintList(
-                            childBinding.childIcon,
-                            ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.nav_inactive))
-                    );
-                } else {
-                    childBinding.childIcon.setVisibility(View.GONE);
-                }
-
-                childBinding.getRoot().setOnClickListener(v -> {
-                    if (getActivity() instanceof MainActivity) {
-                        MainActivity host = (MainActivity) getActivity();
-                        if ("Cụm/Nhà/Phòng".equals(item.title)) {
-                            host.openRooms();
-                            return;
-                        }
-                        if ("Người dùng".equals(item.title)) {
-                            host.openStaffDirectory();
-                            return;
-                        }
-                        if ("Sinh viên".equals(item.title)) {
-                            host.openStudents();
-                            return;
-                        }
-                        if ("Hoá đơn".equals(item.title)) {
-                            host.openFinance(FinanceHubFragment.TAB_FEES);
-                            return;
-                        }
-                        if ("Điểm rèn luyện".equals(item.title)) {
-                            host.openFinance(FinanceHubFragment.TAB_PENALTIES);
-                            return;
-                        }
-                        if ("Yêu cầu sửa chữa".equals(item.title)) {
-                            host.openComplaints();
-                            return;
-                        }
-                    }
-                    Toast.makeText(requireContext(), item.title + " • " + childName, Toast.LENGTH_SHORT).show();
-                });
-                sectionBinding.sectionChildrenContainer.addView(childBinding.getRoot());
+        residenceViewModel.getStudentsState().observe(getViewLifecycleOwner(), resource -> {
+            if (binding == null || resource == null || resource.getStatus() != Resource.Status.SUCCESS) {
+                return;
             }
+            List<Student> students = resource.getData();
+            int count = students != null ? students.size() : 0;
+            binding.tvStatStudentsValue.setText(numberFormat.format(count));
+            binding.tvMetaStudents.setText(count > 0 ? numberFormat.format(count) : "");
+        });
 
-            applySectionExpandedState(sectionBinding, item.expanded);
+        opsViewModel.getComplaintsState().observe(getViewLifecycleOwner(), resource -> {
+            if (binding == null || resource == null || resource.getStatus() != Resource.Status.SUCCESS) {
+                return;
+            }
+            List<Complaint> complaints = resource.getData();
+            int pendingCount = 0;
+            if (complaints != null) {
+                for (Complaint c : complaints) {
+                    if (c == null) {
+                        continue;
+                    }
+                    String st = c.getStatus();
+                    if (!Constants.COMPLAINT_STATUS_RESOLVED.equals(st)
+                            && !Constants.COMPLAINT_STATUS_CLOSED.equals(st)) {
+                        pendingCount++;
+                    }
+                }
+            }
+            binding.tvStatComplaintsValue.setText(numberFormat.format(pendingCount));
+            int complaintColor = pendingCount > 0
+                    ? ContextCompat.getColor(requireContext(), R.color.error_text)
+                    : ContextCompat.getColor(requireContext(), R.color.text_primary);
+            binding.tvStatComplaintsValue.setTextColor(complaintColor);
+            binding.tvMetaComplaints.setText(pendingCount > 0 ? pendingCount + " chờ" : "");
+        });
+    }
 
-            sectionBinding.sectionHeader.setOnClickListener(v -> {
-                item.expanded = !item.expanded;
-                applySectionExpandedState(sectionBinding, item.expanded);
-            });
+    private void loadMetrics() {
+        residenceViewModel.loadRooms(null, null, false);
+        residenceViewModel.loadStudents(null, null);
 
-            binding.accordionContainer.addView(sectionBinding.getRoot());
+        SessionManager session = SessionManager.getInstance();
+        String role = session.getRole();
+        if (Constants.ROLE_MAINTENANCE.equals(role)) {
+            String staffId = !TextUtils.isEmpty(session.getProfileId())
+                    ? session.getProfileId()
+                    : session.getUid();
+            opsViewModel.loadComplaints(null, staffId, null);
+        } else {
+            opsViewModel.loadComplaints(null, null, null);
         }
+    }
+
+    private void openRooms() {
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).openRooms();
+        }
+    }
+
+    private void openStudents() {
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).openStudents();
+        }
+    }
+
+    private void openFinance(int tab) {
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).openFinance(tab);
+        }
+    }
+
+    private void openComplaints() {
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).openComplaints();
+        }
+    }
+
+    private void openUtility() {
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).openUtility();
+        }
+    }
+
+    private void openStaffDirectory() {
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).openStaffDirectory();
+        }
+    }
+
+    @NonNull
+    private String formatRoleLabel(@Nullable String role) {
+        if (Constants.ROLE_ADMIN.equals(role)) {
+            return "Quản trị viên";
+        }
+        if (Constants.ROLE_SUPERVISOR.equals(role)) {
+            return "Giám sát viên";
+        }
+        if (Constants.ROLE_WARDEN.equals(role)) {
+            return "Quản lý tòa";
+        }
+        if (Constants.ROLE_MAINTENANCE.equals(role)) {
+            return "Bảo trì";
+        }
+        return "Nhân sự KTX";
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
         binding = null;
-    }
-
-    private void applySectionExpandedState(OpsItemAccordionSectionBinding sectionBinding, boolean expanded) {
-        if (expanded) {
-            sectionBinding.sectionHeader.setBackgroundResource(R.drawable.bg_accordion_expanded_header);
-            sectionBinding.sectionTitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary_blue));
-            sectionBinding.sectionChildrenContainer.setVisibility(View.VISIBLE);
-            sectionBinding.sectionChevron.setRotation(0f);
-        } else {
-            sectionBinding.sectionHeader.setBackgroundResource(R.drawable.bg_accordion_collapsed_header);
-            sectionBinding.sectionTitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary));
-            sectionBinding.sectionChildrenContainer.setVisibility(View.GONE);
-            sectionBinding.sectionChevron.setRotation(0f);
-        }
     }
 }

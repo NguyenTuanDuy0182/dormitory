@@ -20,6 +20,7 @@ import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.OpsActivityComplaintDetailBinding;
+import com.app.dormitory.feature.ops.ui.adapter.ComplaintAdapter;
 import com.app.dormitory.feature.ops.viewmodel.OpsViewModel;
 import com.app.dormitory.model.Complaint;
 import com.app.dormitory.model.StaffMember;
@@ -143,7 +144,7 @@ public class ComplaintDetailActivity extends AppCompatActivity {
     }
 
     private void bindComplaint(Complaint item) {
-        binding.tvDetailType.setText(item.getType());
+        binding.tvDetailType.setText(ComplaintAdapter.formatType(item.getType()));
         String room = TextUtils.isEmpty(item.getRoomId()) ? "Chưa xếp phòng" : "Phòng " + item.getRoomId();
         String student = TextUtils.isEmpty(item.getStudentName()) ? item.getStudentId() : item.getStudentName();
         binding.tvDetailMeta.setText(room + " • " + student);
@@ -217,7 +218,7 @@ public class ComplaintDetailActivity extends AppCompatActivity {
                     binding.etAssignStaff.setText(labels[which]);
                     if (TextUtils.isEmpty(selectedStatus)) {
                         selectedStatus = Constants.COMPLAINT_STATUS_ASSIGNED;
-                        binding.etNewStatus.setText(selectedStatus);
+                        binding.etNewStatus.setText(ComplaintAdapter.formatStatus(this, selectedStatus));
                     }
                 })
                 .show();
@@ -226,11 +227,15 @@ public class ComplaintDetailActivity extends AppCompatActivity {
     private void showStatusPicker() {
         String role = SessionManager.getInstance().getRole();
         String[] options = isManagerRole(role) ? MANAGER_STATUSES : MAINTENANCE_STATUSES;
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) {
+            labels[i] = ComplaintAdapter.formatStatus(this, options[i]);
+        }
         new AlertDialog.Builder(this)
                 .setTitle("Chọn trạng thái mới")
-                .setItems(options, (dialog, which) -> {
+                .setItems(labels, (dialog, which) -> {
                     selectedStatus = options[which];
-                    binding.etNewStatus.setText(selectedStatus);
+                    binding.etNewStatus.setText(labels[which]);
                     binding.tilNewStatus.setError(null);
                 })
                 .show();
@@ -285,7 +290,7 @@ public class ComplaintDetailActivity extends AppCompatActivity {
             bgRes = R.color.status_pending_bg;
             textRes = R.color.status_pending_text;
         }
-        binding.tvDetailStatus.setText(status != null ? status : Constants.COMPLAINT_STATUS_OPEN);
+        binding.tvDetailStatus.setText(ComplaintAdapter.formatStatus(this, status));
         binding.tvDetailStatus.setTextColor(ContextCompat.getColor(this, textRes));
         ViewCompat.setBackgroundTintList(
                 binding.tvDetailStatus,

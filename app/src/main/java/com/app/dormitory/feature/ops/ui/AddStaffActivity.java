@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.app.dormitory.core.Constants;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.databinding.OpsActivityAddStaffBinding;
+import com.app.dormitory.feature.ops.ui.adapter.StaffAdapter;
 import com.app.dormitory.feature.ops.viewmodel.OpsViewModel;
 import com.app.dormitory.model.StaffMember;
 import com.google.android.material.textfield.TextInputEditText;
@@ -82,18 +83,26 @@ public class AddStaffActivity extends AppCompatActivity {
     }
 
     private void showRolePicker() {
+        String[] labels = new String[TARGET_ROLES.length];
+        for (int i = 0; i < TARGET_ROLES.length; i++) {
+            labels[i] = StaffAdapter.formatRole(TARGET_ROLES[i]);
+        }
         new AlertDialog.Builder(this)
                 .setTitle("Chọn vai trò")
-                .setItems(TARGET_ROLES, (dialog, which) -> applyRoleForm(TARGET_ROLES[which]))
+                .setItems(labels, (dialog, which) -> applyRoleForm(TARGET_ROLES[which]))
                 .show();
     }
 
     private void showShiftPicker() {
+        String[] labels = new String[SHIFTS.length];
+        for (int i = 0; i < SHIFTS.length; i++) {
+            labels[i] = StaffAdapter.formatShift(SHIFTS[i]);
+        }
         new AlertDialog.Builder(this)
                 .setTitle("Chọn ca trực")
-                .setItems(SHIFTS, (dialog, which) -> {
+                .setItems(labels, (dialog, which) -> {
                     selectedShift = SHIFTS[which];
-                    binding.etShift.setText(selectedShift);
+                    binding.etShift.setText(labels[which]);
                     binding.tilShift.setError(null);
                 })
                 .show();
@@ -101,7 +110,7 @@ public class AddStaffActivity extends AppCompatActivity {
 
     private void applyRoleForm(String role) {
         selectedRole = role;
-        binding.etTargetRole.setText(role);
+        binding.etTargetRole.setText(StaffAdapter.formatRole(role));
         clearErrors();
 
         boolean isHmc = Constants.ROLE_HMC.equals(role);
@@ -119,11 +128,11 @@ public class AddStaffActivity extends AppCompatActivity {
 
         binding.tilManagerId.setVisibility((isSupervisor || isWarden || isHmc) ? View.VISIBLE : View.GONE);
         if (isSupervisor) {
-            binding.tilManagerId.setHint("Mã Admin quản lý (adminId)");
+            binding.tilManagerId.setHint("Mã quản trị viên phụ trách");
         } else if (isWarden) {
-            binding.tilManagerId.setHint("Mã Supervisor quản lý (supervisorId)");
+            binding.tilManagerId.setHint("Mã giám sát viên phụ trách");
         } else if (isHmc) {
-            binding.tilManagerId.setHint("Mã Warden điều phối (wardenId)");
+            binding.tilManagerId.setHint("Mã quản lý tòa điều phối");
         }
 
         binding.tilDormitoryAssigned.setVisibility((isSupervisor || isWarden) ? View.VISIBLE : View.GONE);
@@ -155,7 +164,7 @@ public class AddStaffActivity extends AppCompatActivity {
                 return;
             }
             if (TextUtils.isEmpty(wardenId)) {
-                binding.tilManagerId.setError("Vui lòng nhập mã Warden");
+                binding.tilManagerId.setError("Vui lòng nhập mã quản lý tòa");
                 return;
             }
             if (TextUtils.isEmpty(wing)) {
@@ -264,7 +273,7 @@ public class AddStaffActivity extends AppCompatActivity {
 
     private String mapError(String code) {
         if (Constants.ERR_MANAGER_NOT_FOUND.equals(code)) {
-            return "Không tìm thấy mã quản lý (adminId / supervisorId / wardenId) trong bảng staff.";
+            return "Không tìm thấy mã quản lý trong danh bạ nhân sự.";
         }
         if (Constants.ERR_STUDENT_NOT_FOUND.equals(code)) {
             return "Không tìm thấy sinh viên tương ứng trong bảng students.";

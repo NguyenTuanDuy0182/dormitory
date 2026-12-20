@@ -69,7 +69,8 @@ public class StaffDirectoryFragment extends Fragment {
         binding.rvStaff.setAdapter(adapter);
 
         for (String role : ROLE_TABS) {
-            binding.tabLayoutRoles.addTab(binding.tabLayoutRoles.newTab().setText(role));
+            binding.tabLayoutRoles.addTab(
+                    binding.tabLayoutRoles.newTab().setText(StaffAdapter.formatRole(role)));
         }
 
         binding.tabLayoutRoles.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {

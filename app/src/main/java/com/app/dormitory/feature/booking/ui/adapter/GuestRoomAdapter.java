@@ -61,26 +61,24 @@ public class GuestRoomAdapter extends ListAdapter<GuestRoomBooking, GuestRoomAda
         }
 
         public void bind(@NonNull GuestRoomBooking item, @Nullable OnGuestBookingActionListener listener) {
-            binding.tvGuestDate.setText(binding.getRoot().getContext().getString(R.string.bkg_tab_guest_rooms));
-
-            String requester = BookingUiFormatter.formatPersonDisplay(
-                    item.getRequesterName(), item.getRequesterId());
-            binding.tvGuestRequester.setText(requester);
-
-            StringBuilder roomMeta = new StringBuilder();
-            roomMeta.append(!TextUtils.isEmpty(item.getBookingDate()) ? item.getBookingDate() : "—");
+            String title = binding.getRoot().getContext().getString(R.string.bkg_tab_guest_rooms);
             if (!TextUtils.isEmpty(item.getAllocatedRoomId())) {
-                roomMeta.append(" • Phòng: ").append(item.getAllocatedRoomId());
+                title = title + " · " + item.getAllocatedRoomId();
             } else if (!TextUtils.isEmpty(item.getRequestedRoomId())) {
-                roomMeta.append(" • Đề xuất: ").append(item.getRequestedRoomId());
-            } else {
-                roomMeta.append(" • Chưa chỉ định phòng");
+                title = title + " · " + item.getRequestedRoomId();
             }
-            binding.tvGuestRoomMeta.setText(roomMeta.toString());
+            binding.tvGuestDate.setText(title);
+
+            String requester = !TextUtils.isEmpty(item.getRequesterName())
+                    ? item.getRequesterName().trim()
+                    : (!TextUtils.isEmpty(item.getRequesterId()) ? item.getRequesterId().trim() : "");
+            String dateStr = !TextUtils.isEmpty(item.getBookingDate()) ? item.getBookingDate() : "—";
+            binding.tvGuestRequester.setText(requester.isEmpty() ? dateStr : requester + " · " + dateStr);
             binding.tvGuestDuration.setText(item.getDuration() + " ngày");
 
             String status = item.getApprovalStatus();
-            BookingUiFormatter.applyGuestStatusBadge(binding.tvGuestStatus, status);
+            BookingUiFormatter.applyGuestStatusInline(
+                    binding.viewGuestStatusDot, binding.tvGuestStatus, status);
 
             String role = SessionManager.getInstance().getRole();
             boolean isWardenOrAdmin = Constants.ROLE_WARDEN.equals(role) || Constants.ROLE_ADMIN.equals(role);

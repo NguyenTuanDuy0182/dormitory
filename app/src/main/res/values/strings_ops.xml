@@ -35,7 +35,7 @@
     <string name="ops_hint_staff_email">Email</string>
     <string name="ops_hint_staff_salary">Mức lương (VNĐ)</string>
     <string name="ops_hint_dormitory_assigned">Khu KTX phụ trách (VD: Khu B)</string>
-    <string name="ops_hint_manager_id">Mã quản lý trực tiếp (ID trong staff)</string>
+    <string name="ops_hint_manager_id">Mã quản lý trực tiếp</string>
     <string name="ops_hint_shift">Ca trực</string>
     <string name="ops_hint_specialty">Chuyên môn (VD: Điện / Nước)</string>
     <string name="ops_hint_hmc_student_id">MSSV hoặc UID sinh viên</string>
@@ -53,4 +53,22 @@
     <string name="ops_reg_avatar_3x4">Ảnh thẻ 3x4</string>
     <string name="ops_reg_tap_upload">Chạm để tải ảnh</string>
     <string name="ops_reg_avatar_hint">Ảnh chân dung tỷ lệ 3x4, rõ mặt, nền sáng. Chạm vào khung để chọn hoặc thay ảnh.</string>
+
+    <string name="ops_dash_title">Quản lý KTX</string>
+    <string name="ops_dash_metric_rooms">Phòng</string>
+    <string name="ops_dash_metric_students">Sinh viên</string>
+    <string name="ops_dash_metric_vacant_beds">Giường trống</string>
+    <string name="ops_dash_metric_open_complaints">Sửa chữa chờ</string>
+    <string name="ops_dash_occupancy_label">Tỷ lệ lấp đầy</string>
+    <string name="ops_dash_section_residence">Cư trú</string>
+    <string name="ops_dash_section_finance">Tài chính</string>
+    <string name="ops_dash_section_ops">Vận hành</string>
+    <string name="ops_dash_menu_rooms">Phòng KTX</string>
+    <string name="ops_dash_menu_students">Sinh viên</string>
+    <string name="ops_dash_menu_fees">Hóa đơn</string>
+    <string name="ops_dash_menu_penalties">Khoản phạt</string>
+    <string name="ops_dash_menu_complaints">Yêu cầu sửa chữa</string>
+    <string name="ops_dash_menu_utility">Tiện ích &amp; Phòng khách</string>
+    <string name="ops_dash_menu_staff">Nhân sự &amp; HMC</string>
+    <string name="ops_dash_placeholder">—</string>
 </resources>
