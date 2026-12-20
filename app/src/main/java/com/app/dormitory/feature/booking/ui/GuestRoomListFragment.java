@@ -73,6 +73,8 @@ public class GuestRoomListFragment extends Fragment {
         binding.rvGuestBookings.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.rvGuestBookings.setAdapter(adapter);
 
+        boolean isAdmin = Constants.ROLE_ADMIN.equals(SessionManager.getInstance().getRole());
+        binding.fabBookGuestRoom.setVisibility(isAdmin ? View.GONE : View.VISIBLE);
         binding.fabBookGuestRoom.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), BookGuestRoomActivity.class)));
 

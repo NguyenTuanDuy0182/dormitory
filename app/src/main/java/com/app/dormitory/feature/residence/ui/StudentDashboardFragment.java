@@ -20,23 +20,16 @@ import androidx.lifecycle.ViewModelProvider;
 import com.app.dormitory.MainActivity;
 import com.app.dormitory.R;
 import com.app.dormitory.core.Constants;
-import com.app.dormitory.core.FormatUtils;
 import com.app.dormitory.core.Resource;
 import com.app.dormitory.core.SessionManager;
 import com.app.dormitory.databinding.ResFragmentStudentDashboardBinding;
 import com.app.dormitory.databinding.ResItemRoommateRowBinding;
-import com.app.dormitory.feature.finance.ui.FinanceHubFragment;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
-import com.app.dormitory.feature.ops.ui.CreateComplaintActivity;
-import com.app.dormitory.feature.ops.viewmodel.OpsViewModel;
 import com.app.dormitory.feature.residence.viewmodel.ResidenceViewModel;
-import com.app.dormitory.model.Complaint;
 import com.app.dormitory.model.Fee;
-import com.app.dormitory.model.Penalty;
 import com.app.dormitory.model.Room;
 import com.app.dormitory.model.Student;
 import com.app.dormitory.model.StudentDetail;
-import com.app.dormitory.model.Vehicle;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,7 +43,6 @@ public class StudentDashboardFragment extends Fragment {
     private ResFragmentStudentDashboardBinding binding;
     private ResidenceViewModel residenceViewModel;
     private FinanceViewModel financeViewModel;
-    private OpsViewModel opsViewModel;
 
     @Nullable
     private String loadedRoommatesForRoomId;
@@ -60,10 +52,6 @@ public class StudentDashboardFragment extends Fragment {
     private Student currentStudent;
     @NonNull
     private List<Fee> latestFees = Collections.emptyList();
-    @NonNull
-    private List<Penalty> latestPenalties = Collections.emptyList();
-    private boolean feesLoaded;
-    private boolean penaltiesLoaded;
 
     @Nullable
     @Override
@@ -79,7 +67,6 @@ public class StudentDashboardFragment extends Fragment {
 
         residenceViewModel = new ViewModelProvider(this).get(ResidenceViewModel.class);
         financeViewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
-        opsViewModel = new ViewModelProvider(this).get(OpsViewModel.class);
 
         bindSessionFallbackHeader();
         bindClickListeners();
@@ -143,27 +130,6 @@ public class StudentDashboardFragment extends Fragment {
             }
         });
 
-        binding.cardStatusFinance.setOnClickListener(v -> {
-            if (getActivity() instanceof MainActivity main) {
-                main.openFinance(FinanceHubFragment.TAB_FEES);
-            }
-        });
-
-        binding.cardStatusComplaints.setOnClickListener(v -> {
-            if (getActivity() instanceof MainActivity main) {
-                main.openComplaints();
-            }
-        });
-
-        binding.tileActionRepair.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), CreateComplaintActivity.class)));
-
-        binding.tileActionUtility.setOnClickListener(v -> {
-            if (getActivity() instanceof MainActivity main) {
-                main.openUtility();
-            }
-        });
-
         binding.tileActionVehicle.setOnClickListener(v -> {
             String uid = SessionManager.getInstance().getUid();
             Intent intent = new Intent(requireContext(), MyVehicleActivity.class);
@@ -214,34 +180,7 @@ public class StudentDashboardFragment extends Fragment {
             }
             if (resource.getStatus() == Resource.Status.SUCCESS) {
                 latestFees = resource.getData() != null ? resource.getData() : Collections.emptyList();
-                feesLoaded = true;
-                renderFinanceSummary();
                 renderContractPeriod();
-            }
-        });
-
-        financeViewModel.getPenaltiesState().observe(getViewLifecycleOwner(), resource -> {
-            if (binding == null || resource == null) {
-                return;
-            }
-            if (resource.getStatus() == Resource.Status.SUCCESS) {
-                latestPenalties = resource.getData() != null
-                        ? resource.getData() : Collections.emptyList();
-                penaltiesLoaded = true;
-                renderFinanceSummary();
-            }
-        });
-
-        opsViewModel.getComplaintsState().observe(getViewLifecycleOwner(), resource -> {
-            if (binding == null || resource == null) {
-                return;
-            }
-            if (resource.getStatus() == Resource.Status.SUCCESS) {
-                List<Complaint> list = resource.getData() != null
-                        ? resource.getData() : Collections.emptyList();
-                renderComplaintsSummary(list);
-            } else if (resource.getStatus() == Resource.Status.ERROR) {
-                renderComplaintsSummary(Collections.emptyList());
             }
         });
     }
@@ -252,11 +191,6 @@ public class StudentDashboardFragment extends Fragment {
         List<String> studentIds = buildOwnStudentIds(session);
         if (!studentIds.isEmpty()) {
             financeViewModel.loadFees(studentIds, null);
-            financeViewModel.loadPenalties(studentIds, null);
-        }
-        String uid = session.getUid();
-        if (!TextUtils.isEmpty(uid)) {
-            opsViewModel.loadComplaints(uid, null, null);
         }
     }
 
@@ -282,7 +216,7 @@ public class StudentDashboardFragment extends Fragment {
         }
         if (!TextUtils.isEmpty(currentStudent.getProgram())) {
             if (sub.length() > 0) {
-                sub.append(" • ");
+                sub.append(" · ");
             }
             sub.append(currentStudent.getProgram());
         }
@@ -300,22 +234,15 @@ public class StudentDashboardFragment extends Fragment {
 
             StringBuilder meta = new StringBuilder();
             if (!TextUtils.isEmpty(currentRoom.getWing())) {
-                meta.append("Tòa ").append(currentRoom.getWing()).append(" • ");
+                meta.append("Tòa ").append(currentRoom.getWing()).append(" · ");
             }
             meta.append(Room.formatType(currentRoom.getType()))
-                    .append(" • ")
+                    .append(" · ")
                     .append(occupied).append("/").append(capacity).append(" người");
             binding.tvHeroRoomMeta.setText(meta.toString());
         } else if (!TextUtils.isEmpty(roomId)) {
             binding.containerHeroBedIcons.removeAllViews();
             binding.tvHeroRoomMeta.setText("Phòng nội trú " + roomId);
-        }
-
-        Vehicle vehicle = detail.getVehicle();
-        if (vehicle != null && !TextUtils.isEmpty(vehicle.getRegistrationNo())) {
-            binding.tvActionVehicleSub.setText(vehicle.getRegistrationNo());
-        } else {
-            binding.tvActionVehicleSub.setText(R.string.res_dashboard_action_vehicle_sub);
         }
 
         renderContractPeriod();
@@ -386,68 +313,6 @@ public class StudentDashboardFragment extends Fragment {
         }
     }
 
-    private void renderFinanceSummary() {
-        if (binding == null || (!feesLoaded && !penaltiesLoaded)) {
-            return;
-        }
-        int unpaidCount = 0;
-        double unpaidTotal = 0.0;
-
-        for (Fee fee : latestFees) {
-            if (Constants.STATUS_UNPAID.equals(fee.getStatus())
-                    || Constants.STATUS_PENDING_VERIFY.equals(fee.getStatus())) {
-                unpaidCount++;
-                unpaidTotal += Math.max(0.0, fee.getAmount());
-            }
-        }
-        for (Penalty penalty : latestPenalties) {
-            if (Constants.STATUS_UNPAID.equals(penalty.getStatus())) {
-                unpaidCount++;
-                unpaidTotal += Math.max(0.0, penalty.getAmount());
-            }
-        }
-
-        if (unpaidCount > 0) {
-            binding.tvStatusFinanceValue.setText(FormatUtils.formatCurrency(unpaidTotal));
-            binding.tvStatusFinanceValue.setTextColor(
-                    ContextCompat.getColor(requireContext(), R.color.error_text));
-            binding.tvStatusFinanceSub.setText(
-                    getString(R.string.res_dashboard_finance_unpaid_sub, unpaidCount));
-        } else {
-            binding.tvStatusFinanceValue.setText(R.string.res_dashboard_finance_clear);
-            binding.tvStatusFinanceValue.setTextColor(
-                    ContextCompat.getColor(requireContext(), R.color.badge_green_text));
-            binding.tvStatusFinanceSub.setText(R.string.res_dashboard_finance_clear_sub);
-        }
-    }
-
-    private void renderComplaintsSummary(@NonNull List<Complaint> complaints) {
-        if (binding == null) {
-            return;
-        }
-        int openCount = 0;
-        for (Complaint complaint : complaints) {
-            String status = complaint.getStatus();
-            if (!Constants.COMPLAINT_STATUS_RESOLVED.equals(status)
-                    && !Constants.COMPLAINT_STATUS_CLOSED.equals(status)) {
-                openCount++;
-            }
-        }
-
-        if (openCount > 0) {
-            binding.tvStatusComplaintsValue.setText(
-                    getString(R.string.res_dashboard_repairs_open, openCount));
-            binding.tvStatusComplaintsValue.setTextColor(
-                    ContextCompat.getColor(requireContext(), R.color.bed_pending));
-            binding.tvStatusComplaintsSub.setText(R.string.res_dashboard_repairs_open_sub);
-        } else {
-            binding.tvStatusComplaintsValue.setText(R.string.res_dashboard_repairs_clear);
-            binding.tvStatusComplaintsValue.setTextColor(
-                    ContextCompat.getColor(requireContext(), R.color.badge_green_text));
-            binding.tvStatusComplaintsSub.setText(R.string.res_dashboard_repairs_clear_sub);
-        }
-    }
-
     private void renderRoommates(@NonNull List<Student> roommates) {
         binding.containerRoommates.removeAllViews();
         int capacity = currentRoom != null && currentRoom.getCapacity() > 0
@@ -486,7 +351,7 @@ public class StudentDashboardFragment extends Fragment {
             }
             if (!TextUtils.isEmpty(mate.getContact())) {
                 if (meta.length() > 0) {
-                    meta.append(" • ");
+                    meta.append(" · ");
                 }
                 meta.append(mate.getContact());
             }

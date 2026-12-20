@@ -500,6 +500,70 @@ public class FinanceRepository {
                 .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
     }
 
+    // Admin/Warden huy hoa don chua thanh toan (xoa khoi Firestore)
+    public void cancelFee(@NonNull String feeId, @NonNull ResultCallback<Void> cb) {
+        String role = SessionManager.getInstance().getRole();
+        if (!Constants.ROLE_ADMIN.equals(role) && !Constants.ROLE_WARDEN.equals(role)) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+        if (TextUtils.isEmpty(feeId)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+        DocumentReference ref = firestore.collection(Constants.COLLECTION_FEES).document(feeId.trim());
+        ref.get()
+                .addOnSuccessListener(doc -> {
+                    if (!doc.exists()) {
+                        cb.onError(Constants.ERR_FEE_NOT_FOUND);
+                        return;
+                    }
+                    if (Constants.STATUS_PAID.equals(doc.getString("status"))) {
+                        cb.onError(Constants.ERR_ALREADY_PAID);
+                        return;
+                    }
+                    ref.delete()
+                            .addOnSuccessListener(unused -> cb.onSuccess(null))
+                            .addOnFailureListener(ex -> {
+                                Log.e(TAG, "cancelFee delete failed", ex);
+                                cb.onError(mapFirestoreError(ex));
+                            });
+                })
+                .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+    }
+
+    // Admin/Warden huy khoan phat chua thanh toan (xoa khoi Firestore)
+    public void cancelPenalty(@NonNull String penaltyId, @NonNull ResultCallback<Void> cb) {
+        String role = SessionManager.getInstance().getRole();
+        if (!Constants.ROLE_ADMIN.equals(role) && !Constants.ROLE_WARDEN.equals(role)) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+        if (TextUtils.isEmpty(penaltyId)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+        DocumentReference ref = firestore.collection(Constants.COLLECTION_PENALTIES).document(penaltyId.trim());
+        ref.get()
+                .addOnSuccessListener(doc -> {
+                    if (!doc.exists()) {
+                        cb.onError(Constants.ERR_NOT_FOUND);
+                        return;
+                    }
+                    if (Constants.STATUS_PAID.equals(doc.getString("status"))) {
+                        cb.onError(Constants.ERR_CANNOT_EDIT_PAID_PENALTY);
+                        return;
+                    }
+                    ref.delete()
+                            .addOnSuccessListener(unused -> cb.onSuccess(null))
+                            .addOnFailureListener(ex -> {
+                                Log.e(TAG, "cancelPenalty delete failed", ex);
+                                cb.onError(mapFirestoreError(ex));
+                            });
+                })
+                .addOnFailureListener(ex -> cb.onError(mapFirestoreError(ex)));
+    }
+
     private boolean isRoomHoldExpiredDoc(@NonNull DocumentSnapshot doc) {
         Timestamp holdExpiresAt = doc.getTimestamp("holdExpiresAt");
         if (holdExpiresAt == null) {

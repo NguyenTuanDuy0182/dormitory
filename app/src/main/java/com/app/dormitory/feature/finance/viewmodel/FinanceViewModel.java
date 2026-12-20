@@ -24,6 +24,7 @@ public class FinanceViewModel extends ViewModel {
     private final MutableLiveData<Resource<Void>> createFeeEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> payFeeEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> collectFeeEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> cancelFeeEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> expireHoldEvent = new MutableLiveData<>();
 
     private final MutableLiveData<Resource<List<Penalty>>> penaltiesState = new MutableLiveData<>();
@@ -31,6 +32,7 @@ public class FinanceViewModel extends ViewModel {
     private final MutableLiveData<Resource<Void>> payPenaltyEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> imposePenaltyEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> collectPenaltyEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> cancelPenaltyEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> updatePenaltyEvent = new MutableLiveData<>();
 
     @Nullable
@@ -58,6 +60,10 @@ public class FinanceViewModel extends ViewModel {
         return collectFeeEvent;
     }
 
+    public LiveData<Resource<Void>> getCancelFeeEvent() {
+        return cancelFeeEvent;
+    }
+
     public LiveData<Resource<Void>> getExpireHoldEvent() {
         return expireHoldEvent;
     }
@@ -80,6 +86,10 @@ public class FinanceViewModel extends ViewModel {
 
     public LiveData<Resource<Void>> getCollectPenaltyEvent() {
         return collectPenaltyEvent;
+    }
+
+    public LiveData<Resource<Void>> getCancelPenaltyEvent() {
+        return cancelPenaltyEvent;
     }
 
     public LiveData<Resource<Void>> getUpdatePenaltyEvent() {
@@ -218,6 +228,44 @@ public class FinanceViewModel extends ViewModel {
                 expireHoldEvent.postValue(Resource.error(errorMessage));
             }
         });
+    }
+
+    public void cancelFee(@NonNull String feeId) {
+        cancelFeeEvent.setValue(Resource.loading());
+        repository.cancelFee(feeId, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                cancelFeeEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cancelFeeEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void cancelPenalty(@NonNull String penaltyId) {
+        cancelPenaltyEvent.setValue(Resource.loading());
+        repository.cancelPenalty(penaltyId, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                cancelPenaltyEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cancelPenaltyEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void consumeCancelFeeEvent() {
+        cancelFeeEvent.setValue(null);
+    }
+
+    public void consumeCancelPenaltyEvent() {
+        cancelPenaltyEvent.setValue(null);
     }
 
     public void consumeExpireHoldEvent() {

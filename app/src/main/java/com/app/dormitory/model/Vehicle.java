@@ -10,6 +10,9 @@ public class Vehicle {
     private String insurance;
     private String puc;
     private String registrationDate;
+    private String status;
+    private String reviewedBy;
+    private String reviewNote;
 
     public Vehicle() {
     }
@@ -76,5 +79,29 @@ public class Vehicle {
 
     public void setRegistrationDate(String registrationDate) {
         this.registrationDate = registrationDate;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public void setReviewedBy(String reviewedBy) {
+        this.reviewedBy = reviewedBy;
+    }
+
+    public String getReviewNote() {
+        return reviewNote;
+    }
+
+    public void setReviewNote(String reviewNote) {
+        this.reviewNote = reviewNote;
     }
 }

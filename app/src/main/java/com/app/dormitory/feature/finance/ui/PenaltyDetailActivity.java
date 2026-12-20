@@ -8,6 +8,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -60,19 +61,7 @@ public class PenaltyDetailActivity extends AppCompatActivity {
         viewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
         binding.btnBackPenaltyDetail.setOnClickListener(v -> finish());
 
-        binding.btnCollectPenalty.setOnClickListener(v -> {
-            binding.tvCollectPenaltyError.setVisibility(View.GONE);
-            SessionManager session = SessionManager.getInstance();
-            String wardenId = !TextUtils.isEmpty(session.getProfileId())
-                    ? session.getProfileId() : session.getUid();
-            String receipt = binding.etReceiptNo.getText() != null
-                    ? binding.etReceiptNo.getText().toString().trim() : null;
-            viewModel.collectPenalty(
-                    penaltyId,
-                    wardenId != null ? wardenId : "",
-                    TextUtils.isEmpty(receipt) ? null : receipt
-            );
-        });
+        binding.btnCancelPenalty.setOnClickListener(v -> confirmCancelPenalty());
 
         binding.btnOpenPayPenalty.setOnClickListener(v -> {
             double amount = currentPenalty != null ? currentPenalty.getAmount() : 0;
@@ -128,22 +117,22 @@ public class PenaltyDetailActivity extends AppCompatActivity {
             }
         });
 
-        viewModel.getCollectPenaltyEvent().observe(this, resource -> {
+        viewModel.getCancelPenaltyEvent().observe(this, resource -> {
             if (resource == null) {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                setCollectLoading(true);
+                setCancelLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                setCollectLoading(false);
-                viewModel.consumeCollectPenaltyEvent();
-                Toast.makeText(this, "Đã xác nhận thu phạt", Toast.LENGTH_SHORT).show();
-                viewModel.loadPenaltyDetail(penaltyId);
+                setCancelLoading(false);
+                viewModel.consumeCancelPenaltyEvent();
+                Toast.makeText(this, "Đã hủy hóa đơn phạt", Toast.LENGTH_SHORT).show();
+                finish();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                setCollectLoading(false);
-                viewModel.consumeCollectPenaltyEvent();
+                setCancelLoading(false);
+                viewModel.consumeCancelPenaltyEvent();
                 binding.tvCollectPenaltyError.setText(
-                        FormatUtils.mapError(resource.getMessage(), "Thu phạt thất bại."));
+                        FormatUtils.mapError(resource.getMessage(), "Hủy hóa đơn thất bại."));
                 binding.tvCollectPenaltyError.setVisibility(View.VISIBLE);
             }
         });
@@ -189,6 +178,7 @@ public class PenaltyDetailActivity extends AppCompatActivity {
         String status = p.getStatus();
         String role = SessionManager.getInstance().getRole();
         boolean isCollector = Constants.ROLE_ADMIN.equals(role) || Constants.ROLE_WARDEN.equals(role);
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
         boolean isPaid = Constants.STATUS_PAID.equals(status);
         boolean isWaived = Constants.STATUS_WAIVED.equals(status);
 
@@ -206,18 +196,16 @@ public class PenaltyDetailActivity extends AppCompatActivity {
             binding.tvPenaltySettledNotice.setVisibility(View.VISIBLE);
             binding.btnOpenPayPenalty.setVisibility(View.GONE);
             binding.groupWardenActions.setVisibility(isCollector ? View.VISIBLE : View.GONE);
-            binding.layoutCollectPenalty.setVisibility(View.GONE);
-            binding.tilReceiptNo.setVisibility(View.GONE);
+            binding.layoutCancelPenalty.setVisibility(isCollector ? View.VISIBLE : View.GONE);
         } else {
             if (isCollector) {
                 binding.tvPenaltySettledNotice.setVisibility(View.GONE);
-                binding.btnOpenPayPenalty.setVisibility(View.VISIBLE);
+                binding.btnOpenPayPenalty.setVisibility(View.GONE);
                 binding.groupWardenActions.setVisibility(View.VISIBLE);
-                binding.layoutCollectPenalty.setVisibility(View.VISIBLE);
-                binding.tilReceiptNo.setVisibility(View.VISIBLE);
+                binding.layoutCancelPenalty.setVisibility(View.VISIBLE);
             } else {
                 binding.groupWardenActions.setVisibility(View.GONE);
-                binding.btnOpenPayPenalty.setVisibility(View.VISIBLE);
+                binding.btnOpenPayPenalty.setVisibility(isStudent ? View.VISIBLE : View.GONE);
                 binding.tvPenaltySettledNotice.setText(R.string.fin_student_penalty_note);
                 binding.tvPenaltySettledNotice.setTextColor(
                         ContextCompat.getColor(this, R.color.text_secondary));
@@ -234,12 +222,24 @@ public class PenaltyDetailActivity extends AppCompatActivity {
         return !TextUtils.isEmpty(name) ? name : nonEmpty(id);
     }
 
-    private void setCollectLoading(boolean loading) {
-        binding.btnCollectPenalty.setClickable(!loading);
-        binding.btnCollectPenalty.setFocusable(!loading);
-        binding.btnCollectPenalty.setAlpha(loading ? 0.85f : 1f);
-        binding.btnCollectPenalty.setText(loading ? "" : getString(R.string.fin_btn_collect_penalty));
-        binding.pbCollectPenalty.setVisibility(loading ? View.VISIBLE : View.GONE);
+    private void confirmCancelPenalty() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.fin_confirm_cancel_title)
+                .setMessage(R.string.fin_confirm_cancel_penalty_msg)
+                .setNegativeButton(R.string.common_cancel, null)
+                .setPositiveButton(R.string.fin_btn_cancel_invoice, (dialog, which) -> {
+                    binding.tvCollectPenaltyError.setVisibility(View.GONE);
+                    viewModel.cancelPenalty(penaltyId);
+                })
+                .show();
+    }
+
+    private void setCancelLoading(boolean loading) {
+        binding.btnCancelPenalty.setClickable(!loading);
+        binding.btnCancelPenalty.setFocusable(!loading);
+        binding.btnCancelPenalty.setAlpha(loading ? 0.85f : 1f);
+        binding.btnCancelPenalty.setText(loading ? "" : getString(R.string.fin_btn_cancel_invoice));
+        binding.pbCancelPenalty.setVisibility(loading ? View.VISIBLE : View.GONE);
     }
 
     @NonNull

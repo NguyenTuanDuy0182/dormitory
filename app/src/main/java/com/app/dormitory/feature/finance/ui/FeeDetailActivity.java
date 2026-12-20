@@ -11,6 +11,7 @@ import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -90,17 +91,7 @@ public class FeeDetailActivity extends AppCompatActivity {
 
         binding.btnOpenPayFee.setOnClickListener(v -> openPayDialog());
 
-        binding.btnConfirmCollect.setOnClickListener(v -> {
-            binding.tvCollectFeeError.setVisibility(View.GONE);
-            SessionManager session = SessionManager.getInstance();
-            String adminId = !TextUtils.isEmpty(session.getProfileId())
-                    ? session.getProfileId() : session.getUid();
-            viewModel.confirmFeeCollection(
-                    feeId,
-                    adminId != null ? adminId : "",
-                    null
-            );
-        });
+        binding.btnCancelFee.setOnClickListener(v -> confirmCancelFee());
 
         getSupportFragmentManager().setFragmentResultListener(
                 FeePayDialogFragment.REQUEST_KEY, this, (key, bundle) -> {
@@ -195,26 +186,22 @@ public class FeeDetailActivity extends AppCompatActivity {
             }
         });
 
-        viewModel.getCollectFeeEvent().observe(this, resource -> {
+        viewModel.getCancelFeeEvent().observe(this, resource -> {
             if (resource == null) {
                 return;
             }
             if (resource.getStatus() == Resource.Status.LOADING) {
-                setCollectLoading(true);
+                setCancelLoading(true);
             } else if (resource.getStatus() == Resource.Status.SUCCESS) {
-                setCollectLoading(false);
-                paymentCompleted = true;
-                activeHoldExpiresAtMillis = 0L;
-                stopHoldTimer();
-                binding.tvFeeHoldCountdown.setVisibility(View.GONE);
-                viewModel.consumeCollectFeeEvent();
-                Toast.makeText(this, "Đã xác nhận thu tiền thành công", Toast.LENGTH_SHORT).show();
-                viewModel.loadFeeDetail(feeId);
+                setCancelLoading(false);
+                viewModel.consumeCancelFeeEvent();
+                Toast.makeText(this, "Đã hủy hóa đơn", Toast.LENGTH_SHORT).show();
+                finish();
             } else if (resource.getStatus() == Resource.Status.ERROR) {
-                setCollectLoading(false);
-                viewModel.consumeCollectFeeEvent();
+                setCancelLoading(false);
+                viewModel.consumeCancelFeeEvent();
                 binding.tvCollectFeeError.setText(
-                        FormatUtils.mapError(resource.getMessage(), "Xác nhận thu tiền thất bại."));
+                        FormatUtils.mapError(resource.getMessage(), "Hủy hóa đơn thất bại."));
                 binding.tvCollectFeeError.setVisibility(View.VISIBLE);
             }
         });
@@ -360,11 +347,12 @@ public class FeeDetailActivity extends AppCompatActivity {
             paymentCompleted = true;
         }
         String role = SessionManager.getInstance().getRole();
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        boolean canCancel = Constants.ROLE_ADMIN.equals(role) || Constants.ROLE_WARDEN.equals(role);
         binding.tvFeePaidNotice.setVisibility(isPaid ? View.VISIBLE : View.GONE);
-        binding.btnOpenPayFee.setVisibility(!isPaid ? View.VISIBLE : View.GONE);
-        binding.btnOpenPayFee.setEnabled(!isPaid && !holdExpiredHandled);
-        binding.groupAdminCollect.setVisibility(!isPaid && Constants.ROLE_ADMIN.equals(role)
-                ? View.VISIBLE : View.GONE);
+        binding.btnOpenPayFee.setVisibility(!isPaid && isStudent ? View.VISIBLE : View.GONE);
+        binding.btnOpenPayFee.setEnabled(!isPaid && isStudent && !holdExpiredHandled);
+        binding.groupAdminCollect.setVisibility(!isPaid && canCancel ? View.VISIBLE : View.GONE);
 
         if (isUnpaidRoomHold(fee)) {
             long expiresAt = fee.getEffectiveHoldExpiresTimeMillis();
@@ -654,12 +642,24 @@ public class FeeDetailActivity extends AppCompatActivity {
         return !TextUtils.isEmpty(name) ? name : nonEmpty(id);
     }
 
-    private void setCollectLoading(boolean loading) {
-        binding.btnConfirmCollect.setClickable(!loading);
-        binding.btnConfirmCollect.setFocusable(!loading);
-        binding.btnConfirmCollect.setAlpha(loading ? 0.85f : 1f);
-        binding.btnConfirmCollect.setText(loading ? "" : getString(R.string.fin_btn_confirm_collect));
-        binding.pbConfirmCollect.setVisibility(loading ? View.VISIBLE : View.GONE);
+    private void confirmCancelFee() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.fin_confirm_cancel_title)
+                .setMessage(R.string.fin_confirm_cancel_fee_msg)
+                .setNegativeButton(R.string.common_cancel, null)
+                .setPositiveButton(R.string.fin_btn_cancel_invoice, (dialog, which) -> {
+                    binding.tvCollectFeeError.setVisibility(View.GONE);
+                    viewModel.cancelFee(feeId);
+                })
+                .show();
+    }
+
+    private void setCancelLoading(boolean loading) {
+        binding.btnCancelFee.setClickable(!loading);
+        binding.btnCancelFee.setFocusable(!loading);
+        binding.btnCancelFee.setAlpha(loading ? 0.85f : 1f);
+        binding.btnCancelFee.setText(loading ? "" : getString(R.string.fin_btn_cancel_invoice));
+        binding.pbCancelFee.setVisibility(loading ? View.VISIBLE : View.GONE);
     }
 
     @NonNull

@@ -19,6 +19,7 @@ public class ResidenceHubFragment extends Fragment {
     private static final String ARG_INITIAL_TAB = "initial_tab";
     public static final int TAB_STUDENTS = 0;
     public static final int TAB_ROOMS = 1;
+    public static final int TAB_VEHICLES = 2;
 
     private ResFragmentHubBinding binding;
     private int currentTab = TAB_STUDENTS;
@@ -63,6 +64,8 @@ public class ResidenceHubFragment extends Fragment {
                 binding.tabResidenceHub.newTab().setText(R.string.res_tab_students));
         binding.tabResidenceHub.addTab(
                 binding.tabResidenceHub.newTab().setText(R.string.res_tab_rooms));
+        binding.tabResidenceHub.addTab(
+                binding.tabResidenceHub.newTab().setText(R.string.res_tab_vehicles));
 
         binding.tabResidenceHub.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
@@ -100,7 +103,14 @@ public class ResidenceHubFragment extends Fragment {
 
     private void switchChildTab(int index) {
         currentTab = index;
-        Fragment child = index == TAB_ROOMS ? new RoomListFragment() : new StudentListFragment();
+        Fragment child;
+        if (index == TAB_ROOMS) {
+            child = new RoomListFragment();
+        } else if (index == TAB_VEHICLES) {
+            child = new VehicleListFragment();
+        } else {
+            child = new StudentListFragment();
+        }
         getChildFragmentManager().beginTransaction()
                 .replace(R.id.container_residence_hub, child)
                 .commit();

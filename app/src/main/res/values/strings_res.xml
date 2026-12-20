@@ -4,6 +4,7 @@
     <string name="res_title_hub">Quản lý Cư trú</string>
     <string name="res_tab_students">Sinh viên</string>
     <string name="res_tab_rooms">Phòng KTX</string>
+    <string name="res_tab_vehicles">Phương tiện</string>
     <string name="res_btn_open_map">Bản đồ</string>
     <string name="res_btn_open_rooms">DS Phòng</string>
 
@@ -53,7 +54,13 @@
     <string name="res_btn_assign_room">Xếp phòng</string>
     <string name="res_btn_manage_vehicle">Quản lý xe</string>
     <string name="res_btn_confirm_assign">Xác nhận xếp phòng</string>
-    <string name="res_btn_save_vehicle">Lưu thông tin xe</string>
+    <string name="res_btn_save_vehicle">Gửi đăng ký xe</string>
+    <string name="res_btn_add_vehicle">Thêm xe</string>
+    <string name="res_btn_approve_vehicle">Duyệt</string>
+    <string name="res_btn_reject_vehicle">Từ chối</string>
+    <string name="res_btn_delete_vehicle">Hủy đăng ký</string>
+    <string name="res_title_add_vehicle">Đăng ký phương tiện mới</string>
+    <string name="res_empty_vehicles">Chưa có phương tiện nào được đăng ký.</string>
     <string name="res_btn_save_student">Lưu hồ sơ</string>
 
     <string name="res_status_vacant">Trống</string>

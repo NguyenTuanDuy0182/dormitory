@@ -184,12 +184,15 @@ public class FacilityScheduleFragment extends Fragment {
         }
         String role = SessionManager.getInstance().getRole();
         boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        boolean isAdmin = Constants.ROLE_ADMIN.equals(role);
         String filter = getSelectedFilter();
         boolean isGuestFilter = FILTER_GUEST_ROOM.equals(filter);
 
         binding.switchMyBookings.setVisibility((isStudent && !isGuestFilter) ? View.VISIBLE : View.GONE);
 
-        if (isGuestFilter) {
+        if (isAdmin) {
+            binding.fabBookFacility.setVisibility(View.GONE);
+        } else if (isGuestFilter) {
             binding.fabBookFacility.setVisibility(View.VISIBLE);
             binding.fabBookFacility.setText(R.string.bkg_btn_book_guest);
         } else if (filter != null) {

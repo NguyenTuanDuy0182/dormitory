@@ -210,6 +210,23 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // Mo tab duyet phuong tien trong Hub Cu tru (Admin / Staff)
+    public void openVehicles() {
+        if (isStaffRole) {
+            currentItemId = R.id.nav_booking;
+            MenuItem item = binding.bottomNavBar.getMenu().findItem(R.id.nav_booking);
+            if (item != null) {
+                item.setChecked(true);
+            }
+            showFragment(TAG_RESIDENCE_HUB, ResidenceHubFragment.class);
+            getSupportFragmentManager().executePendingTransactions();
+            Fragment frag = getSupportFragmentManager().findFragmentByTag(TAG_RESIDENCE_HUB);
+            if (frag instanceof ResidenceHubFragment) {
+                ((ResidenceHubFragment) frag).selectChildTab(ResidenceHubFragment.TAB_VEHICLES);
+            }
+        }
+    }
+
     // Mo man ban do dat phong KTX (giu nguyen ban do ngay ca khi SV da co phong)
     public void openDormMap() {
         viewingDormMapExplicitly = true;

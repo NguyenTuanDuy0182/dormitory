@@ -80,6 +80,10 @@
     <string name="fin_btn_submit_payment">Gửi xác nhận thanh toán</string>
     <string name="fin_btn_confirm_paid">Xác nhận thanh toán</string>
     <string name="fin_btn_confirm_collect">Xác nhận đã thu</string>
+    <string name="fin_btn_cancel_invoice">Hủy hóa đơn</string>
+    <string name="fin_confirm_cancel_title">Hủy hóa đơn</string>
+    <string name="fin_confirm_cancel_fee_msg">Bạn có chắc muốn hủy hóa đơn này? Hóa đơn sẽ bị xóa khỏi hệ thống.</string>
+    <string name="fin_confirm_cancel_penalty_msg">Bạn có chắc muốn hủy khoản phạt này? Biên bản sẽ bị xóa khỏi hệ thống.</string>
     <string name="fin_btn_create_penalty">Lập phạt</string>
     <string name="fin_btn_collect_penalty">Xác nhận thu phạt</string>
     <string name="fin_btn_edit_waive">Điều chỉnh / Miễn phạt</string>

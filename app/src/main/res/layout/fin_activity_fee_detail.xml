@@ -568,7 +568,7 @@
                         android:textStyle="bold" />
                 </FrameLayout>
 
-                <!-- Admin Collection Action -->
+                <!-- Admin Cancel Invoice Action -->
                 <LinearLayout
                     android:id="@+id/group_admin_collect"
                     android:layout_width="match_parent"
@@ -596,21 +596,21 @@
                         android:layout_height="48dp">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_confirm_collect"
+                            android:id="@+id/btn_cancel_fee"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:stateListAnimator="@null"
-                            android:text="@string/fin_btn_confirm_collect"
+                            android:text="@string/fin_btn_cancel_invoice"
                             android:textColor="@color/white"
                             android:textSize="15sp"
                             android:textStyle="bold"
-                            app:backgroundTint="@color/btn_green"
+                            app:backgroundTint="@color/error_text"
                             app:cornerRadius="6dp" />
 
                         <ProgressBar
-                            android:id="@+id/pb_confirm_collect"
+                            android:id="@+id/pb_cancel_fee"
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:layout_gravity="center"

@@ -27,6 +27,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.SetOptions;
 
 import java.time.LocalDate;
@@ -285,18 +286,23 @@ public class ResidenceRepository {
                         .collection(Constants.COLLECTION_VEHICLES)
                         .document(docId)
                         .get();
-                Task<DocumentSnapshot> tVehAlt = !altVehicleId.equals(docId)
-                        ? firestore.collection(Constants.COLLECTION_VEHICLES).document(altVehicleId).get()
-                        : Tasks.forResult(null);
+                Task<QuerySnapshot> tVehByStudent = firestore
+                        .collection(Constants.COLLECTION_VEHICLES)
+                        .whereEqualTo("studentId", docId)
+                        .limit(1)
+                        .get();
                 Task<DocumentSnapshot> tRoom = !TextUtils.isEmpty(student.getRoomId())
                         ? firestore.collection(Constants.COLLECTION_ROOMS).document(student.getRoomId()).get()
                         : Tasks.forResult(null);
 
-                Tasks.whenAllSuccess(tVehPrimary, tVehAlt, tRoom)
+                Tasks.whenAllSuccess(tVehPrimary, tVehByStudent, tRoom)
                         .addOnSuccessListener(results -> {
                             Vehicle vehicle = parseVehicle((DocumentSnapshot) results.get(0));
                             if (vehicle == null) {
-                                vehicle = parseVehicle((DocumentSnapshot) results.get(1));
+                                QuerySnapshot vehSnap = (QuerySnapshot) results.get(1);
+                                if (vehSnap != null && !vehSnap.isEmpty()) {
+                                    vehicle = parseVehicle(vehSnap.getDocuments().get(0));
+                                }
                             }
                             Room room = parseRoom((DocumentSnapshot) results.get(2));
                             cb.onSuccess(new StudentDetail(student, room, vehicle));
@@ -1065,6 +1071,218 @@ public class ResidenceRepository {
         });
     }
 
+    // Theo doi danh sach phuong tien realtime (studentIds == null -> tat ca xe cho Admin duyet)
+    public ListenerRegistration observeVehicles(@Nullable List<String> studentIds,
+                                                @Nullable String statusFilter,
+                                                @NonNull ResultCallback<List<Vehicle>> cb) {
+        List<String> distinctIds = new ArrayList<>();
+        if (studentIds != null) {
+            for (String id : studentIds) {
+                if (!TextUtils.isEmpty(id) && !distinctIds.contains(id.trim())) {
+                    distinctIds.add(id.trim());
+                }
+            }
+        }
+
+        Query query;
+        if (distinctIds.size() == 1) {
+            query = firestore.collection(Constants.COLLECTION_VEHICLES)
+                    .whereEqualTo("studentId", distinctIds.get(0));
+        } else if (distinctIds.size() > 1) {
+            query = firestore.collection(Constants.COLLECTION_VEHICLES)
+                    .whereIn("studentId", distinctIds);
+        } else {
+            query = firestore.collection(Constants.COLLECTION_VEHICLES);
+        }
+
+        return query.addSnapshotListener((snap, error) -> {
+            if (error != null) {
+                Log.e(TAG, "observeVehicles failed", error);
+                cb.onError(mapFirestoreError(error));
+                return;
+            }
+            List<Vehicle> list = new ArrayList<>();
+            if (snap != null) {
+                for (DocumentSnapshot doc : snap.getDocuments()) {
+                    Vehicle v = parseVehicle(doc);
+                    if (v == null) {
+                        continue;
+                    }
+                    if (!TextUtils.isEmpty(statusFilter) && !statusFilter.equals(v.getStatus())) {
+                        continue;
+                    }
+                    list.add(v);
+                }
+            }
+            list.sort((a, b) -> {
+                int pa = vehicleStatusRank(a.getStatus());
+                int pb = vehicleStatusRank(b.getStatus());
+                if (pa != pb) {
+                    return Integer.compare(pa, pb);
+                }
+                String da = trimOrEmpty(a.getRegistrationDate());
+                String db = trimOrEmpty(b.getRegistrationDate());
+                return db.compareTo(da);
+            });
+            cb.onSuccess(list);
+        });
+    }
+
+    // Them phuong tien moi vao danh sach (SV them -> PENDING cho Admin duyet; Admin them -> APPROVED)
+    public void addVehicle(@NonNull String studentId,
+                           @NonNull Vehicle vehicle,
+                           @NonNull ResultCallback<Void> cb) {
+        if (TextUtils.isEmpty(studentId)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+        String license = trimOrEmpty(vehicle.getLicense());
+        String enteredPlate = trimOrEmpty(vehicle.getRegistrationNo()).toUpperCase(Locale.ROOT);
+        String plate = normalizePlate(enteredPlate);
+        String insurance = trimOrEmpty(vehicle.getInsurance());
+        String puc = trimOrEmpty(vehicle.getPuc());
+        String regDate = trimOrEmpty(vehicle.getRegistrationDate());
+
+        if (license.isEmpty() || plate.isEmpty() || !enteredPlate.matches("[A-Z0-9 .-]+")
+                || insurance.isEmpty() || puc.isEmpty() || !isValidRegistrationDate(regDate)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+
+        String role = SessionManager.getInstance().getRole();
+        boolean isManager = Constants.ROLE_ADMIN.equals(role) || Constants.ROLE_WARDEN.equals(role);
+        boolean isStudent = Constants.ROLE_STUDENT.equals(role);
+        if (!isManager && !isStudent) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+
+        resolveStudentDocument(studentId.trim(), new ResultCallback<DocumentSnapshot>() {
+            @Override
+            public void onSuccess(DocumentSnapshot studentDoc) {
+                Student student = parseStudent(studentDoc);
+                if (student == null) {
+                    cb.onError(Constants.ERR_STUDENT_NOT_FOUND);
+                    return;
+                }
+                if (isStudent && !isOwnStudent(student)) {
+                    cb.onError(Constants.ERR_PERMISSION_DENIED);
+                    return;
+                }
+
+                firestore.collection(Constants.COLLECTION_VEHICLES)
+                        .whereEqualTo("registrationNo", plate)
+                        .get()
+                        .addOnSuccessListener(existing -> {
+                            for (DocumentSnapshot d : existing.getDocuments()) {
+                                String st = d.getString("status");
+                                if (!Constants.STATUS_REJECTED.equals(st)) {
+                                    cb.onError(Constants.ERR_DUPLICATE_PLATE);
+                                    return;
+                                }
+                            }
+                            DocumentReference ref = firestore.collection(Constants.COLLECTION_VEHICLES).document();
+                            vehicle.setVehicleId(ref.getId());
+                            vehicle.setStudentId(studentDoc.getId());
+                            vehicle.setStudentName(student.getName());
+                            vehicle.setLicense(license);
+                            vehicle.setRegistrationNo(plate);
+                            vehicle.setInsurance(insurance);
+                            vehicle.setPuc(puc);
+                            vehicle.setRegistrationDate(regDate);
+                            vehicle.setStatus(isStudent ? Constants.STATUS_PENDING : Constants.STATUS_APPROVED);
+                            vehicle.setReviewedBy(isStudent ? null : SessionManager.getInstance().getUid());
+                            vehicle.setReviewNote(null);
+
+                            ref.set(vehicle)
+                                    .addOnSuccessListener(unused -> cb.onSuccess(null))
+                                    .addOnFailureListener(err -> {
+                                        Log.e(TAG, "addVehicle write failed", err);
+                                        cb.onError(mapFirestoreError(err));
+                                    });
+                        })
+                        .addOnFailureListener(err -> cb.onError(mapFirestoreError(err)));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                cb.onError(errorMessage);
+            }
+        });
+    }
+
+    // Admin / Warden duyet hoac tu choi dang ky phuong tien
+    public void reviewVehicle(@NonNull String vehicleId,
+                              @NonNull String decision,
+                              @Nullable String note,
+                              @NonNull ResultCallback<Void> cb) {
+        String role = SessionManager.getInstance().getRole();
+        if (!Constants.ROLE_ADMIN.equals(role) && !Constants.ROLE_WARDEN.equals(role)) {
+            cb.onError(Constants.ERR_PERMISSION_DENIED);
+            return;
+        }
+        if (TextUtils.isEmpty(vehicleId)
+                || (!Constants.STATUS_APPROVED.equals(decision)
+                && !Constants.STATUS_REJECTED.equals(decision))) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+
+        SessionManager session = SessionManager.getInstance();
+        String reviewer = !TextUtils.isEmpty(session.getName()) ? session.getName() : session.getUid();
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("status", decision);
+        updates.put("reviewedBy", reviewer != null ? reviewer : "");
+        updates.put("reviewNote", !TextUtils.isEmpty(note) ? note.trim() : null);
+
+        firestore.collection(Constants.COLLECTION_VEHICLES)
+                .document(vehicleId.trim())
+                .update(updates)
+                .addOnSuccessListener(unused -> cb.onSuccess(null))
+                .addOnFailureListener(err -> {
+                    Log.e(TAG, "reviewVehicle failed", err);
+                    cb.onError(mapFirestoreError(err));
+                });
+    }
+
+    // Xoa dang ky phuong tien (SV chi xoa xe PENDING/REJECTED cua minh, Admin xoa duoc tat ca)
+    public void deleteVehicle(@NonNull String vehicleId, @NonNull ResultCallback<Void> cb) {
+        if (TextUtils.isEmpty(vehicleId)) {
+            cb.onError(Constants.ERR_VALIDATION);
+            return;
+        }
+        DocumentReference ref = firestore.collection(Constants.COLLECTION_VEHICLES).document(vehicleId.trim());
+        ref.get()
+                .addOnSuccessListener(doc -> {
+                    if (!doc.exists()) {
+                        cb.onError(Constants.ERR_NOT_FOUND);
+                        return;
+                    }
+                    String role = SessionManager.getInstance().getRole();
+                    if (Constants.ROLE_STUDENT.equals(role)) {
+                        String st = doc.getString("status");
+                        if (Constants.STATUS_APPROVED.equals(st)) {
+                            cb.onError(Constants.ERR_CANNOT_CANCEL_APPROVED);
+                            return;
+                        }
+                    }
+                    ref.delete()
+                            .addOnSuccessListener(unused -> cb.onSuccess(null))
+                            .addOnFailureListener(err -> cb.onError(mapFirestoreError(err)));
+                })
+                .addOnFailureListener(err -> cb.onError(mapFirestoreError(err)));
+    }
+
+    private int vehicleStatusRank(@Nullable String status) {
+        if (Constants.STATUS_PENDING.equals(status)) {
+            return 0;
+        }
+        if (Constants.STATUS_APPROVED.equals(status)) {
+            return 1;
+        }
+        return 2;
+    }
+
     private void saveVehicleAndPlate(String studentId, Vehicle vehicle, ResultCallback<Void> cb) {
         DocumentReference vehicleRef = firestore.collection(Constants.COLLECTION_VEHICLES).document(studentId);
         DocumentReference claimRef = firestore.collection(PLATE_CLAIMS).document(vehicle.getRegistrationNo());
@@ -1305,8 +1523,16 @@ public class ResidenceRepository {
         }
         try {
             Vehicle vehicle = doc.toObject(Vehicle.class);
-            if (vehicle != null && TextUtils.isEmpty(vehicle.getStudentId())) {
-                vehicle.setStudentId(doc.getId());
+            if (vehicle != null) {
+                if (TextUtils.isEmpty(vehicle.getVehicleId())) {
+                    vehicle.setVehicleId(doc.getId());
+                }
+                if (TextUtils.isEmpty(vehicle.getStudentId())) {
+                    vehicle.setStudentId(doc.getId());
+                }
+                if (TextUtils.isEmpty(vehicle.getStatus())) {
+                    vehicle.setStatus(Constants.STATUS_APPROVED);
+                }
             }
             return vehicle;
         } catch (RuntimeException ex) {

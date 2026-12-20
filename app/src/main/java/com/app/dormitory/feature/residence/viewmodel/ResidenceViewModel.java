@@ -34,6 +34,9 @@ public class ResidenceViewModel extends ViewModel {
     private final MutableLiveData<Resource<Boolean>> allocateRoomEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<String>> bookRoomEvent = new MutableLiveData<>();
     private final MutableLiveData<Resource<Void>> vehicleSaveEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<List<Vehicle>>> vehiclesState = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> reviewVehicleEvent = new MutableLiveData<>();
+    private final MutableLiveData<Resource<Void>> deleteVehicleEvent = new MutableLiveData<>();
 
     @Nullable
     private ListenerRegistration studentsListener;
@@ -45,6 +48,8 @@ public class ResidenceViewModel extends ViewModel {
     private ListenerRegistration roomsListener;
     @Nullable
     private ListenerRegistration pendingRoomBookingsListener;
+    @Nullable
+    private ListenerRegistration vehiclesListener;
     private int roomRequest;
 
     public LiveData<Resource<List<Student>>> getStudentsState() {
@@ -93,6 +98,18 @@ public class ResidenceViewModel extends ViewModel {
 
     public LiveData<Resource<Void>> getVehicleSaveEvent() {
         return vehicleSaveEvent;
+    }
+
+    public LiveData<Resource<List<Vehicle>>> getVehiclesState() {
+        return vehiclesState;
+    }
+
+    public LiveData<Resource<Void>> getReviewVehicleEvent() {
+        return reviewVehicleEvent;
+    }
+
+    public LiveData<Resource<Void>> getDeleteVehicleEvent() {
+        return deleteVehicleEvent;
     }
 
     public void loadStudents(@Nullable String roomId, @Nullable String keyword) {
@@ -308,6 +325,80 @@ public class ResidenceViewModel extends ViewModel {
         });
     }
 
+    public void loadVehicles(@Nullable List<String> studentIds, @Nullable String statusFilter) {
+        if (vehiclesListener != null) {
+            vehiclesListener.remove();
+            vehiclesListener = null;
+        }
+        vehiclesState.setValue(Resource.loading());
+        vehiclesListener = repository.observeVehicles(studentIds, statusFilter, new ResultCallback<List<Vehicle>>() {
+            @Override
+            public void onSuccess(List<Vehicle> data) {
+                vehiclesState.postValue(Resource.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                vehiclesState.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void addVehicle(@NonNull String studentId, @NonNull Vehicle vehicle) {
+        vehicleSaveEvent.setValue(Resource.loading());
+        repository.addVehicle(studentId, vehicle, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                vehicleSaveEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                vehicleSaveEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void reviewVehicle(@NonNull String vehicleId,
+                              @NonNull String decision,
+                              @Nullable String note) {
+        reviewVehicleEvent.setValue(Resource.loading());
+        repository.reviewVehicle(vehicleId, decision, note, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                reviewVehicleEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                reviewVehicleEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void deleteVehicle(@NonNull String vehicleId) {
+        deleteVehicleEvent.setValue(Resource.loading());
+        repository.deleteVehicle(vehicleId, new ResultCallback<Void>() {
+            @Override
+            public void onSuccess(Void data) {
+                deleteVehicleEvent.postValue(Resource.success(null));
+            }
+
+            @Override
+            public void onError(@NonNull String errorMessage) {
+                deleteVehicleEvent.postValue(Resource.error(errorMessage));
+            }
+        });
+    }
+
+    public void consumeReviewVehicleEvent() {
+        reviewVehicleEvent.setValue(null);
+    }
+
+    public void consumeDeleteVehicleEvent() {
+        deleteVehicleEvent.setValue(null);
+    }
+
     public void consumeSaveStudentEvent() {
         saveStudentEvent.setValue(null);
     }
@@ -343,6 +434,10 @@ public class ResidenceViewModel extends ViewModel {
         stopRoommates();
         stopRooms();
         stopPendingRoomBookingCounts();
+        if (vehiclesListener != null) {
+            vehiclesListener.remove();
+            vehiclesListener = null;
+        }
     }
 
     public void stopRooms() {

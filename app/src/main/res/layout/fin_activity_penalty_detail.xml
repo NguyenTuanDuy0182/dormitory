@@ -188,50 +188,27 @@
                         android:textSize="12.5sp"
                         android:visibility="gone" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_receipt_no"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="@string/fin_hint_receipt_no"
-                        app:boxCornerRadiusBottomEnd="6dp"
-                        app:boxCornerRadiusBottomStart="6dp"
-                        app:boxCornerRadiusTopEnd="6dp"
-                        app:boxCornerRadiusTopStart="6dp"
-                        app:boxStrokeColor="@color/primary_blue">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_receipt_no"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="textCapCharacters"
-                            android:maxLines="1"
-                            android:textColor="@color/text_primary"
-                            android:textSize="14sp" />
-                    </com.google.android.material.textfield.TextInputLayout>
-
                     <FrameLayout
-                        android:id="@+id/layout_collect_penalty"
+                        android:id="@+id/layout_cancel_penalty"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp">
+                        android:layout_height="wrap_content">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_collect_penalty"
+                            android:id="@+id/btn_cancel_penalty"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:stateListAnimator="@null"
-                            android:text="@string/fin_btn_collect_penalty"
+                            android:text="@string/fin_btn_cancel_invoice"
                             android:textColor="@color/white"
                             android:textSize="15sp"
                             android:textStyle="bold"
-                            app:backgroundTint="@color/btn_green"
+                            app:backgroundTint="@color/error_text"
                             app:cornerRadius="6dp" />
 
                         <ProgressBar
-                            android:id="@+id/pb_collect_penalty"
+                            android:id="@+id/pb_cancel_penalty"
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:layout_gravity="center"

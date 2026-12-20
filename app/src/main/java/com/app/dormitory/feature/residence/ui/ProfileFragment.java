@@ -102,8 +102,7 @@ public class ProfileFragment extends Fragment {
                 binding.tabGeneral,
                 binding.tabContact,
                 binding.tabOther,
-                binding.tabInsurance,
-                binding.tabTransactions
+                binding.tabInsurance
         };
 
         for (int i = 0; i < tabViews.length; i++) {
@@ -113,7 +112,6 @@ public class ProfileFragment extends Fragment {
 
         // An cac tab danh rieng cho sinh vien khi dang nhap bang Admin / Nhan su
         binding.tabRow2.setVisibility(isStudentRole ? View.VISIBLE : View.GONE);
-        binding.tabRow3.setVisibility(isStudentRole ? View.VISIBLE : View.GONE);
 
         renderHeaderSummary(session, null);
         selectProfileTab(0);
@@ -269,23 +267,18 @@ public class ProfileFragment extends Fragment {
     private void showQuickMenu(View anchor) {
         PopupMenu popup = new PopupMenu(requireContext(), anchor);
         if (isStudentRole) {
-            popup.getMenu().add(0, 0, 0, "Chi tiết hồ sơ (Firestore)");
-            popup.getMenu().add(0, 1, 1, "Cập nhật thông tin liên hệ");
-            popup.getMenu().add(0, 2, 2, "Phương tiện của tôi");
+            popup.getMenu().add(0, 1, 0, "Cập nhật thông tin liên hệ");
+            popup.getMenu().add(0, 2, 1, "Phương tiện của tôi");
         } else {
             popup.getMenu().add(0, 4, 0, "Danh bạ nhân sự & HMC");
+            popup.getMenu().add(0, 3, 1, "Đăng xuất");
         }
-        popup.getMenu().add(0, 3, 3, "Đăng xuất");
 
         popup.setOnMenuItemClickListener(item -> {
             UserSession session = authViewModel.getCurrentSession();
             String studentKey = session != null && !TextUtils.isEmpty(session.getUid())
                     ? session.getUid() : "";
-            if (item.getItemId() == 0 && !studentKey.isEmpty()) {
-                Intent intent = new Intent(requireContext(), StudentDetailActivity.class);
-                intent.putExtra(StudentDetailActivity.EXTRA_STUDENT_ID, studentKey);
-                startActivity(intent);
-            } else if (item.getItemId() == 1 && !studentKey.isEmpty()) {
+            if (item.getItemId() == 1 && !studentKey.isEmpty()) {
                 Intent intent = new Intent(requireContext(), AddEditStudentActivity.class);
                 intent.putExtra(AddEditStudentActivity.EXTRA_STUDENT_ID, studentKey);
                 startActivity(intent);
@@ -423,10 +416,6 @@ public class ProfileFragment extends Fragment {
                 break;
             case 3:
                 rows.add(new InfoRow("Bảo hiểm y tế", UNSET));
-                binding.idCardSection.setVisibility(View.GONE);
-                break;
-            case 4:
-                rows.add(new InfoRow("Hóa đơn & Khoản phạt", "Xem chi tiết tại mục Tài chính"));
                 binding.idCardSection.setVisibility(View.GONE);
                 break;
             case 0:
