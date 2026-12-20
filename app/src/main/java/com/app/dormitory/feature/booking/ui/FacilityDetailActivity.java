@@ -200,7 +200,7 @@ public class FacilityDetailActivity extends AppCompatActivity {
 
         boolean showReview = isPending
                 && (Constants.ROLE_SUPERVISOR.equals(role) || Constants.ROLE_ADMIN.equals(role));
-        boolean showCancel = isPending && (isOwner || Constants.ROLE_ADMIN.equals(role));
+        boolean showCancel = isPending && Constants.ROLE_STUDENT.equals(role) && isOwner;
 
         binding.groupFacilityReview.setVisibility(showReview ? View.VISIBLE : View.GONE);
         binding.btnDetailCancelFacility.setVisibility(showCancel ? View.VISIBLE : View.GONE);
@@ -274,9 +274,13 @@ public class FacilityDetailActivity extends AppCompatActivity {
     }
 
     private void confirmCancel(@NonNull FacilityAppointment appointment) {
+        String typeLabel = BookingUiFormatter.formatFacilityType(this, appointment.getType());
+        String dateStr = !TextUtils.isEmpty(appointment.getDate()) ? appointment.getDate() : "—";
+        String timeStr = !TextUtils.isEmpty(appointment.getTime()) ? appointment.getTime() : "—";
+        String message = getString(R.string.bkg_confirm_cancel_message, typeLabel, dateStr, timeStr);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.bkg_confirm_cancel_title)
-                .setMessage(R.string.bkg_confirm_cancel_message)
+                .setMessage(message)
                 .setNegativeButton(R.string.common_cancel, null)
                 .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) ->
                         viewModel.cancelFacility(appointment.getAppointmentId()))

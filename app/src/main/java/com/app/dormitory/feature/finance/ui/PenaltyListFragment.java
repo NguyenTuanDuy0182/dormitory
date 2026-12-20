@@ -1,6 +1,8 @@
 package com.app.dormitory.feature.finance.ui;
 
+import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
@@ -15,6 +17,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -29,6 +32,10 @@ import com.app.dormitory.feature.finance.ui.adapter.PenaltyAdapter;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
 import com.app.dormitory.model.Penalty;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -46,8 +53,12 @@ public class PenaltyListFragment extends Fragment {
     private PenaltyAdapter adapter;
     private TextView[] filterPills;
 
+    private static final DateTimeFormatter DISPLAY_DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private int activeFilter = FILTER_ALL;
     private String searchKeyword = "";
+    @Nullable
+    private LocalDate selectedDate = null;
     @NonNull
     private List<Penalty> latestPenalties = Collections.emptyList();
 
@@ -106,6 +117,14 @@ public class PenaltyListFragment extends Fragment {
             public void afterTextChanged(Editable s) {
             }
         });
+
+        binding.btnPenaltyFilterDate.setOnClickListener(v -> openDatePicker());
+        binding.btnPenaltyClearDate.setOnClickListener(v -> {
+            selectedDate = null;
+            updateDateFilterUi();
+            applyFiltersAndRender();
+        });
+        updateDateFilterUi();
 
         filterPills = new TextView[]{
                 binding.pillPenaltyAll,
@@ -188,7 +207,7 @@ public class PenaltyListFragment extends Fragment {
         int unpaidCount = 0;
 
         for (Penalty penalty : latestPenalties) {
-            if (!matchesKeyword(penalty)) {
+            if (!matchesKeyword(penalty) || !matchesDate(penalty)) {
                 continue;
             }
             if (Constants.STATUS_UNPAID.equals(penalty.getStatus())) {
@@ -219,6 +238,52 @@ public class PenaltyListFragment extends Fragment {
             default:
                 return true;
         }
+    }
+
+    private void openDatePicker() {
+        LocalDate initial = selectedDate != null ? selectedDate : LocalDate.now();
+        new DatePickerDialog(requireContext(), (view, year, month, dayOfMonth) -> {
+            selectedDate = LocalDate.of(year, month + 1, dayOfMonth);
+            updateDateFilterUi();
+            applyFiltersAndRender();
+        }, initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth()).show();
+    }
+
+    private void updateDateFilterUi() {
+        if (binding == null) {
+            return;
+        }
+        if (selectedDate != null) {
+            int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
+            binding.tvPenaltyFilterDate.setText("Ngày: " + DISPLAY_DATE_FMT.format(selectedDate));
+            binding.tvPenaltyFilterDate.setTextColor(activeColor);
+            binding.tvPenaltyFilterDate.setTypeface(null, Typeface.BOLD);
+            ImageViewCompat.setImageTintList(binding.ivPenaltyFilterDate, ColorStateList.valueOf(activeColor));
+            binding.btnPenaltyClearDate.setVisibility(View.VISIBLE);
+        } else {
+            int mutedColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
+            binding.tvPenaltyFilterDate.setText(R.string.fin_filter_date_default);
+            binding.tvPenaltyFilterDate.setTextColor(mutedColor);
+            binding.tvPenaltyFilterDate.setTypeface(null, Typeface.NORMAL);
+            ImageViewCompat.setImageTintList(binding.ivPenaltyFilterDate, ColorStateList.valueOf(mutedColor));
+            binding.btnPenaltyClearDate.setVisibility(View.GONE);
+        }
+    }
+
+    private boolean matchesDate(@NonNull Penalty penalty) {
+        if (selectedDate == null) {
+            return true;
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        return isSameLocalDate(penalty.getDateTimeMillis(), selectedDate, zone)
+                || isSameLocalDate(penalty.getPaidTimeMillis(), selectedDate, zone);
+    }
+
+    private boolean isSameLocalDate(long millis, @NonNull LocalDate target, @NonNull ZoneId zone) {
+        if (millis <= 0L) {
+            return false;
+        }
+        return Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().equals(target);
     }
 
     private boolean matchesKeyword(@NonNull Penalty penalty) {

@@ -90,6 +90,66 @@
                 android:textSize="12.5sp" />
         </LinearLayout>
 
+        <!-- Minimal Date Filter Strip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/white"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/btn_penalty_filter_date"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="8dp">
+
+                <ImageView
+                    android:id="@+id/iv_penalty_filter_date"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_calendar_outline"
+                    app:tint="@color/text_muted" />
+
+                <TextView
+                    android:id="@+id/tv_penalty_filter_date"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/fin_filter_date_default"
+                    android:textColor="@color/text_muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/btn_penalty_clear_date"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingHorizontal="6dp"
+                android:text="@string/fin_filter_date_clear"
+                android:textColor="@color/primary_blue"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
+
         <!-- Flat Text Filter Tabs (no rounded pill boxes) -->
         <HorizontalScrollView
             android:layout_width="match_parent"

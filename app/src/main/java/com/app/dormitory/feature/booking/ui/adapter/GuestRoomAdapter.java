@@ -83,11 +83,9 @@ public class GuestRoomAdapter extends ListAdapter<GuestRoomBooking, GuestRoomAda
             String role = SessionManager.getInstance().getRole();
             boolean isWardenOrAdmin = Constants.ROLE_WARDEN.equals(role) || Constants.ROLE_ADMIN.equals(role);
             boolean showReview = isWardenOrAdmin && Constants.STATUS_PENDING.equals(status);
-            boolean showAllocate = isWardenOrAdmin && Constants.STATUS_APPROVED.equals(status);
 
             binding.btnReviewGuest.setVisibility(showReview ? View.VISIBLE : View.GONE);
-            binding.btnAllocateGuest.setVisibility(showAllocate ? View.VISIBLE : View.GONE);
-            binding.layoutGuestActions.setVisibility((showReview || showAllocate) ? View.VISIBLE : View.GONE);
+            binding.layoutGuestActions.setVisibility(showReview ? View.VISIBLE : View.GONE);
 
             binding.getRoot().setOnClickListener(v -> {
                 if (listener != null) {
@@ -97,11 +95,6 @@ public class GuestRoomAdapter extends ListAdapter<GuestRoomBooking, GuestRoomAda
             binding.btnReviewGuest.setOnClickListener(v -> {
                 if (listener != null) {
                     listener.onReview(item);
-                }
-            });
-            binding.btnAllocateGuest.setOnClickListener(v -> {
-                if (listener != null) {
-                    listener.onAllocate(item);
                 }
             });
         }

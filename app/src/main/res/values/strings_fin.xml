@@ -39,6 +39,8 @@
     <string name="fin_filter_pending_verify">Chờ duyệt</string>
     <string name="fin_filter_paid">Đã nộp</string>
     <string name="fin_filter_waived">Đã miễn</string>
+    <string name="fin_filter_date_default">Lọc theo ngày</string>
+    <string name="fin_filter_date_clear">Bỏ lọc</string>
 
     <string name="fin_status_unpaid">Chưa nộp</string>
     <string name="fin_status_pending_verify">Chờ xác nhận</string>

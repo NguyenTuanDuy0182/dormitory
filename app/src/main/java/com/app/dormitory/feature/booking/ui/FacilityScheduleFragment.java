@@ -228,9 +228,13 @@ public class FacilityScheduleFragment extends Fragment {
     }
 
     private void confirmCancel(@NonNull FacilityAppointment appointment) {
+        String typeLabel = BookingUiFormatter.formatFacilityType(requireContext(), appointment.getType());
+        String dateStr = !TextUtils.isEmpty(appointment.getDate()) ? appointment.getDate() : "—";
+        String timeStr = !TextUtils.isEmpty(appointment.getTime()) ? appointment.getTime() : "—";
+        String message = getString(R.string.bkg_confirm_cancel_message, typeLabel, dateStr, timeStr);
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.bkg_confirm_cancel_title)
-                .setMessage(R.string.bkg_confirm_cancel_message)
+                .setMessage(message)
                 .setNegativeButton(R.string.common_cancel, null)
                 .setPositiveButton(R.string.bkg_btn_cancel_booking, (dialog, which) ->
                         viewModel.cancelFacility(appointment.getAppointmentId()))

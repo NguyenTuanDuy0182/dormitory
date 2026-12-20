@@ -129,20 +129,15 @@ public class GuestBookingDetailActivity extends AppCompatActivity {
         boolean isWardenOrAdmin = Constants.ROLE_WARDEN.equals(role) || Constants.ROLE_ADMIN.equals(role);
         String status = item.getApprovalStatus();
         boolean showReview = isWardenOrAdmin && Constants.STATUS_PENDING.equals(status);
-        boolean showAllocate = isWardenOrAdmin && Constants.STATUS_APPROVED.equals(status);
 
         binding.groupGuestReview.setVisibility(showReview ? View.VISIBLE : View.GONE);
-        binding.btnDetailAllocateGuest.setVisibility(showAllocate ? View.VISIBLE : View.GONE);
-        binding.cardGuestActions.setVisibility((showReview || showAllocate) ? View.VISIBLE : View.GONE);
+        binding.cardGuestActions.setVisibility(showReview ? View.VISIBLE : View.GONE);
 
         String wardenId = getWardenId();
         binding.btnDetailApproveGuest.setOnClickListener(v ->
                 viewModel.reviewGuestBooking(item.getBookingId(), wardenId, Constants.STATUS_APPROVED));
         binding.btnDetailRejectGuest.setOnClickListener(v ->
                 viewModel.reviewGuestBooking(item.getBookingId(), wardenId, Constants.STATUS_REJECTED));
-        binding.btnDetailAllocateGuest.setOnClickListener(v ->
-                AllocateGuestDialogFragment.newInstance(item.getBookingId())
-                        .show(getSupportFragmentManager(), "allocate_guest_detail"));
     }
 
     private void bindRow(@NonNull BkgItemDetailRowBinding row,

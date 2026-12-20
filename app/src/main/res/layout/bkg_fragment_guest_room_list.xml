@@ -50,13 +50,6 @@
                     android:text="@string/bkg_status_approved" />
 
                 <com.google.android.material.chip.Chip
-                    android:id="@+id/chip_guest_allocated"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/bkg_status_allocated" />
-
-                <com.google.android.material.chip.Chip
                     android:id="@+id/chip_guest_rejected"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"

@@ -96,7 +96,7 @@ public class FacilityAdapter extends ListAdapter<FacilityAppointment, FacilityAd
                     || item.getStudentId().equals(session.getUid()));
 
             boolean showCancel = !approvalMode && isPending
-                    && (isOwner || Constants.ROLE_ADMIN.equals(session.getRole()));
+                    && Constants.ROLE_STUDENT.equals(session.getRole()) && isOwner;
             boolean showReview = approvalMode && isPending
                     && (Constants.ROLE_SUPERVISOR.equals(session.getRole())
                     || Constants.ROLE_ADMIN.equals(session.getRole()));

@@ -214,21 +214,6 @@
                             app:backgroundTint="@color/btn_green"
                             app:cornerRadius="8dp" />
                     </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_detail_allocate_guest"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:stateListAnimator="@null"
-                        android:text="@string/bkg_btn_allocate_room"
-                        android:textColor="@color/white"
-                        android:textSize="14.5sp"
-                        android:textStyle="bold"
-                        android:visibility="gone"
-                        app:backgroundTint="@color/btn_green"
-                        app:cornerRadius="8dp" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>

@@ -87,8 +87,6 @@ public class GuestRoomListFragment extends Fragment {
                 selectedStatus = Constants.STATUS_PENDING;
             } else if (id == R.id.chip_guest_approved) {
                 selectedStatus = Constants.STATUS_APPROVED;
-            } else if (id == R.id.chip_guest_allocated) {
-                selectedStatus = Constants.STATUS_ALLOCATED;
             } else if (id == R.id.chip_guest_rejected) {
                 selectedStatus = Constants.STATUS_REJECTED;
             } else {

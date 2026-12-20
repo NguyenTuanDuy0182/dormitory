@@ -1,6 +1,8 @@
 package com.app.dormitory.feature.finance.ui;
 
+import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
@@ -15,6 +17,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -29,6 +32,10 @@ import com.app.dormitory.feature.finance.ui.adapter.FeeAdapter;
 import com.app.dormitory.feature.finance.viewmodel.FinanceViewModel;
 import com.app.dormitory.model.Fee;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -46,8 +53,12 @@ public class FeeListFragment extends Fragment {
     private FeeAdapter adapter;
     private TextView[] filterPills;
 
+    private static final DateTimeFormatter DISPLAY_DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private int activeFilter = FILTER_ALL;
     private String searchKeyword = "";
+    @Nullable
+    private LocalDate selectedDate = null;
     @NonNull
     private List<Fee> latestFees = Collections.emptyList();
 
@@ -103,6 +114,14 @@ public class FeeListFragment extends Fragment {
             public void afterTextChanged(Editable s) {
             }
         });
+
+        binding.btnFeeFilterDate.setOnClickListener(v -> openDatePicker());
+        binding.btnFeeClearDate.setOnClickListener(v -> {
+            selectedDate = null;
+            updateDateFilterUi();
+            applyFiltersAndRender();
+        });
+        updateDateFilterUi();
 
         filterPills = new TextView[]{
                 binding.pillFeeAll,
@@ -185,7 +204,7 @@ public class FeeListFragment extends Fragment {
         int unpaidCount = 0;
 
         for (Fee fee : latestFees) {
-            if (!matchesKeyword(fee)) {
+            if (!matchesKeyword(fee) || !matchesDate(fee)) {
                 continue;
             }
             if (!Constants.STATUS_PAID.equals(fee.getStatus())) {
@@ -216,6 +235,57 @@ public class FeeListFragment extends Fragment {
             default:
                 return true;
         }
+    }
+
+    private void openDatePicker() {
+        LocalDate initial = selectedDate != null ? selectedDate : LocalDate.now();
+        new DatePickerDialog(requireContext(), (view, year, month, dayOfMonth) -> {
+            selectedDate = LocalDate.of(year, month + 1, dayOfMonth);
+            updateDateFilterUi();
+            applyFiltersAndRender();
+        }, initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth()).show();
+    }
+
+    private void updateDateFilterUi() {
+        if (binding == null) {
+            return;
+        }
+        if (selectedDate != null) {
+            int activeColor = ContextCompat.getColor(requireContext(), R.color.primary_blue);
+            binding.tvFeeFilterDate.setText("Ngày: " + DISPLAY_DATE_FMT.format(selectedDate));
+            binding.tvFeeFilterDate.setTextColor(activeColor);
+            binding.tvFeeFilterDate.setTypeface(null, Typeface.BOLD);
+            ImageViewCompat.setImageTintList(binding.ivFeeFilterDate, ColorStateList.valueOf(activeColor));
+            binding.btnFeeClearDate.setVisibility(View.VISIBLE);
+        } else {
+            int mutedColor = ContextCompat.getColor(requireContext(), R.color.text_muted);
+            binding.tvFeeFilterDate.setText(R.string.fin_filter_date_default);
+            binding.tvFeeFilterDate.setTextColor(mutedColor);
+            binding.tvFeeFilterDate.setTypeface(null, Typeface.NORMAL);
+            ImageViewCompat.setImageTintList(binding.ivFeeFilterDate, ColorStateList.valueOf(mutedColor));
+            binding.btnFeeClearDate.setVisibility(View.GONE);
+        }
+    }
+
+    private boolean matchesDate(@NonNull Fee fee) {
+        if (selectedDate == null) {
+            return true;
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        if (isSameLocalDate(fee.getCreatedTimeMillis(), selectedDate, zone)
+                || isSameLocalDate(fee.getSubmittedTimeMillis(), selectedDate, zone)
+                || isSameLocalDate(fee.getCollectedTimeMillis(), selectedDate, zone)) {
+            return true;
+        }
+        String formatted = DISPLAY_DATE_FMT.format(selectedDate);
+        return formatted.equals(fee.getPeriodStartDate()) || formatted.equals(fee.getPeriodEndDate());
+    }
+
+    private boolean isSameLocalDate(long millis, @NonNull LocalDate target, @NonNull ZoneId zone) {
+        if (millis <= 0L) {
+            return false;
+        }
+        return Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().equals(target);
     }
 
     private boolean matchesKeyword(@NonNull Fee fee) {

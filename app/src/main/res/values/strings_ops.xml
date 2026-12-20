@@ -73,6 +73,15 @@
     <string name="ops_dash_occupancy_label">Tỷ lệ lấp đầy</string>
     <string name="ops_dash_section_residence">Cư trú</string>
     <string name="ops_dash_section_finance">Tài chính</string>
+    <string name="ops_dash_finance_total_label">Tổng giá trị phát hành</string>
+    <string name="ops_dash_finance_collected">Đã thu</string>
+    <string name="ops_dash_finance_unpaid">Chưa thu</string>
+    <string name="ops_dash_finance_by_category">Cơ cấu theo khoản thu</string>
+    <string name="ops_dash_filter_all">Tất cả</string>
+    <string name="ops_dash_filter_today">Hôm nay</string>
+    <string name="ops_dash_filter_month">Tháng này</string>
+    <string name="ops_dash_filter_year">Năm nay</string>
+    <string name="ops_dash_filter_pick_date">Chọn ngày</string>
     <string name="ops_dash_section_ops">Vận hành &amp; Tiện ích</string>
     <string name="ops_dash_placeholder">—</string>
 </resources>
